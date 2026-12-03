@@ -670,6 +670,34 @@ export function setupSocketEngine(io) {
       roomManager.emitPersonalizedQuestions(room, socket, player);
     });
 
+    // 11a. Paginated Player List for Large Rooms (>40 players)
+    socket.on('room:players_page', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || socket.data.roomCode !== room.code) {
+        return fail(ack, 'You are not connected to this room.');
+      }
+      const page = Math.max(1, Number(raw?.page || 1));
+      const pageSize = Math.min(50, Math.max(10, Number(raw?.pageSize || 30)));
+      const all = [...room.players.values()].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
+      const totalPlayers = all.length;
+      const totalPages = Math.max(1, Math.ceil(totalPlayers / pageSize));
+      const safePage = Math.min(page, totalPages);
+      const start = (safePage - 1) * pageSize;
+      const slice = all.slice(start, start + pageSize).map((player, idx) => ({
+        rank: start + idx + 1,
+        id: player.id,
+        nickname: player.nickname,
+        avatar: player.avatar,
+        score: player.score,
+        ready: Boolean(player.ready),
+        disconnected: Boolean(player.disconnected),
+        teamId: player.teamId || null,
+      }));
+      if (typeof ack === 'function') {
+        ack({ ok: true, page: safePage, totalPages, totalPlayers, players: slice });
+      }
+    });
+
     // 11b. Lightweight RTT Connection Quality Probe
     socket.on('ping:probe', (_, ack) => {
       if (typeof ack === 'function') ack({ ok: true, serverNow: Date.now() });

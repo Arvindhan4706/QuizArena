@@ -28,7 +28,9 @@
     "test:supabase-rls": "node tests/supabase-rls-and-migration.mjs",
     "test:guest": "node tests/guest-identity-and-linking.mjs",
     "test:anticheat": "node tests/anti-cheat-and-controls.mjs",
-    "test": "node tests/host-only-quiz-rules.mjs && node tests/comprehensive-audit-test.mjs && node tests/csv-parser.mjs && node tests/static-safety-regressions.mjs && node tests/accessibility-static.mjs && node tests/streak-boundaries.mjs && node tests/realtime-smoke.mjs && node tests/modes-integration.mjs && node tests/full-lifecycle.mjs && node tests/ecosystem-and-platform.mjs && node tests/production-readiness.mjs && node tests/supabase-rls-and-migration.mjs && node tests/guest-identity-and-linking.mjs && node tests/anti-cheat-and-controls.mjs"
+    "test:ratelimit-pagination": "node tests/rate-limiter-and-pagination.mjs",
+    "test:backup-isolated": "node tests/backup-restore-isolated.mjs",
+    "test": "node tests/host-only-quiz-rules.mjs && node tests/comprehensive-audit-test.mjs && node tests/csv-parser.mjs && node tests/static-safety-regressions.mjs && node tests/accessibility-static.mjs && node tests/streak-boundaries.mjs && node tests/realtime-smoke.mjs && node tests/modes-integration.mjs && node tests/full-lifecycle.mjs && node tests/ecosystem-and-platform.mjs && node tests/production-readiness.mjs && node tests/supabase-rls-and-migration.mjs && node tests/guest-identity-and-linking.mjs && node tests/anti-cheat-and-controls.mjs && node tests/rate-limiter-and-pagination.mjs && node tests/backup-restore-isolated.mjs"
   },
   "dependencies": {
     "pg": "^8.23.1",

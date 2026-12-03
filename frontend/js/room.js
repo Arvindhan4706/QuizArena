@@ -336,6 +336,7 @@
                 `).join('')}
               </div>
               <button type="button" id="qa-report-room-btn" class="mt-3 w-full rounded-lg border border-dark-outline-variant py-1.5 text-label-sm text-dark-on-surface-variant hover:border-coral hover:text-coral">Report Room / Fair-Play Issue</button>
+              ${roomState.playersTruncated ? `<button type="button" id="qa-view-all-players-btn" class="mt-2 w-full rounded-lg border border-electric-lime/40 py-1.5 text-label-sm font-semibold text-electric-lime hover:bg-electric-lime/10">Browse All ${roomState.playerCount} Players</button><div id="qa-players-page-box" class="hidden mt-2 space-y-1.5 text-label-sm"></div>` : ''}
             </div>
           </aside>
         </div>
@@ -678,6 +679,33 @@
       }
       const feed = mount.querySelector('#qa-chat-feed');
       if (feed) feed.scrollTop = feed.scrollHeight;
+      const viewAllBtn = mount.querySelector('#qa-view-all-players-btn');
+      const pageBox = mount.querySelector('#qa-players-page-box');
+      if (viewAllBtn && pageBox) {
+        let curPage = 1;
+        const loadPage = (p) => {
+          socket.emit('room:players_page', { code, page: p, pageSize: 30 }, (res) => {
+            if (!res?.ok) return;
+            curPage = res.page;
+            pageBox.classList.remove('hidden');
+            pageBox.innerHTML = `
+              <div class="flex items-center justify-between text-dark-on-surface-variant pt-1">
+                <span>Page ${res.page}/${res.totalPages} (${res.totalPlayers} total)</span>
+                <div class="flex gap-1.5">
+                  <button type="button" id="qa-pg-prev" ${res.page <= 1 ? 'disabled' : ''} class="rounded border border-dark-outline-variant px-2 py-0.5 disabled:opacity-40">Prev</button>
+                  <button type="button" id="qa-pg-next" ${res.page >= res.totalPages ? 'disabled' : ''} class="rounded border border-dark-outline-variant px-2 py-0.5 disabled:opacity-40">Next</button>
+                </div>
+              </div>
+              <div class="max-h-40 overflow-y-auto space-y-1">
+                ${res.players.map((pl) => `<div class="flex justify-between rounded bg-dark-surface px-2 py-1"><span>#${pl.rank} ${esc(pl.nickname)}</span><span class="font-mono text-electric-lime">${pl.score}</span></div>`).join('')}
+              </div>
+            `;
+            pageBox.querySelector('#qa-pg-prev')?.addEventListener('click', () => loadPage(curPage - 1));
+            pageBox.querySelector('#qa-pg-next')?.addEventListener('click', () => loadPage(curPage + 1));
+          });
+        };
+        viewAllBtn.onclick = () => loadPage(curPage);
+      }
     }
 
     function renderRoom() {

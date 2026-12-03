@@ -1,4 +1,4 @@
-name: Quiz Arena CI
+name: Andzee CI
 
 on:
   push:
@@ -19,10 +19,20 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test:static-safety
-      - run: pnpm test:accessibility-static
-      - run: pnpm test:streaks
-      - run: pnpm test:csv
-      - run: pnpm test:unit
-      - run: pnpm build
+      - name: Syntax check all JS/MJS files
+        run: |
+          for f in server.mjs server/*.mjs server/modes/*.mjs scripts/*.mjs frontend/js/*.js tests/*.mjs; do
+            node --check "$f"
+          done
+      - name: Start server and run all functional, security & anti-cheat suites
+        run: |
+          node server.mjs &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.5
+          done
+          pnpm test
