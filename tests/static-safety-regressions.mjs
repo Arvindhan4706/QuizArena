@@ -27,7 +27,7 @@ assert(api.includes("pathname === '/api/quizzes/import'") && api.includes('corre
 assert(api.includes("pathname === '/api/history'") && api.includes('getSessionContext') && api.includes('getGamesForUser'), 'History listing must require authentication and verified user ownership.');
 assert(api.includes('405') && api.includes('authoritative game server'), 'Client-submitted game history must be rejected.');
 assert(api.includes('getGamesForUser(ctx.user.id, limit)'), 'History endpoint must honor bounded limit.');
-assert(api.includes("pathname === '/api/ai/generate'") && api.includes('Authentication required'), 'AI draft generation must require authenticated user.');
+assert(api.includes("pathname === '/api/ai/analyze'") && api.includes('Unauthorized'), 'Quality analyzer must require authenticated user.');
 assert(api.includes("pathname === '/api/reports'") && api.includes('checkRateLimit'), 'Report submission must be rate limited.');
 assert(api.includes('const safeUser = {') && api.includes('user: safeUser'), 'Admin user mutations must whitelist safe fields rather than return credential-bearing records.');
 assert(api.includes('Unable to process the request'), 'Unexpected API failures must use a generic public response.');

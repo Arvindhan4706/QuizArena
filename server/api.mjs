@@ -16,7 +16,6 @@ import {
   recordLoginFailure,
   verifyPassword,
 } from './auth.mjs';
-import { AIUnavailableError, generateQuestionsWithAI } from './ai.mjs';
 import { createDatabaseBackup, listBackups, restoreBackupFile } from './backups.mjs';
 import { escapeCsvCell, parseCsvRecords } from './csv.mjs';
 import { sendPasswordResetEmail, sendVerificationEmail } from './email.mjs';
@@ -201,14 +200,6 @@ const quizSaveSchema = z.object({
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   questions: z.array(quizQuestionSchema).min(1, 'Add at least one question to save'),
   isPublished: z.boolean().optional().default(true),
-});
-
-const aiGenerateSchema = z.object({
-  topic: z.string().trim().min(2, 'Topic must be at least 2 characters').max(100),
-  subject: z.string().trim().min(2).max(80).default('Science'),
-  difficulty: z.enum(['Easy', 'Medium', 'Hard']).default('Medium'),
-  count: z.number().int().min(1).max(10).default(3),
-  notesText: z.string().trim().max(8000).optional(),
 });
 
 const reportSchema = z.object({
@@ -899,26 +890,7 @@ export async function handleApiRequest(req, res, urlObj) {
       }
     }
 
-    // --- AI ---
-    if (pathname === '/api/ai/generate' && method === 'POST') {
-      const ctx = getSessionContext(req);
-      if (!ctx) return sendJson(res, 401, { ok: false, error: 'Authentication required to generate quiz drafts.' });
-      const limit = checkRateLimit(`ai:${ctx.user.id}`, 12, 60_000);
-      if (!limit.allowed) return sendRateLimit(res, limit, 'Too many AI requests.');
-      const body = await readJson(req);
-      const parsed = aiGenerateSchema.safeParse(body);
-      if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid AI prompt' });
-      try {
-        const result = await generateQuestionsWithAI(parsed.data);
-        return sendJson(res, 200, { ok: true, topic: parsed.data.topic, questions: result.questions, source: result.source, model: result.model, reviewed: false });
-      } catch (err) {
-        if (err instanceof AIUnavailableError) {
-          return sendJson(res, err.statusCode, { ok: false, error: 'AI draft generation requires GEMINI_API_KEY. Author or import your own questions.' });
-        }
-        throw err;
-      }
-    }
-
+    // --- QUALITY ANALYZER (LOCAL DETERMINISTIC) ---
     if (pathname === '/api/ai/analyze' && method === 'POST') {
       const ctx = getSessionContext(req);
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });

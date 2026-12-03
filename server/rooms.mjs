@@ -249,7 +249,7 @@ export class RoomManager {
     // Sort players by score descending, then by joinedAt ascending
     rawPlayers.sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
 
-    const cappedPlayers = rawPlayers.length > 60 ? rawPlayers.slice(0, 50) : rawPlayers;
+    const cappedPlayers = rawPlayers.length > 40 ? rawPlayers.slice(0, 30) : rawPlayers;
     const players = cappedPlayers.map((player) => {
       let pView = {
         id: player.id,
@@ -276,7 +276,7 @@ export class RoomManager {
       status: room.status,
       hostName: room.hostName,
       playerCount: rawPlayers.length,
-      playersTruncated: rawPlayers.length > 60,
+      playersTruncated: rawPlayers.length > 40,
       maxPlayers: room.maxPlayers,
       players,
       questionIndex: room.questionIndex,

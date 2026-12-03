@@ -168,7 +168,8 @@ const httpServer = createServer(async (req, res) => {
 
 const io = new SocketServer(httpServer, {
   cors: { origin: false },
-  maxHttpBufferSize: 1e6,
+  maxHttpBufferSize: 64 * 1024,
+  connectTimeout: 20000,
   pingTimeout: 25000,
   pingInterval: 15000,
   perMessageDeflate: false,
@@ -217,4 +218,10 @@ httpServer.listen(port, '0.0.0.0', 2048, () => {
 
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.on('uncaughtException', (err) => {
+    logger.error('uncaught_exception_guarded', { error: err?.message || String(err) });
+  });
+  process.on('unhandledRejection', (reason) => {
+    logger.error('unhandled_rejection_guarded', { error: reason?.message || String(reason) });
+  });
 });

@@ -364,54 +364,9 @@
     document.getElementById('open-ai-btn').onclick = () => aiModal.classList.remove('hidden');
     document.getElementById('ai-close-btn').onclick = () => aiModal.classList.add('hidden');
     document.getElementById('ai-run-btn').onclick = async () => {
-      const topic = document.getElementById('ai-topic').value.trim();
-      const notesText = document.getElementById('ai-notes').value.trim();
-      const count = Number(document.getElementById('ai-count').value || 5);
       const msgEl = document.getElementById('ai-modal-msg');
       msgEl.className = 'text-body-md text-light-on-surface-variant';
-      if (!topic && !notesText) {
-        msgEl.textContent = 'Enter a topic or paste study notes.';
-        return;
-      }
-      const btn = document.getElementById('ai-run-btn');
-      btn.disabled = true;
-      btn.textContent = 'Generating draft...';
-      const res = await api('/api/ai/generate', {
-        method: 'POST',
-        body: JSON.stringify({
-          topic: topic || 'Study Notes Quiz',
-          notesText: notesText || undefined,
-          count,
-          subject: state.subject,
-          difficulty: state.difficulty,
-        }),
-      });
-      btn.disabled = false;
-      btn.textContent = 'Generate Draft Questions';
-      if (!res.ok) {
-        msgEl.className = 'text-body-md text-light-error font-medium';
-        msgEl.textContent = res.error || 'Could not generate AI drafts.';
-        return;
-      }
-      const drafts = (res.questions || []).map((q, i) => ({
-        id: `ai-${Date.now()}-${i}`,
-        prompt: q.prompt,
-        options: q.options.length < 4 ? [...q.options, '', ''].slice(0, 4) : q.options.slice(0, 4),
-        correctIndex: q.correctIndex,
-        explanation: q.explanation || '',
-        hints: q.hints || [],
-        timeLimit: q.timeLimit || 20,
-        mediaType: 'none',
-        mediaUrl: '',
-      }));
-      const replaceBlank = state.questions.length === 1 && !state.questions[0].prompt.trim();
-      state.questions = replaceBlank ? drafts : [...state.questions, ...drafts];
-      state.reviewBanner = true;
-      state.activeIdx = 0;
-      aiModal.classList.add('hidden');
-      saveLocalDraft();
-      renderAll();
-      toast(`Loaded ${drafts.length} AI drafts for review.`, 'success');
+      msgEl.textContent = 'External AI API is disabled in standalone mode. Author questions directly or use CSV Import.';
     };
 
     // Analyze button
