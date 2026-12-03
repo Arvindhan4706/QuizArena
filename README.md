@@ -1,35 +1,26 @@
-# Quiz Arena
+# Andzee
 
-A gaming-first educational quiz platform prototype built around the loop **create → invite → play → compete**.
+An open-source, guest-first real-time multiplayer quiz platform where anyone can create custom quizzes, host live rooms with a 6-character PIN, and compete across four game modes without paywalls or institutional barriers.
 
-## Run locally
+## Architecture
+
+- **Frontend (`frontend/`)**: Clean static HTML5, CSS (`frontend/css/stitch.css`), and modular vanilla JavaScript (`frontend/js/`).
+  - **Dark Arena Theme** (`#111318`, `#191D24`, `#C7F36B`) for Home, Join, Host, Library, Classrooms, Tournaments, Friends/Clans, Live Match Room, and Profile.
+  - **Light Authoring Studio** (`#F7F7F2`, `#FFFFFF`, `#4B6700`) for Quiz Creation, CSV Import, Quality Checks, Preview, and optional Gemini AI drafts (`create.html`).
+- **Backend (`server.mjs`, `server/`)**: Zero-build Node.js HTTP REST API + Socket.IO authoritative multiplayer engine (`Speed Rush`, `Mystery Quest`, `Survival Arena`, `Team Clash`) + atomic JSON persistence (`data/local-quiz-arena.json`) + SHA-256 verified backups.
+
+## Quick Start
 
 ```bash
-pnpm install
-pnpm dev
+pnpm start
 ```
 
-The custom Node process serves the Next.js app and the Socket.IO room engine on the same port. The app is configured for port `3000` in the managed Preview runtime.
+Open `http://localhost:3000`.
 
-## What’s in this prototype
+## Running Tests
 
-- Discovery home with sample quizzes, category filters, search, and quick actions.
-- Private quiz drafts with multiple-choice questions, one correct choice, explanations, hints, and per-question timers.
-- Host flow with quiz selection, Speed Rush / Mystery Quest / Survival Arena / Team Clash modes, room code, and invitation link.
-- Guest entry by code or invite link with nickname and avatar; no account needed for a basic game.
-- Synchronized in-memory room with server-validated host actions, deadlines, answer scoring, hint penalties, feedback, and a final leaderboard.
-- Responsive styling for phone and desktop.
-
-## Prototype boundaries
-
-This is a functional MVP prototype, not the production platform described in the architecture brief. Drafts are stored in the current browser’s local storage. Room state, guest tokens, timers, and scores live in one Node.js process and disappear if it restarts. There is no authentication, PostgreSQL/Neon persistence, durable result history, multi-instance coordination, moderation console, billing, institutional tooling, or production abuse controls. Do not use it with sensitive student data or present its scores as durable records.
-
-Production hardening should add the requested durable database and migrations, Auth.js identity and authorization, a separate realtime deployment, durable event/session recovery, rate limiting, retention/deletion controls, moderation, and child-privacy/legal review before a public school rollout.
-
-## Checks
+With the server running (`node server.mjs`):
 
 ```bash
-pnpm typecheck
-pnpm build
-pnpm test:realtime
+pnpm test
 ```

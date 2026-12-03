@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arena Game Modes — Andzee</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#111318" />
+  <meta property="og:site_name" content="Andzee" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Arena Game Modes — Andzee" />
+  <meta property="og:description" content="Andzee — Guest-first real-time multiplayer trivia arena with 4 competitive modes and anti-cheat protection." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/stitch.css" />
+</head>
+<body class="bg-deep-charcoal text-warm-white">
+  <div id="qa-header"></div>
+  <main id="main-content" class="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-8">
+    <div>
+      <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">4 MULTIPLAYER ENGINES</span>
+      <h1 class="mt-3 font-display text-headline-lg-mobile sm:text-headline-lg font-bold text-warm-white">Game Modes &amp; Rules</h1>
+      <p class="mt-1 text-body-lg text-dark-on-surface-variant">Every match mode runs server-side scoring, synchronized timers, and anti-cheat validation.</p>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="material-symbols-outlined text-4xl text-electric-lime">bolt</span>
+          <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">STREAK MULTIPLIERS</span>
+        </div>
+        <h2 class="font-display text-headline-md font-bold text-warm-white">Speed Rush</h2>
+        <p class="text-body-md text-dark-on-surface-variant">Reward reaction speed and consistency. Answering right builds streaks up to a 2.5x multiplier alongside server-verified speed bonuses.</p>
+      </article>
+
+      <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="material-symbols-outlined text-4xl text-muted-blue">search_insights</span>
+          <span class="rounded-full bg-muted-blue/15 px-3 py-1 text-label-sm font-bold text-muted-blue">PROGRESSIVE CLUES</span>
+        </div>
+        <h2 class="font-display text-headline-md font-bold text-warm-white">Mystery Quest</h2>
+        <p class="text-body-md text-dark-on-surface-variant">Stuck on a hard clue? Unlock progressive hints directly from the server during the round (-10% score penalty per clue).</p>
+      </article>
+
+      <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="material-symbols-outlined text-4xl text-coral">shield</span>
+          <span class="rounded-full bg-coral/15 px-3 py-1 text-label-sm font-bold text-coral">ELIMINATION BATTLE</span>
+        </div>
+        <h2 class="font-display text-headline-md font-bold text-warm-white">Survival Arena</h2>
+        <p class="text-body-md text-dark-on-surface-variant">Players begin with 3 lives (configurable 1–5 by host). Wrong answers cost 1 life; eliminated players smoothly transition to live spectating.</p>
+      </article>
+
+      <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="material-symbols-outlined text-4xl text-amber">groups</span>
+          <span class="rounded-full bg-amber/15 px-3 py-1 text-label-sm font-bold text-amber">SQUAD COMBOS</span>
+        </div>
+        <h2 class="font-display text-headline-md font-bold text-warm-white">Team Clash</h2>
+        <p class="text-body-md text-dark-on-surface-variant">Automatic Crimson vs Cobalt balancing. Team accuracy builds synchronized team streak bonuses across all squad members.</p>
+      </article>
+    </div>
+
+    <div class="rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="font-display text-title-lg font-bold text-warm-white">Ready to test all 4 modes?</h2>
+        <p class="text-body-md text-dark-on-surface-variant">Launch a room from your library and add AI challengers in the lobby anytime.</p>
+      </div>
+      <div class="flex gap-3">
+        <a href="/create" class="rounded-lg border border-dark-outline-variant px-5 py-2.5 font-semibold text-warm-white">Build Quiz</a>
+        <a href="/host" class="rounded-lg bg-electric-lime px-5 py-2.5 font-bold text-dark-on-primary">Host Room</a>
+      </div>
+    </div>
+  </main>
+  <div id="qa-footer"></div>
+  <script src="/js/app.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => QA.mountChrome({ active: 'modes' }));</script>
+</body>
+</html>

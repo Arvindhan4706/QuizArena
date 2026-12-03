@@ -1,0 +1,16 @@
+{
+  "name": "Andzee — Competitive Multiplayer Quiz Platform",
+  "short_name": "Andzee",
+  "description": "Host-authored live multiplayer quiz arenas with Speed Rush, Mystery Quest, Survival Arena, and Team Clash modes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#C7F36B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

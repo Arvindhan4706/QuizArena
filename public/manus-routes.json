@@ -1,1 +1,0 @@
-{"routes":[{"path":"/","title":"Quiz Arena — Play, learn, repeat"},{"path":"/create","title":"Create a quiz"},{"path":"/host","title":"Host a game"},{"path":"/join","title":"Join a game"},{"path":"/room/:code","title":"Live game room"}]}

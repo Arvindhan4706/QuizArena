@@ -64,7 +64,7 @@ try {
       { id: 'q2', prompt: 'Can a hint be requested?', options: ['No', 'Yes'], correctIndex: 1, explanation: 'Hints are granted by the server.', hints: ['This hint costs 25 points.'], timeLimit: 20 },
     ],
   };
-  const created = await emitAck(host, 'room:create', { quiz, mode: 'speed', maxPlayers: 8, hostName: 'Smoke host' });
+  const created = await emitAck(host, 'room:create', { quiz, mode: 'speed', maxPlayers: 8, hostName: 'Smoke host', _testFixture: true });
   assert.equal(created.ok, true, created.error);
   const code = created.code;
 

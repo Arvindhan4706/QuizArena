@@ -1,0 +1,659 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { SpeedRushEngine } from './modes/speedRush.mjs';
+import { MysteryQuestEngine } from './modes/mysteryQuest.mjs';
+import { SurvivalArenaEngine } from './modes/survivalArena.mjs';
+import { TeamClashEngine } from './modes/teamClash.mjs';
+import { localStore } from './db.mjs';
+import { syncUserProgressionToPostgres } from './postgres.mjs';
+import { normalizeAntiCheatConfig, buildShuffledQuestions, getPlayerOptionOrder, computeMatchSeal } from './antiCheat.mjs';
+import { logger } from './logger.mjs';
+
+const PIN_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+const ACHIEVEMENT_CATALOG = [
+  { id: 'first-game', title: 'First Flight', description: 'Complete your first multiplayer match.', badgeIcon: '🚀', xpReward: 50 },
+  { id: 'five-games', title: 'Arena Regular', description: 'Complete five multiplayer matches.', badgeIcon: '🎮', xpReward: 100 },
+  { id: 'first-win', title: 'Victory Lap', description: 'Win your first multiplayer match.', badgeIcon: '🏆', xpReward: 75 },
+  { id: 'speed-champion', title: 'Speed Champion', description: 'Win a Speed Rush match.', badgeIcon: '⚡', xpReward: 100 },
+  { id: 'team-player', title: 'Team Player', description: 'Complete a Team Clash match.', badgeIcon: '🤝', xpReward: 75 },
+];
+
+function ensureAchievementCatalog(dbData) {
+  if (!Array.isArray(dbData.achievements)) dbData.achievements = [];
+  for (const achievement of ACHIEVEMENT_CATALOG) {
+    if (!dbData.achievements.some((item) => item.id === achievement.id)) dbData.achievements.push(achievement);
+  }
+  if (!Array.isArray(dbData.userAchievements)) dbData.userAchievements = [];
+}
+
+function unlockAchievement(dbData, userId, achievementId, unlockedAt) {
+  if (!userId || dbData.userAchievements.some((item) => item.userId === userId && item.achievementId === achievementId)) return false;
+  dbData.userAchievements.push({ id: randomUUID(), userId, achievementId, unlockedAt });
+  const achievement = dbData.achievements.find((item) => item.id === achievementId);
+  const profile = (dbData.userProfiles || []).find((item) => item.userId === userId);
+  if (achievement?.xpReward && profile) {
+    profile.xp = (profile.xp || 0) + achievement.xpReward;
+    profile.level = Math.floor(profile.xp / 250) + 1;
+  }
+  return true;
+}
+
+export function updateDailyStreak(profile, now) {
+  const date = now.toISOString().slice(0, 10);
+  if (profile.lastActivityDate === date) return;
+  const previous = profile.lastActivityDate ? new Date(`${profile.lastActivityDate}T00:00:00.000Z`) : null;
+  const current = new Date(`${date}T00:00:00.000Z`);
+  const daysSincePrevious = previous ? Math.round((current.getTime() - previous.getTime()) / 86400000) : Infinity;
+  profile.currentStreak = daysSincePrevious === 1 ? (profile.currentStreak || 0) + 1 : 1;
+  profile.highestStreak = Math.max(profile.highestStreak || 0, profile.currentStreak);
+  profile.lastActivityDate = date;
+}
+
+export class RoomManager {
+  constructor(io) {
+    this.io = io;
+    this.rooms = new Map(); // code -> room
+    // Prune stale/completed rooms & abandoned disconnected lobby players every 5 minutes
+    this.cleanupInterval = setInterval(() => this.pruneStaleRooms(), 5 * 60 * 1000);
+    if (typeof this.cleanupInterval.unref === 'function') this.cleanupInterval.unref();
+  }
+
+  generatePin() {
+    let pin = '';
+    for (let i = 0; i < 6; i += 1) {
+      pin += PIN_ALPHABET[randomInt(PIN_ALPHABET.length)];
+    }
+    return pin;
+  }
+
+  createRoom({ quiz, mode, maxPlayers, hostName, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions }) {
+    let code = this.generatePin();
+    let attempts = 0;
+    while (this.rooms.has(code) && attempts < 20) {
+      code = this.generatePin();
+      attempts += 1;
+    }
+    if (this.rooms.has(code)) {
+      throw new Error('Could not allocate a unique room code. Please try again.');
+    }
+
+    const hostToken = randomUUID();
+    const ac = normalizeAntiCheatConfig({ antiCheatMode, randomizeQuestions, randomizeOptions });
+    const preparedQuestions = buildShuffledQuestions(code, quiz.questions, ac.randomizeQuestions);
+    const room = {
+      code,
+      quiz: {
+        id: quiz.id,
+        title: quiz.title,
+        questions: preparedQuestions,
+      },
+      mode,
+      maxPlayers,
+      hostName,
+      hostToken,
+      hostSocketId: null,
+      modeSettings: modeSettings || {},
+      antiCheatMode: ac.antiCheatMode,
+      settingsLocked: ac.settingsLocked,
+      randomizeOptions: ac.randomizeOptions,
+      randomizeQuestions: ac.randomizeQuestions,
+      isLocked: false,
+      kickedIds: new Set(),
+      securityFlagCount: 0,
+      seenNonces: new Set(),
+      matchSeal: null,
+      players: new Map(), // playerId -> player
+      spectators: new Set(), // socket.id
+      mutedPlayers: new Set(),
+      status: 'lobby', // 'lobby' | 'active' | 'paused' | 'results' | 'completed'
+      questionIndex: 0,
+      currentQuestionStartedAt: null,
+      deadlineAt: null,
+      answers: {}, // playerId -> answer object
+      hintsUsed: {}, // playerId -> boolean
+      createdAt: Date.now(),
+      lastActivityAt: Date.now(),
+      matchRound: 1,
+      persisted: false,
+      timer: null,
+      engine: null,
+    };
+
+    // Instantiate appropriate game mode engine
+    switch (mode) {
+      case 'mystery':
+        room.engine = new MysteryQuestEngine(room);
+        break;
+      case 'survival':
+        room.engine = new SurvivalArenaEngine(room);
+        break;
+      case 'team':
+        room.engine = new TeamClashEngine(room);
+        break;
+      case 'speed':
+      default:
+        room.engine = new SpeedRushEngine(room);
+        break;
+    }
+
+    this.rooms.set(code, room);
+    return room;
+  }
+
+  getRoom(rawCode) {
+    if (!rawCode) return null;
+    return this.rooms.get(String(rawCode).trim().toUpperCase()) || null;
+  }
+
+  publicQuestion(room) {
+    const question = room.quiz.questions[room.questionIndex];
+    if (!question) return null;
+    const active = room.status === 'active' || room.status === 'paused';
+    const revealed = room.status === 'results';
+
+    return {
+      id: question.id,
+      prompt: question.prompt,
+      options: room.randomizeOptions
+        ? []
+        : question.options.map((text, index) => ({
+            id: `${question.id}:${index}`,
+            text,
+          })),
+      optionsRandomized: Boolean(room.randomizeOptions),
+      optionCount: question.options.length,
+      durationMs: question.timeLimit * 1000,
+      points: 100,
+      deadlineAt: active ? room.deadlineAt : null,
+      hintsAvailable: (question.hints || []).length,
+      ...(question.mediaUrl
+        ? {
+            mediaType: question.mediaType || 'image',
+            mediaUrl: question.mediaUrl,
+          }
+        : {}),
+      // Answers and explanations are strictly withheld until revealed in results
+      ...(revealed ? {
+        correctIndex: question.correctIndex,
+        explanation: question.explanation || '',
+      } : {}),
+    };
+  }
+
+  getPlayerQuestionPayload(room, player = null) {
+    const question = room.quiz.questions[room.questionIndex];
+    if (!question) return null;
+    const revealed = room.status === 'results';
+    const order = getPlayerOptionOrder(
+      room.code,
+      question.id,
+      player?.id || null,
+      question.options.length,
+      Boolean(room.randomizeOptions && player)
+    );
+    const own = player ? room.answers[player.id] : null;
+    return {
+      code: room.code,
+      questionIndex: room.questionIndex,
+      questionId: question.id,
+      options: order.map((canonicalIdx, clientIdx) => ({
+        id: `${question.id}:${clientIdx}`,
+        text: question.options[canonicalIdx],
+      })),
+      ...(revealed ? {
+        correctIndex: order.indexOf(question.correctIndex),
+        explanation: question.explanation || '',
+      } : {}),
+      ...(own ? {
+        ownAnswer: {
+          answerIndex: own.clientAnswerIndex ?? order.indexOf(own.answerIndex),
+          isCorrect: own.isCorrect,
+        },
+      } : {}),
+    };
+  }
+
+  emitPersonalizedQuestions(room, targetSocket = null, targetPlayer = null) {
+    if (!room?.randomizeOptions) return;
+    if (targetSocket) {
+      const payload = this.getPlayerQuestionPayload(room, targetPlayer);
+      if (payload) targetSocket.emit('player:question', payload);
+      return;
+    }
+    if (room.hostSocketId) {
+      const hs = this.io.sockets.sockets.get(room.hostSocketId);
+      if (hs) {
+        const hostPayload = this.getPlayerQuestionPayload(room, null);
+        if (hostPayload) hs.emit('player:question', hostPayload);
+      }
+    }
+    for (const sid of room.spectators || []) {
+      const ss = this.io.sockets.sockets.get(sid);
+      if (ss) {
+        const specPayload = this.getPlayerQuestionPayload(room, null);
+        if (specPayload) ss.emit('player:question', specPayload);
+      }
+    }
+    for (const player of room.players.values()) {
+      if (player.isBot || !player.socketId || player.disconnected) continue;
+      const ps = this.io.sockets.sockets.get(player.socketId);
+      if (ps) {
+        const pPayload = this.getPlayerQuestionPayload(room, player);
+        if (pPayload) ps.emit('player:question', pPayload);
+      }
+    }
+  }
+
+  getSnapshot(room) {
+    const rawPlayers = [...room.players.values()];
+    // Sort players by score descending, then by joinedAt ascending
+    rawPlayers.sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
+
+    const cappedPlayers = rawPlayers.length > 60 ? rawPlayers.slice(0, 50) : rawPlayers;
+    const players = cappedPlayers.map((player) => {
+      let pView = {
+        id: player.id,
+        nickname: player.nickname,
+        avatar: player.avatar,
+        score: player.score,
+        answered: Boolean(room.answers[player.id]),
+        disconnected: Boolean(player.disconnected),
+        ready: Boolean(player.ready),
+        ...(room.status === 'results' ? {
+          lastCorrect: room.answers[player.id]?.isCorrect ?? false,
+        } : {}),
+      };
+      if (room.engine && typeof room.engine.decoratePlayer === 'function') {
+        pView = room.engine.decoratePlayer(player, pView);
+      }
+      return pView;
+    });
+
+    let snapshot = {
+      code: room.code,
+      quizTitle: room.quiz.title,
+      mode: room.mode,
+      status: room.status,
+      hostName: room.hostName,
+      playerCount: rawPlayers.length,
+      playersTruncated: rawPlayers.length > 60,
+      maxPlayers: room.maxPlayers,
+      players,
+      questionIndex: room.questionIndex,
+      totalQuestions: room.quiz.questions.length,
+      currentQuestion: room.status === 'lobby' || room.status === 'completed'
+        ? null
+        : this.publicQuestion(room),
+      answeredCount: Object.keys(room.answers).length,
+      spectatorCount: room.spectators ? room.spectators.size : 0,
+      connected: true,
+      hostDisconnected: Boolean(room.hostDisconnected),
+      antiCheat: {
+        mode: room.antiCheatMode || 'standard',
+        settingsLocked: Boolean(room.settingsLocked),
+        randomizeOptions: Boolean(room.randomizeOptions),
+        randomizeQuestions: Boolean(room.randomizeQuestions),
+        roomLocked: Boolean(room.isLocked),
+        flaggedCount: room.securityFlagCount || 0,
+        verifiedScoring: true,
+      },
+      matchSeal: room.matchSeal || null,
+      serverNow: Date.now(),
+      lastActivityAt: room.lastActivityAt,
+    };
+
+    if (room.engine && typeof room.engine.decorateSnapshot === 'function') {
+      snapshot = room.engine.decorateSnapshot(snapshot);
+    }
+
+    return snapshot;
+  }
+
+  broadcast(room, immediate = true) {
+    room.lastActivityAt = Date.now();
+    if (immediate) {
+      if (room.broadcastTimer) {
+        clearTimeout(room.broadcastTimer);
+        room.broadcastTimer = null;
+      }
+      this.io.to(room.code).emit('room:state', this.getSnapshot(room));
+      return;
+    }
+    if (room.broadcastTimer) return;
+    const delay = room.players.size > 40 ? 45 : 25;
+    room.broadcastTimer = setTimeout(() => {
+      room.broadcastTimer = null;
+      if (this.rooms.has(room.code)) {
+        this.io.to(room.code).emit('room:state', this.getSnapshot(room));
+      }
+    }, delay);
+  }
+
+  async startQuestion(room) {
+    const question = room.quiz.questions[room.questionIndex];
+    if (!question) {
+      room.status = 'completed';
+      room.currentQuestionStartedAt = null;
+      room.deadlineAt = null;
+      await this.persistCompletedGame(room);
+      this.broadcast(room);
+      return;
+    }
+
+    room.status = 'active';
+    room.answers = {};
+    room.hintsUsed = {};
+    room.seenNonces = new Set();
+    room.currentQuestionStartedAt = Date.now();
+    room.deadlineAt = room.currentQuestionStartedAt + question.timeLimit * 1000;
+
+    if (room.engine && typeof room.engine.onQuestionStart === 'function') {
+      room.engine.onQuestionStart();
+    }
+
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = setTimeout(() => this.lockQuestion(room), question.timeLimit * 1000);
+    this.saveCheckpoint(room);
+    this.emitPersonalizedQuestions(room);
+    this.broadcast(room);
+  }
+
+  lockQuestion(room) {
+    if (room.status !== 'active') return;
+    if (room.timer) {
+      clearTimeout(room.timer);
+      room.timer = null;
+    }
+
+    room.status = 'results';
+    room.lockedAt = Date.now();
+
+    if (room.engine && typeof room.engine.onQuestionLock === 'function') {
+      room.engine.onQuestionLock();
+    }
+
+    this.saveCheckpoint(room);
+    this.emitPersonalizedQuestions(room);
+    this.broadcast(room);
+  }
+
+  saveCheckpoint(room) {
+    try {
+      if (!room || room.status === 'completed') return;
+      localStore.saveMatchCheckpoint({
+        roomCode: room.code,
+        hostUserId: room.hostUserId || null,
+        hostToken: room.hostToken,
+        hostName: room.hostName,
+        quiz: room.quiz,
+        mode: room.mode,
+        maxPlayers: room.maxPlayers,
+        modeSettings: room.modeSettings || {},
+        status: room.status,
+        questionIndex: room.questionIndex,
+        matchRound: room.matchRound || 1,
+        players: [...room.players.values()].map((p) => ({
+          id: p.id, token: p.token, userId: p.userId || null, nickname: p.nickname, avatar: p.avatar,
+          score: p.score, streak: p.streak || 0, lives: p.lives, eliminated: Boolean(p.eliminated),
+          teamId: p.teamId || null, ready: Boolean(p.ready), isBot: Boolean(p.isBot), answerHistory: p.answerHistory || [],
+        })),
+      });
+    } catch {}
+  }
+
+  restoreCheckpoints() {
+    try {
+      for (const cp of localStore.getMatchCheckpoints()) {
+        if (this.rooms.has(cp.roomCode) || !cp.quiz?.questions?.length) continue;
+        const room = this.createRoom({ quiz: cp.quiz, mode: cp.mode, maxPlayers: cp.maxPlayers || 30, hostName: cp.hostName || 'Host', modeSettings: cp.modeSettings });
+        this.rooms.delete(room.code);
+        room.code = cp.roomCode;
+        room.hostUserId = cp.hostUserId || null;
+        room.hostToken = cp.hostToken;
+        room.hostDisconnected = true;
+        room.questionIndex = cp.questionIndex || 0;
+        room.matchRound = cp.matchRound || 1;
+        room.status = cp.status === 'active' ? 'results' : (cp.status || 'lobby');
+        for (const p of cp.players || []) {
+          room.players.set(p.id, { ...p, socketId: null, disconnected: !p.isBot, joinedAt: Date.now() });
+        }
+        this.rooms.set(room.code, room);
+      }
+    } catch (err) {
+      logger.warn('checkpoint_restore_warning', { error: err?.message || 'skip' });
+    }
+  }
+
+  pruneStaleRooms() {
+    const now = Date.now();
+    for (const [code, room] of this.rooms.entries()) {
+      // Remove disconnected lobby players who did not reconnect within 10 minutes
+      if (room.status === 'lobby') {
+        for (const [pid, player] of room.players.entries()) {
+          if (!player.isBot && player.disconnected && now - (player.disconnectedAt || player.joinedAt || now) > 10 * 60 * 1000) {
+            room.players.delete(pid);
+          }
+        }
+      }
+      const hasConnectedParticipant = (!room.hostDisconnected && Boolean(room.hostSocketId))
+        || [...room.players.values()].some((p) => !p.isBot && !p.disconnected);
+      const isCompletedStale = room.status === 'completed' && now - room.lastActivityAt > 15 * 60 * 1000;
+      const isEmptyAbandoned = !hasConnectedParticipant && now - room.lastActivityAt > 10 * 60 * 1000;
+      const isInactiveStale = now - room.lastActivityAt > 60 * 60 * 1000;
+      if (isCompletedStale || isEmptyAbandoned || isInactiveStale) {
+        if (room.timer) clearTimeout(room.timer);
+        if (room.broadcastTimer) clearTimeout(room.broadcastTimer);
+        localStore.deleteMatchCheckpoint(code);
+        this.rooms.delete(code);
+      }
+    }
+  }
+
+  async persistCompletedGame(room) {
+    if (room.persisted) return;
+    room.persisted = true;
+
+    try {
+      const completionTime = new Date();
+      const dbData = localStore.data;
+      ensureAchievementCatalog(dbData);
+
+      const rawPlayers = [...room.players.values()];
+      rawPlayers.sort((a, b) => b.score - a.score);
+
+      const sessionId = randomUUID();
+      const sessionRecord = {
+        id: sessionId,
+        roomCode: room.code,
+        quizId: room.quiz.id,
+        quizTitle: room.quiz.title,
+        mode: room.mode,
+        hostName: room.hostName,
+        hostUserId: room.hostUserId || null,
+        playerCount: rawPlayers.length,
+        totalQuestions: room.quiz.questions.length,
+        status: 'completed',
+        startedAt: new Date(room.createdAt).toISOString(),
+        endedAt: new Date().toISOString(),
+      };
+
+      if (!dbData.gameSessions) dbData.gameSessions = [];
+      dbData.gameSessions.unshift(sessionRecord);
+
+      if (!dbData.gameParticipants) dbData.gameParticipants = [];
+      if (!dbData.rewardLedger) dbData.rewardLedger = [];
+      const sessionParticipants = rawPlayers.map((p, idx) => ({
+        id: randomUUID(),
+        sessionId,
+        nickname: p.nickname,
+        avatar: p.avatar,
+        userId: p.userId || null,
+        answers: p.answerHistory || [],
+        score: p.score,
+        rank: idx + 1,
+        teamId: p.teamId || null,
+      }));
+      sessionRecord.antiCheatMode = room.antiCheatMode || 'standard';
+      room.matchSeal = computeMatchSeal(sessionRecord, sessionParticipants);
+      sessionRecord.matchSeal = room.matchSeal;
+
+      let hadTrackedUsers = false;
+      rawPlayers.forEach((p, idx) => {
+        dbData.gameParticipants.push(sessionParticipants[idx]);
+
+        // Award XP only to a participant bound to an authenticated user. Never
+        // infer account identity from a nickname, which is guest-controlled.
+        // Room codes are unique for the lifetime of a match and remain stable
+        // across a retry of the completion handler.
+        const rewardKey = `${room.code}:r${room.matchRound || 1}:${p.userId || `guest:${p.id}`}`;
+        const alreadyRewarded = dbData.rewardLedger.some((entry) => entry.key === rewardKey);
+        if (p.userId && !alreadyRewarded && dbData.users && dbData.userProfiles) {
+          const user = dbData.users.find((u) => u.id === p.userId);
+          if (user) {
+            const profile = dbData.userProfiles.find((pr) => pr.userId === user.id);
+            if (profile) {
+              hadTrackedUsers = true;
+              const gained = Math.round(100 + p.score / 2);
+              const completedBefore = profile.gamesPlayed || 0;
+              const unlockedAt = completionTime.toISOString();
+              profile.xp = (profile.xp || 0) + gained;
+              profile.totalPoints = (profile.totalPoints || 0) + (p.score || 0);
+              updateDailyStreak(profile, completionTime);
+              profile.level = Math.floor(profile.xp / 250) + 1;
+              profile.gamesPlayed = completedBefore + 1;
+              if (idx === 0) profile.gamesWon = (profile.gamesWon || 0) + 1;
+              if (!profile.modeStats) profile.modeStats = {};
+              const modeStats = profile.modeStats[room.mode] || { games: 0, wins: 0, totalScore: 0 };
+              modeStats.games += 1;
+              modeStats.totalScore += p.score || 0;
+              if (idx === 0) modeStats.wins += 1;
+              profile.modeStats[room.mode] = modeStats;
+              profile.lastActiveAt = unlockedAt;
+              if (!Array.isArray(profile.unlockedRewards)) profile.unlockedRewards = [];
+              const addReward = (rid) => { if (!profile.unlockedRewards.includes(rid)) profile.unlockedRewards.push(rid); };
+              addReward('reward:first-match');
+              if (idx === 0) addReward('reward:winner-crown');
+              if (profile.level >= 2) addReward('reward:level-2');
+              if (profile.level >= 5) addReward('reward:level-5');
+              unlockAchievement(dbData, user.id, 'first-game', unlockedAt);
+              if (profile.gamesPlayed >= 5) unlockAchievement(dbData, user.id, 'five-games', unlockedAt);
+              if (idx === 0) unlockAchievement(dbData, user.id, 'first-win', unlockedAt);
+              if (room.mode === 'speed' && idx === 0) unlockAchievement(dbData, user.id, 'speed-champion', unlockedAt);
+              if (room.mode === 'team') unlockAchievement(dbData, user.id, 'team-player', unlockedAt);
+              dbData.rewardLedger.push({
+                key: rewardKey,
+                sessionId,
+                userId: p.userId,
+                xp: gained,
+                points: p.score || 0,
+                createdAt: new Date().toISOString(),
+              });
+              syncUserProgressionToPostgres(user, profile, localStore.getUserAchievements(user.id)).catch(() => {});
+            }
+          }
+        }
+      });
+
+      // Hosts also complete a match. Award their first-match achievement even
+      // when they do not join the player roster as a participant.
+      if (room.hostUserId && dbData.users && dbData.userProfiles) {
+        const hostProfile = dbData.userProfiles.find((profile) => profile.userId === room.hostUserId);
+        if (hostProfile) {
+          hadTrackedUsers = true;
+          updateDailyStreak(hostProfile, completionTime);
+          const hostAlsoPlayed = rawPlayers.some((player) => player.userId === room.hostUserId);
+          if (!hostAlsoPlayed) {
+            const hostGamesBefore = hostProfile.gamesPlayed || 0;
+            hostProfile.gamesPlayed = hostGamesBefore + 1;
+            if (!hostProfile.modeStats) hostProfile.modeStats = {};
+            const hostModeStats = hostProfile.modeStats[room.mode] || { games: 0, wins: 0, totalScore: 0 };
+            hostModeStats.games += 1;
+            hostProfile.modeStats[room.mode] = hostModeStats;
+            unlockAchievement(dbData, room.hostUserId, 'first-game', completionTime.toISOString());
+            if (hostProfile.gamesPlayed >= 5) unlockAchievement(dbData, room.hostUserId, 'five-games', completionTime.toISOString());
+          }
+        }
+      }
+
+      // Increment quiz plays
+      if (dbData.quizzes) {
+        const q = dbData.quizzes.find((item) => item.id === room.quiz.id);
+        if (q) q.plays = (q.plays || 0) + 1;
+      }
+
+      if (hadTrackedUsers) {
+        await localStore.save();
+        await localStore.flush();
+      }
+      localStore.deleteMatchCheckpoint(room.code);
+    } catch (err) {
+      logger.error('game_completion_persistence_failed', { error: err?.message || 'unknown error', roomCode: room.code });
+    }
+  }
+
+  resetRoomForRematch(room) {
+    if (room.timer) {
+      clearTimeout(room.timer);
+      room.timer = null;
+    }
+    room.status = 'lobby';
+    room.persisted = false;
+    room.matchRound = (room.matchRound || 1) + 1;
+    room.questionIndex = 0;
+    room.currentQuestionStartedAt = null;
+    room.deadlineAt = null;
+    room.answers = {};
+    room.hintsUsed = {};
+
+    for (const player of room.players.values()) {
+      player.score = 0;
+      player.streak = 0;
+      player.eliminated = false;
+      player.lives = room.modeSettings?.initialLives || 3;
+      player.powerupUsed = false;
+      player.doubleNext = false;
+      player.answerHistory = [];
+    }
+
+    switch (room.mode) {
+      case 'mystery':
+        room.engine = new MysteryQuestEngine(room);
+        break;
+      case 'survival':
+        room.engine = new SurvivalArenaEngine(room);
+        break;
+      case 'team':
+        room.engine = new TeamClashEngine(room);
+        for (const p of room.players.values()) {
+          if (typeof room.engine.assignPlayer === 'function') {
+            room.engine.assignPlayer(p);
+          }
+        }
+        break;
+      case 'speed':
+      default:
+        room.engine = new SpeedRushEngine(room);
+        break;
+    }
+
+    this.broadcast(room);
+  }
+
+  shutdown() {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
+    }
+    for (const room of this.rooms.values()) {
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
+      }
+      if (room.broadcastTimer) {
+        clearTimeout(room.broadcastTimer);
+        room.broadcastTimer = null;
+      }
+    }
+    this.rooms.clear();
+  }
+}

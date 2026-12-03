@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About Open Source Architecture — Andzee</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#111318" />
+  <meta property="og:site_name" content="Andzee" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="About Open Source Architecture — Andzee" />
+  <meta property="og:description" content="Andzee — Guest-first real-time multiplayer trivia arena with 4 competitive modes and anti-cheat protection." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/stitch.css" />
+</head>
+<body class="bg-deep-charcoal text-warm-white">
+  <div id="qa-header"></div>
+  <main id="main-content" class="mx-auto max-w-4xl px-4 sm:px-6 py-10 space-y-6">
+    <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 sm:p-8 space-y-5">
+      <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">COMMUNITY OPEN SOURCE</span>
+      <h1 class="font-display text-headline-lg-mobile sm:text-headline-lg font-bold text-warm-white">About Andzee</h1>
+      <p class="text-body-lg text-dark-on-surface-variant">
+        Andzee is an open-source, self-hostable live quiz platform designed so anyone — students, study groups, educators, meetups, and gaming communities — can author custom quizzes and host real-time multiplayer rooms without subscriptions, licensing gates, or commercial paywalls.
+      </p>
+      <div class="grid sm:grid-cols-2 gap-4 pt-2">
+        <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-4">
+          <h2 class="font-display text-title-md font-bold text-electric-lime">Authoritative Server Engine</h2>
+          <p class="mt-1 text-body-md text-dark-on-surface-variant">Every timer, streak calculation, answer reveal, and elimination rule executes on the Node.js + Socket.IO server — never trusting browser state.</p>
+        </div>
+        <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-4">
+          <h2 class="font-display text-title-md font-bold text-electric-lime">Creator-Owned Content</h2>
+          <p class="mt-1 text-body-md text-dark-on-surface-variant">Zero stock quiz clutter. Author from scratch in Light Studio, bulk-import CSV decks, or opt into Gemini AI draft assistance with full review.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <div id="qa-footer"></div>
+  <script src="/js/app.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => QA.mountChrome({ active: 'about' }));</script>
+</body>
+</html>

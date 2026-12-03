@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#28313D"/>
+      <stop offset="65%" stop-color="#191D24"/>
+      <stop offset="100%" stop-color="#111318"/>
+    </radialGradient>
+    <radialGradient id="rim" cx="50%" cy="42%" r="52%">
+      <stop offset="0%" stop-color="#C7F36B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#C7F36B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D89B73"/>
+      <stop offset="100%" stop-color="#A86B49"/>
+    </linearGradient>
+    <linearGradient id="jacket" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#222731"/>
+      <stop offset="100%" stop-color="#0E1117"/>
+    </linearGradient>
+    <linearGradient id="goggle" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D9FF88"/>
+      <stop offset="100%" stop-color="#76A815"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="230" r="210" fill="url(#rim)"/>
+  <!-- Shoulders & Aero Racer Jacket -->
+  <path d="M68 512 C80 398 148 352 256 352 C364 352 432 398 444 512 Z" fill="url(#jacket)" stroke="#353D4B" stroke-width="3"/>
+  <path d="M178 356 L218 448 L294 448 L334 356" fill="none" stroke="#C7F36B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M126 392 L182 372 M386 392 L330 372" stroke="#C7F36B" stroke-width="4" stroke-opacity="0.7" stroke-linecap="round"/>
+  <!-- Neck -->
+  <path d="M214 316 L214 388 C236 404 276 404 298 388 L298 316 Z" fill="#9E6242"/>
+  <!-- Ears -->
+  <ellipse cx="164" cy="232" rx="18" ry="28" fill="#B57653"/>
+  <ellipse cx="348" cy="232" rx="18" ry="28" fill="#B57653"/>
+  <!-- Face -->
+  <path d="M170 198 C170 128 342 128 342 198 C342 276 308 338 256 338 C204 338 170 276 170 198 Z" fill="url(#skin)"/>
+  <!-- Swept Stylized Hair -->
+  <path d="M164 206 C152 142 194 84 260 84 C324 84 356 138 348 206 C332 162 296 140 256 142 C216 140 182 162 164 206 Z" fill="#171B22"/>
+  <path d="M202 104 C238 78 308 82 338 134 C298 110 242 108 202 104 Z" fill="#2A303B"/>
+  <!-- Sprint Goggles on Forehead -->
+  <rect x="166" y="138" width="180" height="44" rx="22" fill="#14181F" stroke="#C7F36B" stroke-width="3.5"/>
+  <rect x="178" y="146" width="68" height="28" rx="14" fill="url(#goggle)" fill-opacity="0.9"/>
+  <rect x="266" y="146" width="68" height="28" rx="14" fill="url(#goggle)" fill-opacity="0.9"/>
+  <rect x="246" y="156" width="20" height="8" rx="4" fill="#C7F36B"/>
+  <!-- Brows, Eyes, Energetic Smile -->
+  <path d="M192 210 Q212 200 232 208" fill="none" stroke="#181C22" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M280 208 Q300 200 320 210" fill="none" stroke="#181C22" stroke-width="6.5" stroke-linecap="round"/>
+  <circle cx="212" cy="228" r="10.5" fill="#181C22"/>
+  <circle cx="300" cy="228" r="10.5" fill="#181C22"/>
+  <circle cx="215" cy="225" r="3" fill="#FFFFFF"/>
+  <circle cx="303" cy="225" r="3" fill="#FFFFFF"/>
+  <path d="M248 264 Q256 270 264 264" fill="none" stroke="#8C5135" stroke-width="4" stroke-linecap="round"/>
+  <path d="M222 288 Q256 310 290 288 Q256 300 222 288 Z" fill="#FFFFFF"/>
+  <path d="M222 288 Q256 309 290 288" fill="none" stroke="#5A2F1F" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

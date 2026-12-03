@@ -1,0 +1,952 @@
+import { randomUUID } from 'node:crypto';
+import { RoomManager } from './rooms.mjs';
+import { RateLimiter } from './rateLimiter.mjs';
+import {
+  createRoomSchema,
+  joinRoomSchema,
+  answerSchema,
+  hostActionSchema,
+} from './schemas.mjs';
+import { resolveSessionUser, verifyHostQuizOwnership } from './quizStore.mjs';
+import {
+  getPlayerOptionOrder,
+  isPlayerQuarantined,
+  normalizeAntiCheatConfig,
+  recordSecurityEvent,
+  registerAbuseSignal,
+  sanitizeNickname,
+} from './antiCheat.mjs';
+import { logger } from './logger.mjs';
+
+export function setupSocketEngine(io) {
+  const roomManager = new RoomManager(io);
+  roomManager.restoreCheckpoints();
+  const connJoinLimiter = new RateLimiter(60000, process.env.NODE_ENV === 'production' ? 600 : 12000);
+  const socketActionLimiter = new RateLimiter(60000, process.env.NODE_ENV === 'production' ? 120 : 2000);
+  const rateCleanupTimer = setInterval(() => {
+    connJoinLimiter.cleanup();
+    socketActionLimiter.cleanup();
+  }, 60_000);
+  if (typeof rateCleanupTimer.unref === 'function') rateCleanupTimer.unref();
+
+  function logSuspicious(event, socket, details = {}, room = null) {
+    recordSecurityEvent(room || roomManager.getRoom(socket.data?.roomCode), event, {
+      socketId: socket.id,
+      role: socket.data?.role || null,
+      ...details,
+    });
+  }
+
+  function fail(ack, error) {
+    if (typeof ack === 'function') ack({ ok: false, error });
+  }
+
+  function isAuthorizedHost(socket, room) {
+    return (
+      socket.data.roomCode === room.code &&
+      socket.data.role === 'host' &&
+      socket.data.hostToken === room.hostToken
+    );
+  }
+
+  function getAuthorizedPlayer(socket, room) {
+    if (socket.data.roomCode !== room.code || socket.data.role !== 'player') return null;
+    const player = room.players.get(socket.data.participantId);
+    return player && player.socketId === socket.id ? player : null;
+  }
+
+  io.on('connection', (socket) => {
+    const socketIp = socket.handshake.address || socket.id;
+
+    // 1. Create Room (Host)
+    socket.on('room:create', (raw, ack) => {
+      if (!connJoinLimiter.check(socketIp, 5)) {
+        logSuspicious('rate_limit_exceeded', socket, { action: 'room:create' });
+        return fail(ack, 'Too many requests. Please slow down.');
+      }
+
+      const parsed = createRoomSchema.safeParse(raw);
+      if (!parsed.success) {
+        return fail(ack, parsed.error.issues[0]?.message || 'Invalid room configuration.');
+      }
+
+      try {
+        const quizId = parsed.data.quizId || parsed.data.quiz?.id;
+        const user = resolveSessionUser(parsed.data.sessionToken, socket.handshake.headers?.cookie);
+
+        let authoritativeQuiz = null;
+
+        if (!user) {
+          // Allow isolated development fixtures only if explicitly requested during non-production testing
+          if (process.env.NODE_ENV !== 'production' && (raw._testFixture || !quizId) && raw.quiz) {
+            authoritativeQuiz = raw.quiz;
+          } else {
+            return fail(ack, 'Authentication required: You must be registered and logged in to host a game room.');
+          }
+        } else {
+          const verification = verifyHostQuizOwnership(quizId, user);
+          if (!verification.ok) {
+            return fail(ack, verification.error);
+          }
+          authoritativeQuiz = verification.quiz;
+        }
+
+        const roomConfig = {
+          quiz: authoritativeQuiz,
+          mode: parsed.data.mode,
+          maxPlayers: parsed.data.maxPlayers,
+          hostName: user?.name || parsed.data.hostName || 'Host',
+          modeSettings: parsed.data.modeSettings,
+          antiCheatMode: parsed.data.antiCheatMode,
+          randomizeQuestions: parsed.data.randomizeQuestions,
+          randomizeOptions: parsed.data.randomizeOptions,
+        };
+
+        const room = roomManager.createRoom(roomConfig);
+        room.hostUserId = user?.id || null;
+        room.hostSocketId = socket.id;
+
+        socket.join(room.code);
+        socket.data.roomCode = room.code;
+        socket.data.role = 'host';
+        socket.data.hostToken = room.hostToken;
+        socket.data.hostUserId = user?.id || null;
+        roomManager.saveCheckpoint(room);
+
+        if (typeof ack === 'function') {
+          ack({
+            ok: true,
+            code: room.code,
+            hostToken: room.hostToken,
+            playerCount: 0,
+            mode: room.mode,
+            quizTitle: authoritativeQuiz.title,
+            antiCheatMode: room.antiCheatMode,
+          });
+        }
+
+        roomManager.broadcast(room);
+      } catch (err) {
+        return fail(ack, err.message || 'Could not create room.');
+      }
+    });
+
+    // 2. Host Reconnect
+    socket.on('host:reconnect', (raw, ack) => {
+      const code = String(raw?.code || '').trim().toUpperCase();
+      const token = String(raw?.token || '');
+      const room = roomManager.getRoom(code);
+
+      if (!room || !token || token !== room.hostToken) {
+        return fail(ack, 'This host session has expired or is invalid.');
+      }
+
+      room.hostSocketId = socket.id;
+      room.hostDisconnected = false;
+      socket.join(code);
+      socket.data.roomCode = code;
+      socket.data.role = 'host';
+      socket.data.hostToken = room.hostToken;
+
+      if (typeof ack === 'function') {
+        ack({ ok: true, state: roomManager.getSnapshot(room) });
+      }
+      roomManager.emitPersonalizedQuestions(room, socket, null);
+      roomManager.broadcast(room, true);
+    });
+
+    // 4b. Spectator Join (read-only live viewer)
+    socket.on('room:spectate', (raw, ack) => {
+      const code = String(raw?.code || '').trim().toUpperCase();
+      const room = roomManager.getRoom(code);
+      if (!room) {
+        return fail(ack, 'Room not found. Check the room code and try again.');
+      }
+      if (!room.spectators) room.spectators = new Set();
+      room.spectators.add(socket.id);
+      socket.join(code);
+      socket.data.roomCode = code;
+      socket.data.role = 'spectator';
+      if (typeof ack === 'function') {
+        ack({ ok: true, state: roomManager.getSnapshot(room) });
+      }
+      roomManager.emitPersonalizedQuestions(room, socket, null);
+      roomManager.broadcast(room, false);
+    });
+
+    // 3. Player Join
+    socket.on('player:join', (raw, ack) => {
+      if (!connJoinLimiter.check(socketIp, 2)) {
+        logSuspicious('rate_limit_exceeded', socket, { action: 'player:join' });
+        return fail(ack, 'Too many join attempts. Please slow down.');
+      }
+
+      const parsed = joinRoomSchema.safeParse(raw);
+      if (!parsed.success) {
+        return fail(ack, parsed.error.issues[0]?.message || 'Please check your nickname and room code.');
+      }
+
+      const { code: rawCode, nickname: rawNick, avatar, token, teamId } = parsed.data;
+      const nickCheck = sanitizeNickname(rawNick);
+      if (!nickCheck.ok) {
+        return fail(ack, nickCheck.error);
+      }
+      const nickname = nickCheck.nickname;
+      const code = rawCode.toUpperCase();
+      const room = roomManager.getRoom(code);
+
+      if (!room) {
+        return fail(ack, 'Room not found. Check the room code and try again.');
+      }
+
+      const sessionUser = resolveSessionUser(undefined, socket.handshake.headers?.cookie);
+      if (sessionUser?.id && room.kickedIds?.has(sessionUser.id)) {
+        return fail(ack, 'You were removed from this room by the host.');
+      }
+
+      // Check if player is reconnecting with existing token or authenticated guest/user cookie
+      let player = token
+        ? [...room.players.values()].find((p) => p.token === token)
+        : null;
+      if (!player && sessionUser?.id) {
+        player = [...room.players.values()].find((p) => p.userId === sessionUser.id && p.disconnected);
+      }
+
+      if (!player && room.isLocked) {
+        return fail(ack, 'This lobby is locked by the host.');
+      }
+
+      if (!player && room.status !== 'lobby') {
+        return fail(ack, 'This round has already started. Ask the host before joining.');
+      }
+
+      if (player) {
+        // Reconnection
+        player.socketId = socket.id;
+        player.nickname = nickname;
+        player.avatar = avatar;
+        player.disconnected = false;
+        player.disconnectedAt = null;
+      } else {
+        // New player
+        if (room.players.size >= room.maxPlayers) {
+          return fail(ack, 'This room is full.');
+        }
+
+        // Duplicate nickname handling: auto-disambiguate cleanly for Skribbl-style instant entry
+        let resolvedNickname = nickname;
+        const hasNick = (candidate) => [...room.players.values()].some(
+          (p) => p.nickname.toLowerCase() === candidate.toLowerCase()
+        );
+        if (hasNick(resolvedNickname)) {
+          let suffix = 2;
+          while (suffix < 100) {
+            const tag = ` #${suffix}`;
+            const candidate = `${nickname.slice(0, Math.max(1, 20 - tag.length))}${tag}`;
+            if (!hasNick(candidate)) {
+              resolvedNickname = candidate;
+              break;
+            }
+            suffix += 1;
+          }
+          if (hasNick(resolvedNickname)) {
+            return fail(ack, 'That nickname is already taken in this room.');
+          }
+        }
+
+        player = {
+          id: randomUUID(),
+          // Bind guest/linked participants to their verified server session cookie.
+          userId: sessionUser?.id || null,
+          token: randomUUID(),
+          socketId: socket.id,
+          nickname: resolvedNickname,
+          avatar,
+          score: 0,
+          answerHistory: [],
+          ready: false,
+          joinedAt: Date.now(),
+          disconnected: false,
+          disconnectedAt: null,
+        };
+
+        if (room.engine && typeof room.engine.initPlayer === 'function') {
+          room.engine.initPlayer(player, teamId);
+        }
+
+        room.players.set(player.id, player);
+      }
+
+      socket.join(code);
+      socket.data.roomCode = code;
+      socket.data.role = 'player';
+      socket.data.participantId = player.id;
+
+      const ownAnswer = room.answers[player.id];
+
+      if (typeof ack === 'function') {
+        const currentOrder = (room.randomizeOptions && room.quiz.questions[room.questionIndex])
+          ? getPlayerOptionOrder(room.code, room.quiz.questions[room.questionIndex].id, player.id, room.quiz.questions[room.questionIndex].options.length, true)
+          : null;
+        ack({
+          ok: true,
+          token: player.token,
+          participantId: player.id,
+          nickname: player.nickname,
+          state: room.players.size <= 35 ? roomManager.getSnapshot(room) : undefined,
+          teamId: player.teamId,
+          lives: player.lives,
+          ownAnswer: ownAnswer ? {
+            answerIndex: ownAnswer.clientAnswerIndex ?? (currentOrder ? currentOrder.indexOf(ownAnswer.answerIndex) : ownAnswer.answerIndex),
+            isCorrect: ownAnswer.isCorrect,
+          } : undefined,
+        });
+      }
+
+      roomManager.emitPersonalizedQuestions(room, socket, player);
+      roomManager.broadcast(room, room.players.size <= 15);
+    });
+
+    // Players can signal readiness while the host remains authoritative over start.
+    socket.on('player:ready', (raw, ack) => {
+      const room = roomManager.getRoom(String(raw?.code || '').trim().toUpperCase());
+      const player = room ? getAuthorizedPlayer(socket, room) : null;
+      if (!room || !player || room.status !== 'lobby') return fail(ack, 'Ready status is only available in the lobby.');
+      player.ready = raw?.ready !== false;
+      if (typeof ack === 'function') ack({ ok: true, ready: player.ready });
+      roomManager.broadcast(room, false);
+    });
+
+    // 4. Game Start (Host)
+    socket.on('game:start', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        return fail(ack, 'Only the host can start the game.');
+      }
+      if (room.status !== 'lobby') {
+        return fail(ack, 'The game has already started.');
+      }
+      if (room.players.size < 1) {
+        return fail(ack, 'Wait for at least one player to join.');
+      }
+
+      room.questionIndex = 0;
+      if (typeof ack === 'function') ack({ ok: true });
+      roomManager.startQuestion(room);
+
+      // Trigger realistic AI challenger answers if bots are in the room
+      simulateBotAnswers(room, io, roomManager);
+    });
+
+    // 5. Game Answer (Player)
+    socket.on('game:answer', (raw, ack) => {
+      if (!socketActionLimiter.check(socket.id, 1)) {
+        const rm = roomManager.getRoom(raw?.code || socket.data.roomCode);
+        logSuspicious('rate_limit_exceeded', socket, { action: 'game:answer' }, rm);
+        return fail(ack, 'Too many submissions. Please wait a moment.');
+      }
+
+      const parsed = answerSchema.safeParse(raw);
+      if (!parsed.success) {
+        return fail(ack, 'Invalid answer submission.');
+      }
+
+      const room = roomManager.getRoom(parsed.data.code);
+      if (room && socket.data.roomCode && socket.data.roomCode !== room.code) {
+        logSuspicious('cross_room_attempt', socket, { attemptedRoom: room.code }, room);
+        return fail(ack, 'Cross-room submissions are blocked.');
+      }
+
+      const player = room && getAuthorizedPlayer(socket, room);
+      if (!room || !player) {
+        return fail(ack, 'Please reconnect before answering.');
+      }
+
+      const quarantineSec = isPlayerQuarantined(player);
+      if (quarantineSec > 0) {
+        return fail(ack, `Temporary fair-play cooldown active. Try again in ${quarantineSec}s.`);
+      }
+
+      if (room.status !== 'active' || Date.now() > room.deadlineAt) {
+        logSuspicious('late_answer', socket, { playerId: player.id }, room);
+        if (room.antiCheatMode !== 'standard') registerAbuseSignal(player, room);
+        return fail(ack, 'That question is already locked.');
+      }
+
+      const question = room.quiz.questions[room.questionIndex];
+      if (!question) return fail(ack, 'No active question.');
+      if (parsed.data.questionId && parsed.data.questionId !== question.id) {
+        logSuspicious('replay_submission', socket, { playerId: player.id, sentQuestionId: parsed.data.questionId }, room);
+        registerAbuseSignal(player, room);
+        return fail(ack, 'Submitted answer belongs to a different question.');
+      }
+      if (parsed.data.submissionNonce) {
+        if (!room.seenNonces) room.seenNonces = new Set();
+        const nonceKey = `${player.id}:${parsed.data.submissionNonce}`;
+        if (room.seenNonces.has(nonceKey)) {
+          logSuspicious('replay_submission', socket, { playerId: player.id }, room);
+          return fail(ack, 'Duplicate submission blocked.');
+        }
+        room.seenNonces.add(nonceKey);
+      }
+
+      if (room.answers[player.id]) {
+        logSuspicious('duplicate_answer_attempt', socket, { playerId: player.id }, room);
+        if (room.antiCheatMode !== 'standard') registerAbuseSignal(player, room);
+        return fail(ack, 'Your answer is already in.');
+      }
+
+      // Check if Survival Arena allows answering (not eliminated)
+      if (room.engine && typeof room.engine.canAnswer === 'function') {
+        if (!room.engine.canAnswer(player)) {
+          logSuspicious('eliminated_player_answer_attempt', socket, { playerId: player.id }, room);
+          return fail(ack, 'You are currently a spectator and cannot submit answers.');
+        }
+      }
+
+      const clientIndex = parsed.data.answerIndex;
+      if (clientIndex >= question.options.length) {
+        logSuspicious('out_of_range_answer', socket, { playerId: player.id, index: clientIndex }, room);
+        return fail(ack, 'Option index out of range.');
+      }
+
+      const order = getPlayerOptionOrder(room.code, question.id, player.id, question.options.length, Boolean(room.randomizeOptions));
+      const index = order[clientIndex];
+      if (typeof index !== 'number' || index < 0 || index >= question.options.length) {
+        return fail(ack, 'Invalid option index.');
+      }
+
+      const totalDuration = question.timeLimit * 1000;
+      const remainingMs = Math.max(0, room.deadlineAt - Date.now());
+      const elapsedRatio = Math.max(0, remainingMs / totalDuration);
+
+      // Score via mode engine (canonical question index)
+      let scoreResult = { isCorrect: index === question.correctIndex, points: 0 };
+      if (room.engine && typeof room.engine.scoreAnswer === 'function') {
+        scoreResult = room.engine.scoreAnswer(player, index, question, elapsedRatio);
+      } else {
+        const isCorrect = index === question.correctIndex;
+        const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
+        player.score += pts;
+        scoreResult = { isCorrect, points: pts };
+      }
+
+      if (player.doubleNext) {
+        player.doubleNext = false;
+        if (scoreResult.isCorrect && scoreResult.points > 0) {
+          player.score += scoreResult.points;
+          scoreResult.points *= 2;
+        }
+      }
+
+      room.answers[player.id] = {
+        answerIndex: index,
+        clientAnswerIndex: clientIndex,
+        isCorrect: scoreResult.isCorrect,
+        points: scoreResult.points,
+        submittedAt: Date.now(),
+        ...scoreResult,
+      };
+      player.answerHistory.push({
+        questionId: question.id,
+        answerIndex: index,
+        isCorrect: scoreResult.isCorrect,
+        points: scoreResult.points,
+        submittedAt: Date.now(),
+      });
+
+      if (typeof ack === 'function') {
+        ack({
+          ok: true,
+          accepted: true,
+          lives: player.lives,
+          eliminated: player.eliminated,
+        });
+      }
+
+      roomManager.broadcast(room, false);
+
+      // Auto-lock when all eligible players have submitted
+      let activeEligiblePlayers = 0;
+      for (const p of room.players.values()) {
+        if (!p.eliminated) activeEligiblePlayers += 1;
+      }
+
+      if (activeEligiblePlayers > 0 && Object.keys(room.answers).length >= activeEligiblePlayers) {
+        roomManager.lockQuestion(room);
+      }
+    });
+
+    // 6. Hint / Clue Request
+    socket.on('hint:request', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      const player = room && getAuthorizedPlayer(socket, room);
+
+      if (!room || !player) {
+        return fail(ack, 'Please reconnect before asking for a hint.');
+      }
+      if (room.status !== 'active') {
+        return fail(ack, 'Hints are only available while a question is active.');
+      }
+      if (room.answers[player.id]) {
+        return fail(ack, 'Your answer has already been submitted.');
+      }
+
+      const question = room.quiz.questions[room.questionIndex];
+
+      // Handle Mystery Quest progressive clues
+      if (room.mode === 'mystery' && room.engine && typeof room.engine.requestClue === 'function') {
+        const clueResult = room.engine.requestClue(player, question);
+        if (!clueResult.ok) {
+          return fail(ack, clueResult.error);
+        }
+        if (typeof ack === 'function') {
+          ack({
+            ok: true,
+            hint: clueResult.clue,
+            clueNumber: clueResult.clueNumber,
+            totalClues: clueResult.totalClues,
+            penalty: clueResult.penalty,
+          });
+        }
+        roomManager.broadcast(room);
+        return;
+      }
+
+      // Standard hint
+      if (room.hintsUsed[player.id]) {
+        return fail(ack, 'You have already used your hint for this question.');
+      }
+
+      const hint = (question.hints || []).find((h) => h.trim());
+      if (!hint) {
+        return fail(ack, 'No hint available for this question.');
+      }
+
+      room.hintsUsed[player.id] = true;
+      player.score = Math.max(0, player.score - 25);
+
+      if (typeof ack === 'function') {
+        ack({ ok: true, hint, penalty: 25 });
+      }
+
+      roomManager.broadcast(room);
+    });
+
+    // 7. Next Question (Host)
+    socket.on('game:next', async (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        return fail(ack, 'Only the host can move the game forward.');
+      }
+      if (room.status !== 'results') {
+        return fail(ack, 'Wait for current question results first.');
+      }
+
+      room.questionIndex += 1;
+      await roomManager.startQuestion(room);
+      if (typeof ack === 'function') ack({ ok: true });
+
+      // Trigger realistic AI challenger answers if bots are in the room
+      simulateBotAnswers(room, io, roomManager);
+    });
+
+    // 8. Pause Round (Host)
+    socket.on('game:pause', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        return fail(ack, 'Only the host can pause the round.');
+      }
+      if (room.status !== 'active') {
+        return fail(ack, 'Only an active question can be paused.');
+      }
+
+      room.remainingMs = Math.max(0, room.deadlineAt - Date.now());
+      room.status = 'paused';
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
+      }
+
+      if (typeof ack === 'function') ack({ ok: true });
+      roomManager.broadcast(room);
+    });
+
+    // 9. Resume Round (Host)
+    socket.on('game:resume', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        return fail(ack, 'Only the host can resume the round.');
+      }
+      if (room.status !== 'paused') {
+        return fail(ack, 'This room is not paused.');
+      }
+
+      room.status = 'active';
+      room.deadlineAt = Date.now() + (room.remainingMs || 0);
+      room.timer = setTimeout(() => roomManager.lockQuestion(room), room.remainingMs || 0);
+
+      if (typeof ack === 'function') ack({ ok: true });
+      roomManager.broadcast(room);
+    });
+
+    // 10. Kick Player (Host)
+    socket.on('player:kick', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      const targetId = String(raw?.participantId || '');
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_kick_attempt', socket, { targetId }, room);
+        return fail(ack, 'Only the host can remove players.');
+      }
+
+      const target = room.players.get(targetId);
+      if (!target) return fail(ack, 'Player not found.');
+
+      if (target.userId) {
+        if (!room.kickedIds) room.kickedIds = new Set();
+        room.kickedIds.add(target.userId);
+      }
+      room.players.delete(targetId);
+      delete room.answers[targetId];
+
+      const targetSocket = io.sockets.sockets.get(target.socketId);
+      if (targetSocket) {
+        targetSocket.leave(room.code);
+        targetSocket.emit('player:kicked', { reason: 'Removed by host' });
+      }
+
+      if (typeof ack === 'function') ack({ ok: true });
+      roomManager.broadcast(room);
+    });
+
+    // 10b. Lock / Unlock Room (Host)
+    socket.on('room:lock', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_lock_attempt', socket, {}, room);
+        return fail(ack, 'Only the host can lock or unlock this room.');
+      }
+      room.isLocked = Boolean(raw?.locked);
+      if (typeof ack === 'function') ack({ ok: true, locked: room.isLocked });
+      roomManager.broadcast(room);
+    });
+
+    // 10c. Host Anti-Cheat & Lobby Settings (Lobby only; locked in Tournament Mode)
+    socket.on('room:settings', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_settings_attempt', socket, {}, room);
+        return fail(ack, 'Only the host can update room settings.');
+      }
+      if (room.status !== 'lobby') {
+        return fail(ack, 'Room settings cannot change after the match has started.');
+      }
+      if (room.settingsLocked) {
+        return fail(ack, 'Settings are locked in Tournament Mode.');
+      }
+      const next = normalizeAntiCheatConfig({
+        antiCheatMode: raw?.antiCheatMode ?? room.antiCheatMode,
+        randomizeOptions: raw?.randomizeOptions ?? room.randomizeOptions,
+        randomizeQuestions: raw?.randomizeQuestions ?? room.randomizeQuestions,
+      });
+      room.antiCheatMode = next.antiCheatMode;
+      room.settingsLocked = next.settingsLocked;
+      room.randomizeOptions = next.randomizeOptions;
+      room.randomizeQuestions = next.randomizeQuestions;
+      if (typeof ack === 'function') ack({ ok: true, antiCheat: roomManager.getSnapshot(room).antiCheat });
+      roomManager.broadcast(room);
+    });
+
+    // 11. Request State
+    socket.on('room:request_state', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || socket.data.roomCode !== room.code) {
+        return fail(ack, 'You are not connected to this room.');
+      }
+      const player = socket.data.role === 'player' ? room.players.get(socket.data.participantId) : null;
+      if (typeof ack === 'function') {
+        ack({ ok: true, state: roomManager.getSnapshot(room) });
+      }
+      roomManager.emitPersonalizedQuestions(room, socket, player);
+    });
+
+    // 11b. Lightweight RTT Connection Quality Probe
+    socket.on('ping:probe', (_, ack) => {
+      if (typeof ack === 'function') ack({ ok: true, serverNow: Date.now() });
+    });
+
+    // 12. Add AI Bot Challenger (Host feature to make rooms immediately playable & realistic)
+    socket.on('host:add_bot', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        return fail(ack, 'Only the room host can invite AI challengers.');
+      }
+      if (room.status !== 'lobby') {
+        return fail(ack, 'Bots can only be added while in the lobby.');
+      }
+      if (room.players.size >= room.maxPlayers) {
+        return fail(ack, 'The room is full.');
+      }
+
+      const botNames = ['Aria', 'Kaelen', 'Vikram', 'Meera', 'Rohan', 'Zara', 'Dev', 'Ananya'];
+      const botAvatars = ['⚡', '🤖', '🦊', '🚀', '🐙', '🐸', '⭐', '🔥'];
+      const available = botNames.filter((n) => ![...room.players.values()].some((p) => p.nickname === n));
+      const chosenName = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : `Challenger ${room.players.size + 1}`;
+      const chosenAvatar = botAvatars[room.players.size % botAvatars.length];
+
+      const botPlayer = {
+        id: randomUUID(),
+        token: randomUUID(),
+        socketId: `bot-${randomUUID()}`,
+        nickname: chosenName,
+        avatar: chosenAvatar,
+        score: 0,
+        answerHistory: [],
+        joinedAt: Date.now(),
+        disconnected: false,
+        isBot: true,
+      };
+
+      if (room.engine && typeof room.engine.initPlayer === 'function') {
+        room.engine.initPlayer(botPlayer);
+      }
+
+      room.players.set(botPlayer.id, botPlayer);
+      if (typeof ack === 'function') ack({ ok: true, player: botPlayer });
+      roomManager.broadcast(room);
+    });
+
+    // 12b. Live Emote Reaction
+    socket.on('room:emote', (raw) => {
+      if (!socketActionLimiter.check(socket.id, 1)) return;
+      const room = roomManager.getRoom(raw?.code || socket.data.roomCode);
+      if (!room) return;
+
+      const allowedEmotes = ['🔥', '⚡', '👏', '🤯', '😂', '🎯', '🏆', '💀'];
+      const emoji = String(raw?.emoji || '');
+      if (!allowedEmotes.includes(emoji)) return;
+
+      let senderName = 'Host';
+      let senderAvatar = '👑';
+      if (socket.data.role === 'player') {
+        const player = getAuthorizedPlayer(socket, room);
+        if (!player) return;
+        senderName = player.nickname;
+        senderAvatar = player.avatar || '🦊';
+      } else if (!isAuthorizedHost(socket, room)) {
+        return;
+      }
+
+      io.to(room.code).emit('room:emote', {
+        id: randomUUID(),
+        senderName,
+        senderAvatar,
+        emoji,
+        timestamp: Date.now(),
+      });
+    });
+
+    // 12c. Live Lobby & Arena Quick Chat
+    socket.on('player:mute', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      const targetId = String(raw?.participantId || '');
+      if (!room || !isAuthorizedHost(socket, room)) return fail(ack, 'Only the host can mute players.');
+      if (!room.players.has(targetId)) return fail(ack, 'Player not found.');
+      room.mutedPlayers.add(targetId);
+      if (typeof ack === 'function') ack({ ok: true });
+      roomManager.broadcast(room);
+    });
+
+    socket.on('room:chat', (raw, ack) => {
+      if (!socketActionLimiter.check(socket.id, 2)) {
+        logSuspicious('rate_limit_exceeded', socket, { action: 'room:chat' });
+        return fail(ack, 'Slow down on chat messages.');
+      }
+      const room = roomManager.getRoom(raw?.code || socket.data.roomCode);
+      if (!room) return fail(ack, 'Room not found.');
+
+      const text = String(raw?.text || '').trim().slice(0, 140);
+      if (!text) return fail(ack, 'Message cannot be empty.');
+
+      let senderName = 'Host';
+      let senderAvatar = '👑';
+      let isHostSender = false;
+      if (socket.data.role === 'player') {
+        const player = getAuthorizedPlayer(socket, room);
+        if (!player) return fail(ack, 'Not authorized in this room.');
+        if (room.mutedPlayers.has(player.id)) return fail(ack, 'You have been muted by the host.');
+        senderName = player.nickname;
+        senderAvatar = player.avatar || '🦊';
+      } else if (isAuthorizedHost(socket, room)) {
+        isHostSender = true;
+      } else {
+        return fail(ack, 'Not authorized.');
+      }
+
+      const payload = {
+        id: randomUUID(),
+        senderName,
+        senderAvatar,
+        isHost: isHostSender,
+        text: filterChatText(text),
+        timestamp: Date.now(),
+      };
+      io.to(room.code).emit('room:chat', payload);
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    // 12b. Server-Authoritative Power-Ups (1 use per player per match)
+    socket.on('powerup:use', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      const player = room && getAuthorizedPlayer(socket, room);
+      if (!room || !player) return fail(ack, 'Reconnect to use a power-up.');
+      if (room.status !== 'active') return fail(ack, 'Power-ups are only active during a live question.');
+      if (player.eliminated) return fail(ack, 'Spectators cannot use power-ups.');
+      if (room.answers[player.id]) return fail(ack, 'You already answered this question.');
+      if (player.powerupUsed) return fail(ack, 'You have already used your match power-up.');
+
+      const type = raw?.type === 'double_points' ? 'double_points' : 'fifty_fifty';
+      const question = room.quiz.questions[room.questionIndex];
+      if (!question) return fail(ack, 'Question unavailable.');
+
+      if (type === 'fifty_fifty') {
+        const wrongIndices = question.options
+          .map((_, idx) => idx)
+          .filter((idx) => idx !== question.correctIndex);
+        if (wrongIndices.length < 2) {
+          return fail(ack, 'Not enough options for 50/50 on this question.');
+        }
+        player.powerupUsed = true;
+        const order = getPlayerOptionOrder(room.code, question.id, player.id, question.options.length, Boolean(room.randomizeOptions));
+        const eliminatedIndices = wrongIndices.slice(0, 2).map((canonicalIdx) => order.indexOf(canonicalIdx));
+        if (typeof ack === 'function') {
+          ack({ ok: true, type: 'fifty_fifty', eliminatedIndices });
+        }
+        return;
+      }
+
+      player.powerupUsed = true;
+      player.doubleNext = true;
+      if (typeof ack === 'function') {
+        ack({ ok: true, type: 'double_points', active: true });
+      }
+    });
+
+    // 12c. Host Rematch (Reset completed match back to lobby with same room PIN)
+    socket.on('game:rematch', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_rematch_attempt', socket);
+        return fail(ack, 'Only the host can start a rematch.');
+      }
+      if (room.status !== 'completed') {
+        return fail(ack, 'Rematch is available once the match finishes.');
+      }
+      roomManager.resetRoomForRematch(room);
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    // 13. Disconnect
+    socket.on('disconnect', () => {
+      const room = roomManager.getRoom(socket.data.roomCode);
+      if (!room) return;
+
+      if (socket.data.role === 'host' && room.hostSocketId === socket.id) {
+        room.hostDisconnected = true;
+        roomManager.broadcast(room);
+        return;
+      }
+
+      if (socket.data.role === 'spectator' && room.spectators?.has(socket.id)) {
+        room.spectators.delete(socket.id);
+        roomManager.broadcast(room);
+        return;
+      }
+
+      if (socket.data.role === 'player') {
+        const player = room.players.get(socket.data.participantId);
+        if (player && player.socketId === socket.id) {
+          player.disconnected = true;
+          player.disconnectedAt = Date.now();
+          roomManager.broadcast(room);
+        }
+      }
+    });
+  });
+
+  return roomManager;
+}
+
+function filterChatText(value) {
+  const blocked = /\b(fuck|shit|bitch|idiot)\b/gi;
+  return value.replace(blocked, (word) => '*'.repeat(word.length));
+}
+
+/**
+ * Simulates realistic challenger answers when AI bots are present.
+ * Bots respond with varied timing (2-6 seconds) and realistic accuracy (70-85%).
+ */
+function simulateBotAnswers(room, io, roomManager) {
+  if (!room || room.status !== 'active') return;
+  const question = room.quiz?.questions?.[room.questionIndex];
+  if (!question) return;
+
+  const bots = [...room.players.values()].filter((p) => p.isBot && !p.eliminated && !room.answers[p.id]);
+  if (bots.length === 0) return;
+
+  bots.forEach((bot) => {
+    // Random thinking delay between 1.5s and 5.5s
+    const delayMs = Math.floor(1500 + Math.random() * 4000);
+
+    setTimeout(() => {
+      // Check room is still active on same question
+      if (room.status !== 'active' || room.answers[bot.id]) return;
+
+      // Realistic accuracy: 80% chance of picking correctIndex, 20% random choice
+      const isSmart = Math.random() < 0.8;
+      const answerIndex = isSmart
+        ? question.correctIndex
+        : Math.floor(Math.random() * question.options.length);
+
+      const totalDuration = question.timeLimit * 1000;
+      const remainingMs = Math.max(0, (room.deadlineAt || 0) - Date.now());
+      const elapsedRatio = Math.max(0, remainingMs / totalDuration);
+
+      let scoreResult = { isCorrect: answerIndex === question.correctIndex, points: 0 };
+      if (room.engine && typeof room.engine.scoreAnswer === 'function') {
+        scoreResult = room.engine.scoreAnswer(bot, answerIndex, question, elapsedRatio);
+      } else {
+        const isCorrect = answerIndex === question.correctIndex;
+        const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
+        bot.score += pts;
+        scoreResult = { isCorrect, points: pts };
+      }
+
+      room.answers[bot.id] = {
+        answerIndex,
+        isCorrect: scoreResult.isCorrect,
+        points: scoreResult.points,
+        submittedAt: Date.now(),
+        ...scoreResult,
+      };
+      bot.answerHistory.push({
+        questionId: question.id,
+        answerIndex,
+        isCorrect: scoreResult.isCorrect,
+        points: scoreResult.points,
+        submittedAt: Date.now(),
+      });
+
+      roomManager.broadcast(room);
+
+      // Check if all players answered
+      let activeEligible = 0;
+      for (const p of room.players.values()) {
+        if (!p.eliminated) activeEligible += 1;
+      }
+      if (activeEligible > 0 && Object.keys(room.answers).length >= activeEligible) {
+        roomManager.lockQuestion(room);
+      }
+    }, delayMs);
+  });
+}
