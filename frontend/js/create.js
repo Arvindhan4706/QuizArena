@@ -74,9 +74,17 @@
       activeIdx: 0,
       reviewBanner: false,
       saving: false,
+      dirty: false,
       previewIdx: null,
       qualityReport: null,
     };
+
+    window.addEventListener('beforeunload', (e) => {
+      if (state.dirty && !state.saving) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     const listEl = document.getElementById('q-sidebar-list');
     const editorEl = document.getElementById('q-editor-panel');
@@ -92,6 +100,7 @@
     categorySelect.innerHTML = CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
 
     function saveLocalDraft() {
+      state.dirty = true;
       if (state.id) return;
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
@@ -483,6 +492,7 @@
       }
 
       localStorage.removeItem(DRAFT_KEY);
+      state.dirty = false;
       state.id = res.quiz.id;
       toast('Quiz saved to your studio library!', 'success');
       if (launchAfter) {

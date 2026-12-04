@@ -16,6 +16,56 @@
       location.href = `/join?code=${encodeURIComponent(raw)}`;
     };
 
+    const hudMount = document.getElementById('home-player-hud');
+    if (hudMount) {
+      onAuthReady(({ user }) => {
+        if (!user) return;
+        const xp = Number(user.xp || 0);
+        const level = Number(user.level || Math.floor(xp / 250) + 1);
+        const xpInLevel = xp % 250;
+        const pct = Math.min(100, Math.round((xpInLevel / 250) * 100));
+        const streak = Number(user.dailyStreak || 0);
+        const wins = Number(user.gamesWon || 0);
+        hudMount.classList.remove('hidden');
+        hudMount.innerHTML = `
+          <div class="rounded-xl border border-electric-lime/35 bg-dark-surface-container-low p-5 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-4 min-w-0">
+                ${renderAvatarHtml(user.avatar, { size: 54, frame: 'lime' })}
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-display text-title-lg font-bold text-warm-white truncate">Welcome back, ${esc(user.name)}</span>
+                    <span class="rounded-full bg-electric-lime/15 border border-electric-lime/35 px-2.5 py-0.5 font-mono text-[11px] font-bold text-electric-lime">LVL ${level}</span>
+                    ${user.isGuest ? '<span class="rounded-full bg-amber/15 border border-amber/35 px-2 py-0.5 text-[10px] font-bold text-amber">GUEST</span>' : ''}
+                  </div>
+                  <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <div class="h-2 rounded-full bg-dark-surface overflow-hidden border border-dark-outline-variant" style="width:180px;max-width:100%;">
+                      <div class="h-full bg-electric-lime transition-all" style="width:${pct}%"></div>
+                    </div>
+                    <span class="font-mono text-label-sm text-dark-on-surface-variant">${xpInLevel}/250 XP · ${wins} wins${streak > 0 ? ` · 🔥 ${streak}d` : ''}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a href="/collection" class="inline-flex items-center gap-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3.5 py-2 text-label-md font-semibold text-warm-white hover:border-electric-lime">
+                  <span class="material-symbols-outlined text-[16px] text-electric-lime">style</span> Collection
+                </a>
+                <a href="/practice" class="inline-flex items-center gap-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3.5 py-2 text-label-md font-semibold text-warm-white hover:border-electric-lime">
+                  <span class="material-symbols-outlined text-[16px] text-amber">school</span> Practice
+                </a>
+                <a href="/profile" class="inline-flex items-center gap-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3.5 py-2 text-label-md font-semibold text-warm-white hover:border-electric-lime">
+                  <span class="material-symbols-outlined text-[16px] text-muted-blue">military_tech</span> Profile
+                </a>
+                <a href="/settings" class="inline-flex items-center gap-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-label-md font-semibold text-dark-on-surface-variant hover:border-electric-lime hover:text-warm-white" aria-label="Settings">
+                  <span class="material-symbols-outlined text-[16px]">tune</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
     const lbMount = document.getElementById('home-leaderboard');
     if (lbMount) {
       api('/api/leaderboard?limit=5&scope=weekly').then((res) => {

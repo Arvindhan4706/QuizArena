@@ -66,7 +66,7 @@ export class RoomManager {
     return pin;
   }
 
-  createRoom({ quiz, mode, maxPlayers, hostName, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions }) {
+  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions }) {
     let code = this.generatePin();
     let attempts = 0;
     while (this.rooms.has(code) && attempts < 20) {
@@ -90,6 +90,7 @@ export class RoomManager {
       mode,
       maxPlayers,
       hostName,
+      hostAvatar: hostAvatar || 'dr-evelyn',
       hostToken,
       hostSocketId: null,
       modeSettings: modeSettings || {},
@@ -255,9 +256,13 @@ export class RoomManager {
         id: player.id,
         nickname: player.nickname,
         avatar: player.avatar,
+        role: 'player',
+        isHost: false,
+        isBot: Boolean(player.isBot),
         score: player.score,
         answered: Boolean(room.answers[player.id]),
         disconnected: Boolean(player.disconnected),
+        connectionState: player.disconnected ? 'reconnecting' : 'online',
         ready: Boolean(player.ready),
         ...(room.status === 'results' ? {
           lastCorrect: room.answers[player.id]?.isCorrect ?? false,
@@ -269,12 +274,24 @@ export class RoomManager {
       return pView;
     });
 
+    const hostParticipant = {
+      id: 'host',
+      nickname: room.hostName,
+      avatar: room.hostAvatar || 'dr-evelyn',
+      role: 'host',
+      isHost: true,
+      connectionState: room.hostDisconnected ? 'reconnecting' : 'online',
+    };
+
     let snapshot = {
       code: room.code,
       quizTitle: room.quiz.title,
       mode: room.mode,
       status: room.status,
       hostName: room.hostName,
+      host: hostParticipant,
+      participantCount: 1 + rawPlayers.length,
+      participants: [hostParticipant, ...players],
       playerCount: rawPlayers.length,
       playersTruncated: rawPlayers.length > 40,
       maxPlayers: room.maxPlayers,
@@ -589,6 +606,12 @@ export class RoomManager {
     } catch (err) {
       logger.error('game_completion_persistence_failed', { error: err?.message || 'unknown error', roomCode: room.code });
     }
+  }
+
+  clearCheckpoint(roomCode) {
+    try {
+      localStore.deleteMatchCheckpoint(roomCode);
+    } catch {}
   }
 
   resetRoomForRematch(room) {

@@ -6,6 +6,7 @@ import {
   joinRoomSchema,
   answerSchema,
   hostActionSchema,
+  renamePlayerSchema,
 } from './schemas.mjs';
 import { resolveSessionUser, verifyHostQuizOwnership } from './quizStore.mjs';
 import {
@@ -96,6 +97,7 @@ export function setupSocketEngine(io) {
           mode: parsed.data.mode,
           maxPlayers: parsed.data.maxPlayers,
           hostName: user?.name || parsed.data.hostName || 'Host',
+          hostAvatar: user?.avatar || 'dr-evelyn',
           modeSettings: parsed.data.modeSettings,
           antiCheatMode: parsed.data.antiCheatMode,
           randomizeQuestions: parsed.data.randomizeQuestions,
@@ -220,10 +222,14 @@ export function setupSocketEngine(io) {
         return fail(ack, 'This round has already started. Ask the host before joining.');
       }
 
+      const isNewJoin = !player;
       if (player) {
-        // Reconnection
+        // Reconnection — reconcile existing identity without duplicating or colliding
+        const dupNick = [...room.players.values()].some(
+          (p) => p.id !== player.id && p.nickname.toLowerCase() === nickname.toLowerCase()
+        );
         player.socketId = socket.id;
-        player.nickname = nickname;
+        if (!dupNick) player.nickname = nickname;
         player.avatar = avatar;
         player.disconnected = false;
         player.disconnectedAt = null;
@@ -305,6 +311,74 @@ export function setupSocketEngine(io) {
 
       roomManager.emitPersonalizedQuestions(room, socket, player);
       roomManager.broadcast(room, room.players.size <= 15);
+      socket.to(code).emit('room:roster_event', {
+        code,
+        eventId: randomUUID(),
+        type: isNewJoin ? 'joined' : 'reconnected',
+        participantId: player.id,
+        nickname: player.nickname,
+        participantCount: 1 + room.players.size,
+      });
+    });
+
+    // Display-name update (authorized player or host inside their own room)
+    socket.on('player:rename', (raw, ack) => {
+      if (!socketActionLimiter.check(socket.id, 1)) {
+        return fail(ack, 'Too many rename attempts. Please slow down.');
+      }
+      const parsed = renamePlayerSchema.safeParse(raw);
+      if (!parsed.success) {
+        return fail(ack, parsed.error.issues[0]?.message || 'Display name must be 2–20 characters.');
+      }
+      const nickCheck = sanitizeNickname(parsed.data.nickname);
+      if (!nickCheck.ok) {
+        return fail(ack, nickCheck.error);
+      }
+      const code = parsed.data.code.toUpperCase();
+      const room = roomManager.getRoom(code);
+      if (!room || room.status === 'closed' || socket.data.roomCode !== room.code) {
+        return fail(ack, 'Not connected to this room.');
+      }
+
+      if (isAuthorizedHost(socket, room)) {
+        room.hostName = nickCheck.nickname;
+        roomManager.saveCheckpoint(room);
+        if (typeof ack === 'function') ack({ ok: true, nickname: room.hostName });
+        roomManager.broadcast(room, true);
+        io.to(room.code).emit('room:roster_event', {
+          code: room.code,
+          eventId: randomUUID(),
+          type: 'renamed',
+          participantId: 'host',
+          nickname: room.hostName,
+          participantCount: 1 + room.players.size,
+        });
+        return;
+      }
+
+      const player = getAuthorizedPlayer(socket, room);
+      if (!player) {
+        logSuspicious('unauthorized_rename_attempt', socket, { code }, room);
+        return fail(ack, 'Only joined participants can update their display name.');
+      }
+      const collision = [...room.players.values()].some(
+        (p) => p.id !== player.id && p.nickname.toLowerCase() === nickCheck.nickname.toLowerCase()
+      );
+      if (collision) {
+        return fail(ack, 'That display name is already taken in this room.');
+      }
+      player.nickname = nickCheck.nickname;
+      roomManager.saveCheckpoint(room);
+      if (typeof ack === 'function') ack({ ok: true, nickname: player.nickname });
+      roomManager.broadcast(room, true);
+      io.to(room.code).emit('room:roster_event', {
+        code: room.code,
+        eventId: randomUUID(),
+        type: 'renamed',
+        participantId: player.id,
+        nickname: player.nickname,
+        participantCount: 1 + room.players.size,
+      });
     });
 
     // Players can signal readiness while the host remains authoritative over start.
@@ -612,11 +686,22 @@ export function setupSocketEngine(io) {
       const targetSocket = io.sockets.sockets.get(target.socketId);
       if (targetSocket) {
         targetSocket.leave(room.code);
+        targetSocket.data.roomCode = null;
+        targetSocket.data.role = null;
+        targetSocket.data.participantId = null;
         targetSocket.emit('player:kicked', { reason: 'Removed by host' });
       }
 
       if (typeof ack === 'function') ack({ ok: true });
       roomManager.broadcast(room);
+      socket.to(room.code).emit('room:roster_event', {
+        code: room.code,
+        eventId: randomUUID(),
+        type: 'left',
+        participantId: targetId,
+        nickname: target.nickname,
+        participantCount: 1 + room.players.size,
+      });
     });
 
     // 10b. Lock / Unlock Room (Host)
@@ -638,6 +723,14 @@ export function setupSocketEngine(io) {
       if (!room || !player) return fail(ack, 'Not connected to this room.');
       room.players.delete(player.id);
       delete room.answers[player.id];
+      socket.to(room.code).emit('room:roster_event', {
+        code: room.code,
+        eventId: randomUUID(),
+        type: 'left',
+        participantId: player.id,
+        nickname: player.nickname,
+        participantCount: 1 + room.players.size,
+      });
       socket.leave(room.code);
       socket.data.roomCode = null;
       socket.data.role = null;
@@ -667,6 +760,7 @@ export function setupSocketEngine(io) {
       room.answers = {};
       if (room.spectators && typeof room.spectators.clear === 'function') room.spectators.clear();
       roomManager.rooms.delete(code);
+      roomManager.clearCheckpoint(code);
       socket.data.roomCode = null;
       socket.data.role = null;
       if (typeof ack === 'function') ack({ ok: true });
@@ -783,6 +877,15 @@ export function setupSocketEngine(io) {
       room.players.set(botPlayer.id, botPlayer);
       if (typeof ack === 'function') ack({ ok: true, player: botPlayer });
       roomManager.broadcast(room);
+      io.to(room.code).emit('room:roster_event', {
+        code: room.code,
+        eventId: randomUUID(),
+        type: 'joined',
+        participantId: botPlayer.id,
+        nickname: botPlayer.nickname,
+        isBot: true,
+        participantCount: 1 + room.players.size,
+      });
     });
 
     // 12b. Live Emote Reaction

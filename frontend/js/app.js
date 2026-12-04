@@ -112,47 +112,567 @@
     setTimeout(() => el.remove(), 4200);
   }
 
-  let audioCtx = null;
-  function soundCue(kind) {
+  const SOUND_STORAGE_ENABLED = 'qa_sound_enabled';
+  const SOUND_STORAGE_VOLUME = 'qa_sound_volume';
+  const MUSIC_STORAGE_ENABLED = 'qa_music_enabled';
+  const MUSIC_STORAGE_VOLUME = 'qa_music_volume';
+  const THEME_STORAGE_KEY = 'qa_theme';
+  const APPEARANCE_STORAGE_KEY = 'qa_appearance';
+  const REDUCED_MOTION_KEY = 'qa_reduced_motion';
+
+  const THEMES = [
+    { id: 'youthfest', name: 'Youthfest 2026', desc: 'Neon Cyan, Violet & Glass', bg: '#000000', accent: '#38BDF8', secondary: '#A78BFA' },
+    { id: 'indigo', name: 'Midnight Indigo', desc: 'Electric Cyan & Navy', bg: '#090E1A', accent: '#22D3EE', secondary: '#A78BFA' },
+    { id: 'violet', name: 'Obsidian Violet', desc: 'Cyber Violet & Rose', bg: '#0D0917', accent: '#C084FC', secondary: '#38BDF8' },
+    { id: 'emerald', name: 'Slate Emerald', desc: 'Forest Slate & Mint', bg: '#081411', accent: '#34D399', secondary: '#60A5FA' },
+    { id: 'sunset', name: 'Royal Sunset', desc: 'Cobalt & Coral Glow', bg: '#0B132B', accent: '#FF7A59', secondary: '#38BDF8' },
+    { id: 'classic', name: 'Classic Lime', desc: 'Original Charcoal & Lime', bg: '#111318', accent: '#C7F36B', secondary: '#8BA9D9' },
+  ];
+
+  function createThemeManager() {
+    const themeListeners = new Set();
+    let current = 'youthfest';
+    let appearance = 'dark';
+    let reducedMotion = false;
     try {
-      const state = window.QA_STATE;
-      if (state?.user?.preferences?.soundPack === 'muted') return;
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
-      const now = audioCtx.currentTime;
-      const playTone = (freq, dur, type = 'triangle', gainVal = 0.06, delay = 0) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now + delay);
-        gain.gain.setValueAtTime(gainVal, now + delay);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + delay);
-        osc.stop(now + delay + dur);
-      };
-      if (kind === 'correct') {
-        playTone(523.25, 0.14, 'triangle', 0.08, 0);
-        playTone(659.25, 0.16, 'triangle', 0.08, 0.07);
-        playTone(783.99, 0.24, 'triangle', 0.08, 0.14);
-      } else if (kind === 'wrong') {
-        playTone(220, 0.16, 'sawtooth', 0.05, 0);
-        playTone(174.61, 0.24, 'sawtooth', 0.05, 0.12);
-      } else if (kind === 'start') {
-        playTone(440, 0.1, 'sine', 0.07, 0);
-        playTone(660, 0.16, 'sine', 0.08, 0.1);
-      } else if (kind === 'podium') {
-        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.07, i * 0.09));
-      } else {
-        playTone(640, 0.07, 'sine', 0.03, 0);
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved && THEMES.some((t) => t.id === saved)) current = saved;
+      const savedApp = localStorage.getItem(APPEARANCE_STORAGE_KEY);
+      if (savedApp === 'dark' || savedApp === 'light' || savedApp === 'system') appearance = savedApp;
+      reducedMotion = localStorage.getItem(REDUCED_MOTION_KEY) === 'true';
+    } catch {}
+
+    function resolveAppearance(mode) {
+      if (mode === 'system') {
+        try {
+          return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        } catch {
+          return 'dark';
+        }
       }
-    } catch {
-      // Ignore audio blocks
+      return mode === 'light' ? 'light' : 'dark';
     }
+
+    function apply(themeId, nextAppearance = appearance, nextReduced = reducedMotion) {
+      const found = THEMES.find((t) => t.id === themeId) || THEMES[0];
+      current = found.id;
+      appearance = (nextAppearance === 'light' || nextAppearance === 'system') ? nextAppearance : 'dark';
+      reducedMotion = Boolean(nextReduced);
+      const resolvedApp = resolveAppearance(appearance);
+      try {
+        document.documentElement?.setAttribute?.('data-theme', current);
+        document.documentElement?.setAttribute?.('data-appearance', resolvedApp);
+        document.documentElement?.setAttribute?.('data-reduced-motion', reducedMotion ? 'true' : 'false');
+        const meta = document.querySelector?.('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', resolvedApp === 'light' ? '#F4F7FC' : found.bg);
+      } catch {}
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, current);
+        localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
+        localStorage.setItem(REDUCED_MOTION_KEY, reducedMotion ? 'true' : 'false');
+      } catch {}
+      themeListeners.forEach((fn) => { try { fn({ ...found, appearance, resolvedAppearance: resolvedApp, reducedMotion }); } catch {} });
+      return found;
+    }
+
+    apply(current, appearance, reducedMotion);
+
+    return {
+      THEMES,
+      getTheme: () => THEMES.find((t) => t.id === current) || THEMES[0],
+      getAppearance: () => appearance,
+      getReducedMotion: () => reducedMotion,
+      setTheme: (id) => apply(id, appearance, reducedMotion),
+      setAppearance: (mode) => apply(current, mode, reducedMotion),
+      setReducedMotion: (flag) => apply(current, appearance, Boolean(flag)),
+      subscribe(fn) {
+        if (typeof fn !== 'function') return () => {};
+        themeListeners.add(fn);
+        return () => themeListeners.delete(fn);
+      },
+    };
+  }
+
+  const theme = createThemeManager();
+
+  function createSoundManager() {
+    let audioCtx = null;
+    let unlocked = false;
+    let unlockBound = false;
+    let activeRoomCode = null;
+    let roomClosed = false;
+    const activeVoices = new Set();
+    const tickVoices = new Set();
+    const dedupeHistory = new Map();
+    const listeners = new Set();
+    const playedLog = [];
+    const maxLogEntries = 80;
+
+    function readEnabled() {
+      try {
+        const raw = localStorage.getItem(SOUND_STORAGE_ENABLED);
+        if (raw === 'false' || raw === '0') return false;
+        if (raw === 'true' || raw === '1') return true;
+      } catch {}
+      return window.QA_STATE?.user?.preferences?.soundPack !== 'muted';
+    }
+
+    function readVolume() {
+      try {
+        const raw = localStorage.getItem(SOUND_STORAGE_VOLUME);
+        if (raw !== null) {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
+        }
+      } catch {}
+      return 0.65;
+    }
+
+    let enabled = readEnabled();
+    let volume = readVolume();
+    let musicEnabled = false;
+    let musicVolume = 0.22;
+    let musicTimer = null;
+    try {
+      musicEnabled = localStorage.getItem(MUSIC_STORAGE_ENABLED) === 'true';
+      const mv = Number(localStorage.getItem(MUSIC_STORAGE_VOLUME));
+      if (Number.isFinite(mv) && mv >= 0 && mv <= 1) musicVolume = mv;
+    } catch {}
+
+    function stopMusicLoop() {
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    function startMusicLoop() {
+      stopMusicLoop();
+      if (!enabled || !musicEnabled || musicVolume <= 0) return;
+      const chords = [
+        [261.63, 329.63, 392.0],
+        [220.0, 261.63, 329.63],
+        [174.61, 220.0, 261.63],
+        [196.0, 246.94, 293.66],
+      ];
+      let step = 0;
+      const pulseChord = () => {
+        if (!enabled || !musicEnabled || musicVolume <= 0 || roomClosed) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        const ctx = getAudioCtx(false);
+        if (!ctx || ctx.state !== 'running') return;
+        const notes = chords[step % chords.length];
+        step += 1;
+        notes.forEach((f, idx) => {
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const now = ctx.currentTime + idx * 0.04;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(Math.max(0.0002, 0.035 * musicVolume), now + 0.45);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 2.25);
+          } catch {}
+        });
+      };
+      musicTimer = setInterval(pulseChord, 2600);
+      pulseChord();
+    }
+
+    function notifyChange() {
+      const snap = getSettings();
+      listeners.forEach((fn) => {
+        try { fn(snap); } catch {}
+      });
+      try {
+        window.dispatchEvent(new CustomEvent('qa:sound-change', { detail: snap }));
+      } catch {}
+    }
+
+    function getSettings() {
+      return {
+        enabled,
+        volume,
+        musicEnabled,
+        musicVolume,
+        muted: !enabled || volume <= 0,
+        unlocked,
+        activeRoomCode,
+        roomClosed,
+      };
+    }
+
+    function getAudioCtx(createIfMissing = false) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx && createIfMissing) {
+        audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'running') {
+        unlocked = true;
+      }
+      return audioCtx;
+    }
+
+    function unlock() {
+      try {
+        const ctx = getAudioCtx(true);
+        if (!ctx) return false;
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          const p = ctx.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              unlocked = ctx.state === 'running';
+            }).catch(() => {});
+          }
+        } else if (ctx.state === 'running') {
+          unlocked = true;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function ensureGestureUnlockHook() {
+      if (unlockBound || typeof document === 'undefined') return;
+      unlockBound = true;
+      const onFirstGesture = () => {
+        unlock();
+        if (unlocked) {
+          ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
+            document.removeEventListener(ev, onFirstGesture);
+          });
+        }
+      };
+      ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
+        document.addEventListener(ev, onFirstGesture, { passive: true });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopVoices(tickVoices);
+        }
+      });
+      window.addEventListener?.('pagehide', () => stopAllVoices());
+    }
+
+    function stopVoices(setRef) {
+      for (const voice of [...setRef]) {
+        try {
+          if (voice.gain && audioCtx) {
+            voice.gain.gain.cancelScheduledValues(audioCtx.currentTime);
+            voice.gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          }
+          voice.osc?.stop();
+        } catch {}
+        setRef.delete(voice);
+        activeVoices.delete(voice);
+      }
+    }
+
+    function stopAllVoices() {
+      stopVoices(tickVoices);
+      stopVoices(activeVoices);
+    }
+
+    function setEnabled(next) {
+      enabled = Boolean(next);
+      try { localStorage.setItem(SOUND_STORAGE_ENABLED, enabled ? 'true' : 'false'); } catch {}
+      if (!enabled) {
+        stopAllVoices();
+        stopMusicLoop();
+      } else if (musicEnabled && musicVolume > 0) {
+        unlock();
+        startMusicLoop();
+      }
+      notifyChange();
+      if (enabled && volume > 0) {
+        unlock();
+        play('ui_confirm', { dedupeKey: `enable:${Date.now()}`, cooldownMs: 0, forceRoomBypass: true });
+      }
+      return getSettings();
+    }
+
+    function setMusicEnabled(next) {
+      musicEnabled = Boolean(next);
+      try { localStorage.setItem(MUSIC_STORAGE_ENABLED, musicEnabled ? 'true' : 'false'); } catch {}
+      if (musicEnabled && enabled && musicVolume > 0) {
+        unlock();
+        startMusicLoop();
+      } else {
+        stopMusicLoop();
+      }
+      notifyChange();
+      return getSettings();
+    }
+
+    function setMusicVolume(nextVol) {
+      const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+      if (!Number.isFinite(clamped)) return getSettings();
+      musicVolume = Number(clamped.toFixed(2));
+      try { localStorage.setItem(MUSIC_STORAGE_VOLUME, String(musicVolume)); } catch {}
+      if (musicVolume <= 0) stopMusicLoop();
+      else if (enabled && musicEnabled) startMusicLoop();
+      notifyChange();
+      return getSettings();
+    }
+
+    function setVolume(nextVol) {
+      const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+      if (!Number.isFinite(clamped)) return getSettings();
+      volume = Number(clamped.toFixed(2));
+      try { localStorage.setItem(SOUND_STORAGE_VOLUME, String(volume)); } catch {}
+      if (volume <= 0) {
+        stopAllVoices();
+      } else if (enabled) {
+        unlock();
+      }
+      notifyChange();
+      return getSettings();
+    }
+
+    function toggleMute() {
+      return setEnabled(!enabled);
+    }
+
+    function setActiveRoom(code) {
+      const normalized = code ? String(code).trim().toUpperCase() : null;
+      if (activeRoomCode !== normalized) {
+        stopAllVoices();
+        dedupeHistory.clear();
+      }
+      activeRoomCode = normalized;
+      roomClosed = false;
+    }
+
+    function cleanupRoomAudio(code = null) {
+      if (code && activeRoomCode && String(code).trim().toUpperCase() !== activeRoomCode) return;
+      roomClosed = true;
+      stopAllVoices();
+      stopMusicLoop();
+      dedupeHistory.clear();
+    }
+
+    function pruneDedupe(now) {
+      if (dedupeHistory.size <= 200) return;
+      for (const [k, exp] of dedupeHistory.entries()) {
+        if (exp <= now) dedupeHistory.delete(k);
+      }
+    }
+
+    function playTone(ctx, freq, dur, type, baseGain, delay, isTick = false) {
+      if (activeVoices.size >= 8) {
+        const oldest = activeVoices.values().next().value;
+        if (oldest) {
+          try { oldest.osc?.stop(); } catch {}
+          activeVoices.delete(oldest);
+          tickVoices.delete(oldest);
+        }
+      }
+      const now = ctx.currentTime;
+      const startAt = now + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const scaledGain = Math.max(0.0002, Math.min(0.45, baseGain * volume));
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(scaledGain, startAt + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const handle = { osc, gain };
+      activeVoices.add(handle);
+      if (isTick) tickVoices.add(handle);
+      osc.onended = () => {
+        activeVoices.delete(handle);
+        tickVoices.delete(handle);
+      };
+      osc.start(startAt);
+      osc.stop(startAt + dur + 0.02);
+    }
+
+    function synthesizePattern(ctx, kind) {
+      switch (kind) {
+        case 'player_join':
+          playTone(ctx, 523.25, 0.09, 'triangle', 0.14, 0);
+          playTone(ctx, 659.25, 0.13, 'triangle', 0.14, 0.06);
+          return true;
+        case 'player_leave':
+          playTone(ctx, 392.0, 0.1, 'sine', 0.12, 0);
+          playTone(ctx, 293.66, 0.15, 'sine', 0.11, 0.07);
+          return true;
+        case 'game_start':
+        case 'start':
+          stopVoices(tickVoices);
+          playTone(ctx, 440, 0.1, 'triangle', 0.16, 0);
+          playTone(ctx, 554.37, 0.1, 'triangle', 0.16, 0.08);
+          playTone(ctx, 659.25, 0.12, 'triangle', 0.17, 0.16);
+          playTone(ctx, 880, 0.22, 'triangle', 0.18, 0.24);
+          return true;
+        case 'go':
+          stopVoices(tickVoices);
+          playTone(ctx, 587.33, 0.08, 'sine', 0.15, 0);
+          playTone(ctx, 880.0, 0.16, 'triangle', 0.17, 0.06);
+          return true;
+        case 'tick':
+          playTone(ctx, 820, 0.05, 'sine', 0.08, 0, true);
+          return true;
+        case 'final_tick':
+          playTone(ctx, 1046.5, 0.07, 'triangle', 0.12, 0, true);
+          return true;
+        case 'correct':
+          stopVoices(tickVoices);
+          playTone(ctx, 523.25, 0.11, 'triangle', 0.18, 0);
+          playTone(ctx, 659.25, 0.12, 'triangle', 0.18, 0.07);
+          playTone(ctx, 783.99, 0.14, 'triangle', 0.18, 0.14);
+          playTone(ctx, 1046.5, 0.22, 'triangle', 0.18, 0.21);
+          return true;
+        case 'wrong':
+          stopVoices(tickVoices);
+          playTone(ctx, 220.0, 0.15, 'sawtooth', 0.11, 0);
+          playTone(ctx, 174.61, 0.24, 'sawtooth', 0.1, 0.11);
+          return true;
+        case 'timer_end':
+          stopVoices(tickVoices);
+          playTone(ctx, 493.88, 0.1, 'square', 0.09, 0);
+          playTone(ctx, 369.99, 0.2, 'square', 0.09, 0.09);
+          return true;
+        case 'eliminated':
+          stopVoices(tickVoices);
+          playTone(ctx, 392.0, 0.14, 'sawtooth', 0.12, 0);
+          playTone(ctx, 311.13, 0.16, 'sawtooth', 0.12, 0.11);
+          playTone(ctx, 246.94, 0.28, 'sawtooth', 0.12, 0.23);
+          return true;
+        case 'winner':
+        case 'victory':
+        case 'podium':
+          stopVoices(tickVoices);
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+            playTone(ctx, f, 0.22, 'triangle', 0.17, idx * 0.08);
+          });
+          return true;
+        case 'room_closed':
+          stopVoices(tickVoices);
+          playTone(ctx, 392.0, 0.1, 'sine', 0.13, 0);
+          playTone(ctx, 329.63, 0.12, 'sine', 0.12, 0.08);
+          playTone(ctx, 261.63, 0.2, 'sine', 0.11, 0.16);
+          return true;
+        case 'host_action':
+        case 'ui_confirm':
+          playTone(ctx, 698.46, 0.07, 'sine', 0.1, 0);
+          return true;
+        default:
+          playTone(ctx, 640, 0.07, 'sine', 0.08, 0);
+          return true;
+      }
+    }
+
+    function playAssetUrl(assetUrl, fallbackKind) {
+      try {
+        if (!assetUrl || typeof fetch !== 'function') return synthesizePattern(getAudioCtx(true), fallbackKind);
+        const ctx = getAudioCtx(true);
+        if (!ctx) return false;
+        fetch(assetUrl).then((res) => {
+          if (!res.ok) throw new Error('missing_audio_asset');
+          return res.arrayBuffer();
+        }).then((buf) => ctx.decodeAudioData(buf)).then((decoded) => {
+          if (!enabled || volume <= 0 || roomClosed) return;
+          const src = ctx.createBufferSource();
+          const gain = ctx.createGain();
+          src.buffer = decoded;
+          gain.gain.setValueAtTime(Math.max(0.001, volume), ctx.currentTime);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start();
+        }).catch(() => {
+          if (enabled && volume > 0 && !roomClosed) {
+            try { synthesizePattern(ctx, fallbackKind); } catch {}
+          }
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function play(kind, opts = {}) {
+      try {
+        if (!enabled || volume <= 0) return false;
+        if (roomClosed && !opts.forceRoomBypass) return false;
+        if (opts.roomCode && activeRoomCode && String(opts.roomCode).trim().toUpperCase() !== activeRoomCode) {
+          return false;
+        }
+        if (typeof document !== 'undefined' && document.hidden && (kind === 'tick' || kind === 'final_tick')) {
+          return false;
+        }
+
+        const now = Date.now();
+        pruneDedupe(now);
+        const cooldownMs = typeof opts.cooldownMs === 'number' ? opts.cooldownMs : 350;
+        const dedupeKey = opts.dedupeKey ? `${kind}:${opts.dedupeKey}` : null;
+        if (dedupeKey) {
+          const expiresAt = dedupeHistory.get(dedupeKey);
+          if (expiresAt && expiresAt > now) return false;
+          dedupeHistory.set(dedupeKey, now + cooldownMs);
+        }
+
+        const ctx = getAudioCtx(true);
+        if (!ctx) return false;
+        if (ctx.state === 'suspended') {
+          try {
+            const r = ctx.resume();
+            if (r && typeof r.then === 'function') {
+              r.then(() => { unlocked = ctx.state === 'running'; }).catch(() => {});
+            }
+          } catch {}
+        }
+
+        const ok = opts.assetUrl ? playAssetUrl(opts.assetUrl, kind) : synthesizePattern(ctx, kind);
+        if (ok) {
+          playedLog.push({ kind, dedupeKey: dedupeKey || null, at: now, volume, unlocked });
+          if (playedLog.length > maxLogEntries) playedLog.shift();
+        }
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    ensureGestureUnlockHook();
+
+    return {
+      play,
+      unlock,
+      setEnabled,
+      setVolume,
+      setMusicEnabled,
+      setMusicVolume,
+      isMusicEnabled: () => musicEnabled,
+      getMusicVolume: () => musicVolume,
+      toggleMute,
+      getSettings,
+      setActiveRoom,
+      cleanupRoomAudio,
+      stopAll: stopAllVoices,
+      subscribe(fn) {
+        if (typeof fn !== 'function') return () => {};
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+      getPlayedLog: () => playedLog.slice(),
+      clearPlayedLog: () => { playedLog.length = 0; },
+    };
+  }
+
+  const sound = createSoundManager();
+  function soundCue(kind, opts = {}) {
+    return sound.play(kind, opts);
   }
 
   function trackEvent(event, mode = null) {
@@ -402,25 +922,30 @@
         ? `<span class="hidden md:inline rounded-full bg-electric-lime/15 px-2 py-0.5 text-[11px] font-bold text-electric-lime">Lvl ${STATE.user.level || 1}</span>`
         : `<span class="hidden md:inline rounded-full border border-dark-outline-variant px-2 py-0.5 text-[11px] font-semibold text-amber">Guest · Lvl ${STATE.user.level || 1}</span>`;
       slot.innerHTML = `
-        <button type="button" id="qa-nav-avatar-btn" class="inline-flex items-center gap-2 rounded-full border border-dark-outline-variant bg-dark-surface-container px-2.5 py-1 hover:border-electric-lime transition-colors" title="Customize avatar">
+        <button type="button" id="qa-nav-avatar-btn" class="yf-player-chip" title="Customize avatar">
           ${avHtml}
-          <span class="hidden sm:inline text-label-md font-semibold text-warm-white max-w-[110px] truncate">${esc(STATE.user.nickname || STATE.user.name)}</span>
+          <span class="hidden sm:inline text-label-md font-semibold max-w-[100px] truncate">${esc(STATE.user.nickname || STATE.user.name)}</span>
           ${modeBadge}
-          <span class="material-symbols-outlined text-[16px] text-dark-on-surface-variant">palette</span>
         </button>
-        <details class="ds-dropdown">
-          <summary class="rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-1.5 text-label-md font-semibold text-warm-white hover:border-electric-lime">
-            Menu <span class="material-symbols-outlined text-[16px] ml-1">expand_more</span>
+        <details class="ds-dropdown yf-hdr-dropdown">
+          <summary class="yf-hdr-menu-trigger" aria-label="Account menu">
+            <span class="hidden sm:inline">Menu</span>
+            <span class="material-symbols-outlined text-[18px]">expand_more</span>
           </summary>
-          <div class="ds-dropdown-panel mt-1.5 text-warm-white">
-            <a href="/profile" class="rounded-md px-3 py-2 text-body-md hover:bg-dark-surface-container-high">${STATE.user.accountLinked ? 'Profile &amp; XP' : 'Guest Profile &amp; Link'}</a>
-            <a href="/library" class="rounded-md px-3 py-2 text-body-md hover:bg-dark-surface-container-high">My Library</a>
-            <a href="/classrooms" class="rounded-md px-3 py-2 text-body-md hover:bg-dark-surface-container-high">Classrooms</a>
-            <a href="/tournaments" class="rounded-md px-3 py-2 text-body-md hover:bg-dark-surface-container-high">Tournaments</a>
-            <a href="/friends" class="rounded-md px-3 py-2 text-body-md hover:bg-dark-surface-container-high">Friends &amp; Clans</a>
+          <div class="ds-dropdown-panel yf-menu-panel mt-2.5 text-warm-white">
+            <div class="yf-menu-group-label">Account &amp; Progress</div>
+            <a href="/profile" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-electric-lime">person</span><span>${STATE.user.accountLinked ? 'Profile &amp; XP' : 'Guest Profile &amp; Link'}</span></a>
+            <a href="/collection" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-amber">auto_awesome</span><span>Collection &amp; Shop</span></a>
+            <a href="/library" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-muted-blue">folder_special</span><span>My Games</span></a>
+            <div class="yf-menu-divider"></div>
+            <div class="yf-menu-group-label">Community &amp; Settings</div>
+            <a href="/tournaments" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-amber">emoji_events</span><span>Tournaments</span></a>
+            <a href="/friends" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-electric-lime">leaderboard</span><span>Friends &amp; Clans</span></a>
+            <a href="/classrooms" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-muted-blue">school</span><span>Classrooms</span></a>
+            <a href="/settings" class="yf-menu-item"><span class="material-symbols-outlined text-[17px] text-dark-on-surface-variant">settings</span><span>Settings</span></a>
             ${adminLink}
-            <hr class="border-dark-outline-variant my-1" />
-            <button type="button" id="qa-nav-logout" class="w-full text-left rounded-md px-3 py-2 text-body-md text-coral hover:bg-dark-surface-container-high">${STATE.user.accountLinked ? 'Sign Out' : 'Switch / Reset Guest'}</button>
+            <div class="yf-menu-divider"></div>
+            <button type="button" id="qa-nav-logout" class="yf-menu-item yf-menu-danger w-full text-left"><span class="material-symbols-outlined text-[17px]">logout</span><span>${STATE.user.accountLinked ? 'Sign Out' : 'Switch / Reset Guest'}</span></button>
           </div>
         </details>
       `;
@@ -434,9 +959,8 @@
       }
     } else {
       slot.innerHTML = `
-        <a href="/join" class="rounded-lg bg-electric-lime px-3.5 py-2 text-label-md font-bold text-dark-on-primary hover:bg-dark-on-primary-container transition-colors">Play as Guest</a>
-        <a href="/profile" class="rounded-lg border border-dark-outline-variant px-3 py-2 text-label-md font-semibold text-warm-white hover:border-electric-lime">Profile</a>
-        <a href="/login" class="hidden sm:inline-block rounded-lg border border-dark-outline-variant px-3 py-2 text-label-md font-semibold text-dark-on-surface-variant hover:text-warm-white">Sign In</a>
+        <a href="/profile" class="yf-hdr-ghost-btn">Profile</a>
+        <a href="/join" class="yf-hdr-cta-btn">Play Now <span aria-hidden="true">→</span></a>
       `;
     }
   }
@@ -452,37 +976,162 @@
     document.body.prepend(skip);
 
     const navLinks = [
-      { id: 'join', href: '/join', label: 'Join' },
-      { id: 'host', href: '/host', label: 'Host' },
-      { id: 'library', href: '/library', label: 'Library' },
-      { id: 'create', href: '/create', label: 'Studio' },
-      { id: 'modes', href: '/modes', label: 'Modes' },
-      { id: 'tournaments', href: '/tournaments', label: 'Tournaments' },
-      { id: 'classrooms', href: '/classrooms', label: 'Classrooms' },
-      { id: 'friends', href: '/friends', label: 'Social' },
+      { id: 'join', href: '/join', label: 'Play', icon: 'sports_esports' },
+      { id: 'host', href: '/host', label: 'Host', icon: 'sensors' },
+      { id: 'discover', href: '/discover', label: 'Discover', icon: 'explore' },
+      { id: 'modes', href: '/modes', label: 'Modes', icon: 'grid_view' },
+      { id: 'create', href: '/create', label: 'Studio', icon: 'edit_square' },
     ];
+    const explorePlay = [
+      { id: 'practice', href: '/practice', label: 'Solo Practice', sub: 'Offline warm-up drills', icon: 'school' },
+      { id: 'library', href: '/library', label: 'My Games', sub: 'Saved custom quizzes', icon: 'folder_special' },
+      { id: 'collection', href: '/collection', label: 'Collection & Shop', sub: 'Avatars & cosmetics', icon: 'auto_awesome' },
+    ];
+    const exploreCommunity = [
+      { id: 'tournaments', href: '/tournaments', label: 'Tournaments', sub: 'Brackets & leagues', icon: 'emoji_events' },
+      { id: 'friends', href: '/friends', label: 'Friends & Clans', sub: 'Rankings & squads', icon: 'leaderboard' },
+      { id: 'classrooms', href: '/classrooms', label: 'Classrooms', sub: 'Study groups & grades', icon: 'groups' },
+    ];
+    const allExplore = [...explorePlay, ...exploreCommunity];
 
     const headerTarget = document.getElementById('qa-header');
     if (headerTarget) {
+      const curApp = theme.getAppearance();
       headerTarget.innerHTML = `
-        <header class="sticky top-0 z-50 border-b ${isStudio ? 'border-light-outline-variant bg-light-surface/95 text-light-on-surface' : 'border-dark-outline-variant bg-deep-charcoal/95 text-warm-white'} backdrop-blur-md">
-          <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-            <div class="flex items-center gap-6">
-              <a href="/" class="flex items-center gap-2.5 group">
-                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-electric-lime text-dark-on-primary font-display font-bold text-lg shadow-sm group-hover:scale-105 transition-transform">A</span>
-                <span class="font-display text-title-md font-bold tracking-tight ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">Andzee</span>
-              </a>
-              <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
-                ${navLinks.map((l) => `
-                  <a href="${l.href}" class="rounded-lg px-3 py-2 text-label-lg transition-colors ${chromeOpts.active === l.id
-          ? (isStudio ? 'bg-light-primary text-light-on-primary font-bold' : 'bg-electric-lime/15 text-electric-lime font-bold')
-          : (isStudio ? 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface' : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-warm-white')}">
-                    ${l.label}
-                  </a>
-                `).join('')}
-              </nav>
+        <header id="yf-main-header" class="yf-topbar ${isStudio ? 'yf-studio-pill text-light-on-surface' : 'text-warm-white'}">
+          <div class="yf-topbar-inner">
+            <!-- Left: Brand Identity -->
+            <a href="/" class="yf-brand-link group shrink-0">
+              <span class="yf-brand-emblem">
+                <span class="material-symbols-outlined text-[20px]">bolt</span>
+              </span>
+              <span class="yf-brand-wordmark ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">ANDZEE</span>
+            </a>
+
+            <!-- Center: Clean Borderless Navigation -->
+            <nav aria-label="Primary navigation" class="yf-clean-nav hidden lg:flex items-center">
+              ${navLinks.map((l) => `
+                <a href="${l.href}" class="yf-clean-link ${chromeOpts.active === l.id ? 'yf-clean-active' : ''}">
+                  <span class="material-symbols-outlined yf-clean-nav-ico">${l.icon}</span>
+                  <span>${l.label}</span>
+                </a>
+              `).join('')}
+              <details id="qa-explore-details" class="ds-dropdown yf-hdr-dropdown">
+                <summary class="yf-clean-link ${allExplore.some((m) => m.id === chromeOpts.active) ? 'yf-clean-active' : ''}">
+                  <span class="material-symbols-outlined yf-clean-nav-ico">apps</span>
+                  <span>Explore</span>
+                  <span class="material-symbols-outlined text-[16px] opacity-70">expand_more</span>
+                </summary>
+                <div class="ds-dropdown-panel yf-mega-panel mt-3 text-warm-white" style="z-index: 95;">
+                  <div class="yf-mega-cols">
+                    <div>
+                      <div class="yf-menu-group-label">Play &amp; Vault</div>
+                      ${explorePlay.map((m) => `
+                        <a href="${m.href}" class="yf-mega-item ${chromeOpts.active === m.id ? 'yf-mega-active' : ''}">
+                          <span class="yf-mega-icon"><span class="material-symbols-outlined text-[18px]">${m.icon}</span></span>
+                          <span class="min-w-0">
+                            <span class="block text-label-lg font-semibold text-warm-white">${m.label}</span>
+                            <span class="block text-[11px] text-dark-on-surface-variant">${m.sub}</span>
+                          </span>
+                        </a>
+                      `).join('')}
+                    </div>
+                    <div>
+                      <div class="yf-menu-group-label">Community</div>
+                      ${exploreCommunity.map((m) => `
+                        <a href="${m.href}" class="yf-mega-item ${chromeOpts.active === m.id ? 'yf-mega-active' : ''}">
+                          <span class="yf-mega-icon"><span class="material-symbols-outlined text-[18px]">${m.icon}</span></span>
+                          <span class="min-w-0">
+                            <span class="block text-label-lg font-semibold text-warm-white">${m.label}</span>
+                            <span class="block text-[11px] text-dark-on-surface-variant">${m.sub}</span>
+                          </span>
+                        </a>
+                      `).join('')}
+                    </div>
+                  </div>
+                  <div class="yf-mega-footer">
+                    <a href="/settings" class="inline-flex items-center gap-1.5 text-label-sm font-semibold text-dark-on-surface-variant hover:text-electric-lime">
+                      <span class="material-symbols-outlined text-[15px]">tune</span> Preferences &amp; Accessibility
+                    </a>
+                    <a href="/modes" class="text-label-sm font-semibold text-electric-lime hover:underline">All Modes →</a>
+                  </div>
+                </div>
+              </details>
+            </nav>
+
+            <!-- Right: Clean Icon Actions & Primary CTA -->
+            <div class="yf-right-actions">
+              <div class="yf-icon-group">
+                <details id="qa-theme-details" class="ds-dropdown yf-hdr-dropdown">
+                  <summary id="qa-theme-btn" aria-label="Switch color theme" title="Appearance & Theme" class="yf-clean-icon-btn">
+                    <span class="material-symbols-outlined text-[19px]">palette</span>
+                    <span id="qa-theme-swatch" class="yf-corner-swatch" style="background:${theme.getTheme().accent}"></span>
+                  </summary>
+                  <div class="ds-dropdown-panel yf-theme-panel mt-3 text-warm-white" style="z-index: 95;">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="font-display text-label-lg font-bold">Appearance</span>
+                      <span id="qa-theme-active-label" class="text-[11px] font-mono text-electric-lime">${esc(theme.getTheme().name)}</span>
+                    </div>
+                    <div class="yf-app-seg mb-3">
+                      ${['dark', 'light', 'system'].map((m) => `
+                        <button type="button" data-hdr-app="${m}" class="yf-app-seg-btn ${curApp === m ? 'yf-app-seg-active' : ''}">${m}</button>
+                      `).join('')}
+                    </div>
+                    <div class="yf-menu-group-label mb-1.5">Color Palette</div>
+                    <div class="yf-palette-grid">
+                      ${THEMES.map((t) => `
+                        <button type="button" data-pick-theme="${esc(t.id)}" class="yf-palette-card ${theme.getTheme().id === t.id ? 'yf-palette-active' : ''}">
+                          <span class="flex items-center gap-1.5">
+                            <span class="yf-swatch-dot" style="background:${t.bg}"></span>
+                            <span class="yf-swatch-dot" style="background:${t.accent}"></span>
+                          </span>
+                          <span class="text-[12px] font-semibold text-warm-white truncate w-full text-left">${esc(t.name)}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                </details>
+
+                <div id="qa-sound-controls" class="relative flex items-center gap-0.5">
+                  <button type="button" id="qa-sound-toggle-btn" aria-label="Toggle sound effects" aria-pressed="true" class="yf-clean-icon-btn" title="Mute / Unmute Sound FX">
+                    <span class="material-symbols-outlined text-[19px]">volume_up</span>
+                  </button>
+                  <details id="qa-sound-details" class="ds-dropdown yf-hdr-dropdown">
+                    <summary id="qa-sound-settings-btn" aria-label="Sound settings" title="Audio Controls" class="yf-clean-icon-btn">
+                      <span id="qa-sound-vol-badge">65%</span>
+                      <span class="material-symbols-outlined text-[19px]">equalizer</span>
+                    </summary>
+                    <div class="ds-dropdown-panel yf-audio-panel mt-3 text-warm-white" style="z-index: 90;">
+                      <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                          <span class="material-symbols-outlined text-[18px] text-electric-lime">graphic_eq</span>
+                          <span class="font-display text-label-lg font-bold">Audio Mixer</span>
+                        </div>
+                        <button type="button" id="qa-sound-enabled-btn" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold">ON</button>
+                      </div>
+                      <div class="space-y-3">
+                        <div class="space-y-1.5">
+                          <div class="flex items-center justify-between text-label-sm text-dark-on-surface-variant">
+                            <label for="qa-sound-volume">FX Volume</label>
+                            <span id="qa-sound-vol-label" class="font-mono font-bold text-electric-lime">65%</span>
+                          </div>
+                          <input id="qa-sound-volume" type="range" min="0" max="100" value="65" class="w-full cursor-pointer" />
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg border border-dark-outline-variant bg-dark-surface px-3 py-2">
+                          <span class="text-label-sm font-semibold text-warm-white">Ambient Music</span>
+                          <button type="button" id="qa-hdr-bgm-btn" class="rounded-full px-2.5 py-0.5 text-[10px] font-bold ${sound.isMusicEnabled() ? 'bg-electric-lime text-dark-on-primary' : 'border border-dark-outline-variant text-dark-on-surface-variant'}">${sound.isMusicEnabled() ? 'ON' : 'OFF'}</button>
+                        </div>
+                        <button type="button" id="qa-sound-test-btn" class="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container py-2 text-label-sm font-semibold hover:border-electric-lime">
+                          <span class="material-symbols-outlined text-[15px] text-electric-lime">play_arrow</span> Test Sound Cue
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              </div>
+              <span class="yf-hdr-sep" aria-hidden="true"></span>
+              <div id="qa-nav-user-slot" class="flex items-center gap-2"></div>
             </div>
-            <div id="qa-nav-user-slot" class="flex items-center gap-2"></div>
           </div>
           <div id="qa-verify-banner" class="hidden border-t border-amber/30 bg-[#251E0D] px-4 py-2 text-center text-body-md text-amber">
             <span>Verify your email address to unlock full authoring &amp; recovery protection.</span>
@@ -490,6 +1139,29 @@
           </div>
         </header>
       `;
+      const mainHdr = headerTarget.querySelector('#yf-main-header');
+      if (mainHdr && !isStudio) {
+        const onHdrScroll = () => mainHdr.classList.toggle('yf-scrolled', window.scrollY > 24);
+        window.addEventListener?.('scroll', onHdrScroll, { passive: true });
+        onHdrScroll();
+      }
+      // Single-open dropdown & click-outside / Escape auto-close for header menus
+      const closeOtherDropdowns = (keepEl = null) => {
+        headerTarget.querySelectorAll('details.ds-dropdown[open]').forEach((d) => {
+          if (d !== keepEl) d.removeAttribute('open');
+        });
+      };
+      headerTarget.addEventListener('toggle', (e) => {
+        const det = e.target;
+        if (det && det.tagName === 'DETAILS' && det.open) closeOtherDropdowns(det);
+      }, true);
+      document.addEventListener('click', (e) => {
+        if (!headerTarget.contains(e.target)) closeOtherDropdowns(null);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeOtherDropdowns(null);
+      });
+
       const resendBtn = headerTarget.querySelector('#qa-resend-verify-btn');
       if (resendBtn) {
         resendBtn.onclick = async () => {
@@ -499,37 +1171,222 @@
           setTimeout(() => { resendBtn.disabled = false; }, 10_000);
         };
       }
+
+      const syncThemeUi = (activeTheme) => {
+        const t = activeTheme || theme.getTheme();
+        const appMode = theme.getAppearance();
+        const dot = headerTarget.querySelector('#qa-theme-swatch');
+        const lbl = headerTarget.querySelector('#qa-theme-active-label');
+        if (dot) dot.style.background = t.accent;
+        if (lbl) lbl.textContent = t.name;
+        headerTarget.querySelectorAll('[data-pick-theme]').forEach((btn) => {
+          btn.classList.toggle('yf-palette-active', btn.getAttribute('data-pick-theme') === t.id);
+        });
+        headerTarget.querySelectorAll('[data-hdr-app]').forEach((btn) => {
+          btn.classList.toggle('yf-app-seg-active', btn.getAttribute('data-hdr-app') === appMode);
+        });
+      };
+      syncThemeUi(theme.getTheme());
+      theme.subscribe(syncThemeUi);
+      headerTarget.querySelectorAll('[data-pick-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = theme.setTheme(btn.getAttribute('data-pick-theme'));
+          sound.play('ui_confirm', { dedupeKey: `theme:${picked.id}`, cooldownMs: 120, forceRoomBypass: true });
+        });
+      });
+      headerTarget.querySelectorAll('[data-hdr-app]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          theme.setAppearance(btn.getAttribute('data-hdr-app'));
+          sound.play('ui_confirm', { dedupeKey: 'appearance', cooldownMs: 120, forceRoomBypass: true });
+        });
+      });
+
+      const syncSoundUi = () => {
+        const s = sound.getSettings();
+        const toggleBtn = headerTarget.querySelector('#qa-sound-toggle-btn');
+        const badge = headerTarget.querySelector('#qa-sound-vol-badge');
+        const pill = headerTarget.querySelector('#qa-sound-enabled-btn');
+        const bgmBtn = headerTarget.querySelector('#qa-hdr-bgm-btn');
+        const volLabel = headerTarget.querySelector('#qa-sound-vol-label');
+        const volInput = headerTarget.querySelector('#qa-sound-volume');
+        const pct = Math.round(s.volume * 100);
+        if (toggleBtn) {
+          toggleBtn.setAttribute('aria-pressed', String(!s.muted));
+          const icon = toggleBtn.querySelector('.material-symbols-outlined');
+          if (icon) icon.textContent = s.muted ? 'volume_off' : s.volume < 0.4 ? 'volume_down' : 'volume_up';
+        }
+        if (badge) badge.textContent = s.muted ? 'OFF' : `${pct}%`;
+        if (pill) {
+          pill.textContent = s.enabled ? 'ON' : 'OFF';
+          pill.className = `rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.enabled ? 'bg-electric-lime text-dark-on-primary' : 'border border-coral/50 bg-coral/15 text-coral'}`;
+        }
+        if (bgmBtn) {
+          bgmBtn.textContent = s.musicEnabled ? 'ON' : 'OFF';
+          bgmBtn.className = `rounded-full px-2.5 py-0.5 text-[10px] font-bold ${s.musicEnabled ? 'bg-electric-lime text-dark-on-primary' : 'border border-dark-outline-variant text-dark-on-surface-variant'}`;
+        }
+        if (volLabel) volLabel.textContent = `${pct}%`;
+        if (volInput && Number(volInput.value) !== pct) volInput.value = String(pct);
+      };
+      syncSoundUi();
+      sound.subscribe(syncSoundUi);
+      headerTarget.querySelector('#qa-sound-toggle-btn')?.addEventListener('click', () => {
+        sound.toggleMute();
+      });
+      headerTarget.querySelector('#qa-sound-enabled-btn')?.addEventListener('click', () => {
+        sound.setEnabled(!sound.getSettings().enabled);
+      });
+      headerTarget.querySelector('#qa-hdr-bgm-btn')?.addEventListener('click', () => {
+        sound.setMusicEnabled(!sound.isMusicEnabled());
+      });
+      headerTarget.querySelector('#qa-sound-volume')?.addEventListener('input', (e) => {
+        const val = Number(e.target.value) / 100;
+        sound.setVolume(val);
+        if (val > 0 && !sound.getSettings().enabled) {
+          sound.setEnabled(true);
+        } else if (val > 0) {
+          sound.play('ui_confirm', { dedupeKey: 'vol_preview', cooldownMs: 180, forceRoomBypass: true });
+        }
+      });
+      headerTarget.querySelector('#qa-sound-test-btn')?.addEventListener('click', () => {
+        sound.unlock();
+        sound.play('correct', { dedupeKey: `test:${Date.now()}`, cooldownMs: 0, forceRoomBypass: true });
+      });
     }
 
     const footerTarget = document.getElementById('qa-footer');
     if (footerTarget) {
       footerTarget.innerHTML = `
-        <footer class="border-t ${isStudio ? 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant' : 'border-dark-outline-variant bg-dark-surface-container-lowest text-dark-on-surface-variant'} pb-24 md:pb-10 pt-10">
-          <div class="mx-auto max-w-7xl px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div>
-              <div class="flex items-center gap-2 font-display font-bold ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">
-                <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-electric-lime text-dark-on-primary text-xs">A</span>
-                Andzee · Open Source Live Trivia
+        <footer class="yf-footer-root ${isStudio ? 'yf-footer-studio border-t border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant' : 'yf-footer text-dark-on-surface-variant'}">
+          ${isStudio ? '' : '<div class="yf-footer-glow-1" aria-hidden="true"></div><div class="yf-footer-glow-2" aria-hidden="true"></div>'}
+          <div class="yf-footer-inner">
+            <div class="yf-footer-cta-card">
+              <div>
+                <h2 class="font-display text-title-lg sm:text-headline-md font-bold ${isStudio ? 'text-light-on-surface' : 'yf-footer-gradient-title'}">Ready for the Live Arena?</h2>
+                <p class="mt-1 text-body-md opacity-85">Launch a real-time room in seconds — no mandatory signup, 4 competitive modes.</p>
               </div>
-              <p class="mt-1 text-body-md">Free, community-built multiplayer quiz rooms with 4 real-time modes.</p>
+              <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <a href="/join" class="rounded-xl border ${isStudio ? 'border-light-outline-variant bg-light-surface text-light-on-surface' : 'border-dark-outline-variant bg-dark-surface-container text-warm-white hover:border-electric-lime'} px-5 py-2.5 text-label-lg font-semibold transition-all">Join by PIN</a>
+                <a href="/host" class="rounded-xl bg-electric-lime px-6 py-2.5 text-label-lg font-bold text-dark-on-primary transition-all">Host a Room →</a>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-x-5 gap-y-2 text-body-md font-medium">
-              <a href="/modes" class="hover:underline">Game Modes</a>
-              <a href="/about" class="hover:underline">About</a>
-              <a href="/faq" class="hover:underline">FAQ</a>
-              <a href="/privacy" class="hover:underline">Privacy</a>
-              <a href="/terms" class="hover:underline">Terms</a>
+
+            <div class="yf-footer-4col">
+              <div class="space-y-3">
+                <a href="/" class="inline-flex items-center gap-2.5 font-display text-title-lg font-bold uppercase tracking-widest ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">
+                  <span class="yf-brand-emblem" style="width:32px;height:32px;border-radius:9px;"><span class="material-symbols-outlined text-[18px]">bolt</span></span>
+                  Andzee
+                </a>
+                <p class="text-body-md leading-relaxed opacity-85">Open-source real-time multiplayer quiz platform engineered for low-latency classrooms, clubs, and live arenas.</p>
+              </div>
+
+              <div class="space-y-2.5">
+                <h3 class="font-display text-label-md font-bold uppercase tracking-wider ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">Play &amp; Studio</h3>
+                <ul class="space-y-2 text-body-md">
+                  <li><a href="/join" class="yf-footer-link hover:text-warm-white">Join Room</a></li>
+                  <li><a href="/host" class="yf-footer-link hover:text-warm-white">Host Arena</a></li>
+                  <li><a href="/modes" class="yf-footer-link hover:text-warm-white">Game Modes</a></li>
+                  <li><a href="/create" class="yf-footer-link hover:text-warm-white">Quiz Studio</a></li>
+                </ul>
+              </div>
+
+              <div class="space-y-2.5">
+                <h3 class="font-display text-label-md font-bold uppercase tracking-wider ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">Community</h3>
+                <ul class="space-y-2 text-body-md">
+                  <li><a href="/tournaments" class="yf-footer-link hover:text-warm-white">Tournaments</a></li>
+                  <li><a href="/classrooms" class="yf-footer-link hover:text-warm-white">Classrooms</a></li>
+                  <li><a href="/friends" class="yf-footer-link hover:text-warm-white">Friends &amp; Clans</a></li>
+                  <li><a href="/profile" class="yf-footer-link hover:text-warm-white">Player Profile</a></li>
+                </ul>
+              </div>
+
+              <div class="space-y-2.5">
+                <h3 class="font-display text-label-md font-bold uppercase tracking-wider ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">Platform</h3>
+                <ul class="space-y-2 text-body-md">
+                  <li><a href="/about" class="yf-footer-link hover:text-warm-white">About</a></li>
+                  <li><a href="/faq" class="yf-footer-link hover:text-warm-white">FAQ</a></li>
+                  <li><a href="/privacy" class="yf-footer-link hover:text-warm-white">Privacy</a></li>
+                  <li><a href="/terms" class="yf-footer-link hover:text-warm-white">Terms</a></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="yf-footer-bottom text-label-sm">
+              <span>© ${new Date().getFullYear()} Andzee · Open-Source Live Multiplayer Trivia</span>
+              <span class="inline-flex items-center gap-2 font-mono text-[11px] text-electric-lime">
+                <span class="yf-dot-pulse bg-electric-lime"></span>
+                Authoritative Real-Time Engine
+              </span>
             </div>
           </div>
         </footer>
-        <nav aria-label="Mobile quick navigation" class="fixed bottom-0 inset-x-0 z-40 flex lg:hidden items-center justify-around border-t border-dark-outline-variant bg-deep-charcoal/95 px-2 py-2 backdrop-blur-md">
+        <nav aria-label="Mobile quick navigation" class="yf-mobile-dock flex lg:hidden items-center justify-around px-2 py-2">
           <a href="/" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'home' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">home</span>Home</a>
-          <a href="/join" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'join' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">pin</span>Join</a>
-          <a href="/host" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'host' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">sensors</span>Host</a>
-          <a href="/create" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'create' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">edit_note</span>Create</a>
-          <a href="/profile" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'profile' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">person</span>Profile</a>
+          <a href="/join" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'join' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">sports_esports</span>Play</a>
+          <a href="/discover" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'discover' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">explore</span>Discover</a>
+          <a href="/practice" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'practice' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">school</span>Practice</a>
+          <button type="button" id="qa-mob-sound-btn" aria-label="Toggle sound" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-dark-on-surface-variant"><span class="material-symbols-outlined text-[20px]">${sound.getSettings().muted ? 'volume_off' : 'volume_up'}</span>Sound</button>
+          <a href="/settings" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'settings' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">tune</span>Settings</a>
         </nav>
       `;
+      footerTarget.querySelector('#qa-mob-sound-btn')?.addEventListener('click', () => {
+        const next = sound.toggleMute();
+        const ico = footerTarget.querySelector('#qa-mob-sound-btn .material-symbols-outlined');
+        if (ico) ico.textContent = next.muted ? 'volume_off' : 'volume_up';
+      });
+    }
+
+    // Mount Youthfest 2026 scroll progress bar, ambient neon backdrop & scroll-reveal observer
+    if (!document.getElementById('yf-scroll-progress')) {
+      const bar = document.createElement('div');
+      bar.id = 'yf-scroll-progress';
+      bar.setAttribute('aria-hidden', 'true');
+      document.body.prepend(bar);
+      const updateBar = () => {
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.max(0, Math.min(1, window.scrollY / max));
+        bar.style.transform = `scaleX(${pct})`;
+      };
+      window.addEventListener?.('scroll', updateBar, { passive: true });
+      updateBar();
+    }
+
+    if (!document.getElementById('yf-scroll-top-btn')) {
+      const topBtn = document.createElement('button');
+      topBtn.id = 'yf-scroll-top-btn';
+      topBtn.type = 'button';
+      topBtn.setAttribute('aria-label', 'Scroll to top');
+      topBtn.title = 'Back to top';
+      topBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">arrow_upward</span>';
+      topBtn.onclick = () => window.scrollTo?.({ top: 0, behavior: 'smooth' });
+      document.body.appendChild(topBtn);
+      const toggleTop = () => topBtn.classList.toggle('yf-visible', (window.scrollY || 0) > 320);
+      window.addEventListener?.('scroll', toggleTop, { passive: true });
+      toggleTop();
+    }
+    if (!isStudio && !document.getElementById('yf-ambient-bg')) {
+      const amb = document.createElement('div');
+      amb.id = 'yf-ambient-bg';
+      amb.setAttribute('aria-hidden', 'true');
+      amb.innerHTML = '<div class="yf-orb-1"></div><div class="yf-orb-2"></div>';
+      document.body.prepend(amb);
+    }
+    if (typeof IntersectionObserver === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const targets = document.querySelectorAll('#main-content > section, #main-content > div > section');
+      if (targets.length > 1) {
+        const ioObs = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('yf-in-view');
+              ioObs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+        targets.forEach((el, idx) => {
+          if (idx === 0) return; // keep hero immediately visible
+          el.classList.add('yf-reveal');
+          ioObs.observe(el);
+        });
+      }
     }
 
     updateChromeUser();
@@ -546,6 +1403,8 @@
     renderAvatarHtml,
     api,
     toast,
+    theme,
+    sound,
     soundCue,
     trackEvent,
     loadUser,

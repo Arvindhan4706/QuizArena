@@ -56,3 +56,8 @@ export const answerSchema = z.object({
 export const hostActionSchema = z.object({
   code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/i),
 });
+
+export const renamePlayerSchema = z.object({
+  code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/i),
+  nickname: z.string().trim().min(2).max(20),
+});

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { api, esc, safeUrl, renderAvatarHtml, MODE_META, toast, soundCue, STITCH_AVATARS } = window.QA;
+  const { api, esc, safeUrl, renderAvatarHtml, MODE_META, toast, sound, soundCue, STITCH_AVATARS } = window.QA;
 
   function getRoomCodeFromUrl() {
     const parts = location.pathname.replace(/\/+$/, '').split('/');
@@ -56,7 +56,7 @@
     try {
       const rawP = localStorage.getItem(`qa_player_${code}`);
       if (rawP) playerCreds = JSON.parse(rawP);
-    } catch {}
+    } catch { }
 
     let role = spectateRequested ? 'spectator' : hostToken ? 'host' : playerCreds ? 'player' : 'unjoined';
     let roomState = null;
@@ -69,11 +69,17 @@
     let revealedHints = [];
     let chatMessages = [];
     let lastStatus = '';
+    let wasEliminated = false;
     let podiumCelebrated = false;
+    let lastTickSec = null;
+    let roomClosedState = false;
+    let renameOpen = false;
     let timerInterval = null;
     let pingInterval = null;
     let connectionPingMs = null;
     const personalizedQuestions = {};
+
+    sound?.setActiveRoom?.(code);
 
     if (typeof window.io !== 'function') {
       mount.innerHTML = `<div class="mx-auto max-w-lg rounded-xl border border-coral/40 bg-dark-surface-container-low p-8 text-center"><h1 class="font-display text-title-lg font-bold text-coral">Realtime Engine Unavailable</h1><p class="mt-2 text-body-md text-dark-on-surface-variant">Socket.IO client script failed to load. Refresh the page to retry.</p></div>`;
@@ -90,10 +96,19 @@
         el.textContent = 'PAUSED';
         return;
       }
+      if (roomState.status !== 'active' || roomClosedState) return;
       const serverNowEst = Date.now() + clockOffsetMs;
       const remMs = Math.max(0, roomState.currentQuestion.deadlineAt - serverNowEst);
       const secs = Math.ceil(remMs / 1000);
       el.textContent = `${secs}s`;
+      if (secs >= 1 && secs <= 5 && secs !== lastTickSec) {
+        lastTickSec = secs;
+        soundCue(secs <= 3 ? 'final_tick' : 'tick', {
+          roomCode: code,
+          dedupeKey: `tick:${code}:${lastQuestionId || roomState.questionIndex}:${secs}`,
+          cooldownMs: 900,
+        });
+      }
       if (bar && roomState.currentQuestion.durationMs) {
         const pct = Math.max(0, Math.min(100, (remMs / roomState.currentQuestion.durationMs) * 100));
         bar.style.width = `${pct}%`;
@@ -131,6 +146,13 @@
             renderPreJoin(ack?.error);
             return;
           }
+          playerCreds = {
+            ...playerCreds,
+            token: ack.token || playerCreds.token,
+            participantId: ack.participantId || playerCreds.participantId,
+            nickname: ack.nickname || playerCreds.nickname,
+          };
+          localStorage.setItem(`qa_player_${code}`, JSON.stringify(playerCreds));
           if (ack.ownAnswer !== undefined && ack.ownAnswer !== null) {
             selectedAnswerIdx = ack.ownAnswer.answerIndex;
           }
@@ -234,34 +256,54 @@
     }
 
     function onStateUpdate(state) {
-      if (!state) return;
+      if (!state || roomClosedState) return;
+      const prevStatus = lastStatus;
+      const prevQId = lastQuestionId;
       roomState = state;
       if (state.serverNow) {
         clockOffsetMs = state.serverNow - Date.now();
       }
       const qId = state.currentQuestion?.id || null;
-      if (qId !== lastQuestionId) {
+      const me = findMe();
+      if (qId !== prevQId) {
         lastQuestionId = qId;
+        lastTickSec = null;
         selectedAnswerIdx = null;
         eliminatedOptions = new Set();
         doubleActive = false;
         revealedHints = [];
-        if (state.status === 'active') soundCue('start');
+        if (state.status === 'active') {
+          if (prevStatus === 'lobby' && state.questionIndex === 0) {
+            soundCue('game_start', { roomCode: code, dedupeKey: `start:${code}:${state.matchRound || 1}`, cooldownMs: 2500 });
+          } else {
+            soundCue('go', { roomCode: code, dedupeKey: `go:${code}:${qId}`, cooldownMs: 1200 });
+          }
+        }
       }
-      if (state.status === 'results' && lastStatus !== 'results') {
-        const me = findMe();
-        if (me && me.lastCorrect !== undefined) {
-          soundCue(me.lastCorrect ? 'correct' : 'wrong');
+      if (role === 'player' && me?.eliminated && !wasEliminated) {
+        wasEliminated = true;
+        soundCue('eliminated', { roomCode: code, dedupeKey: `elim:${code}:${qId}`, cooldownMs: 4000 });
+      }
+      if (state.status === 'results' && prevStatus !== 'results') {
+        if (role === 'player' && me && me.lastCorrect !== undefined && (selectedAnswerIdx !== null || me.answered)) {
+          if (!me.eliminated) {
+            soundCue(me.lastCorrect ? 'correct' : 'wrong', { roomCode: code, dedupeKey: `res:${code}:${qId}`, cooldownMs: 4000 });
+          }
+        } else {
+          soundCue('timer_end', { roomCode: code, dedupeKey: `tend:${code}:${qId}`, cooldownMs: 4000 });
         }
       }
       if (state.status === 'completed' && !podiumCelebrated) {
         podiumCelebrated = true;
-        soundCue('podium');
+        const isFirstPlace = role === 'player' && state.players?.[0]?.id === playerCreds?.participantId;
+        soundCue(isFirstPlace ? 'winner' : 'podium', { roomCode: code, dedupeKey: `podium:${code}:${state.matchRound || 1}`, cooldownMs: 5000 });
         spawnConfetti();
       }
       if (state.status === 'lobby') {
         podiumCelebrated = false;
         powerupUsed = false;
+        wasEliminated = false;
+        lastTickSec = null;
         for (const k of Object.keys(personalizedQuestions)) delete personalizedQuestions[k];
       }
       lastStatus = state.status;
@@ -275,8 +317,22 @@
 
     function renderChatAndReportShell(mainHtml) {
       const isHost = role === 'host';
+      const hostInfo = roomState.host || {
+        id: 'host',
+        nickname: roomState.hostName || 'Host',
+        avatar: 'dr-evelyn',
+        connectionState: roomState.hostDisconnected ? 'reconnecting' : 'online',
+      };
+      const totalParticipants = roomState.participantCount ?? (1 + (roomState.playerCount || 0));
+      const myName = role === 'host' ? hostInfo.nickname : (findMe()?.nickname || playerCreds?.nickname || '');
+      const connPill = (stateStr, isBot = false) => {
+        if (isBot) return '<span class="rounded bg-dark-surface px-1.5 py-0.5 text-[10px] font-mono text-muted-blue">BOT</span>';
+        if (stateStr === 'reconnecting') return '<span class="rounded bg-amber/15 px-1.5 py-0.5 text-[10px] font-mono text-amber">Reconnecting</span>';
+        return '<span class="rounded bg-electric-lime/15 px-1.5 py-0.5 text-[10px] font-mono text-electric-lime">Online</span>';
+      };
+
       return `
-        <div class="room-workspace grid lg:grid-cols-[1fr_320px] gap-6 items-start">
+        <div class="room-workspace grid lg:grid-cols-[1fr_340px] gap-6 items-start">
           <div class="space-y-5 min-w-0">${mainHtml}</div>
           <aside class="space-y-4">
             <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-4">
@@ -289,7 +345,7 @@
                   <button type="button" data-send-emote="${em}" ${role === 'spectator' ? 'disabled' : ''} class="rounded-lg border border-dark-outline-variant bg-dark-surface-container px-2.5 py-1.5 text-lg hover:border-electric-lime disabled:opacity-40">${em}</button>
                 `).join('')}
               </div>
-              <div id="qa-chat-feed" class="mt-3 h-48 overflow-y-auto space-y-2 rounded-lg border border-dark-outline-variant bg-dark-surface p-3 text-body-md">
+              <div id="qa-chat-feed" class="mt-3 h-44 overflow-y-auto space-y-2 rounded-lg border border-dark-outline-variant bg-dark-surface p-3 text-body-md">
                 ${chatMessages.length === 0 ? '<p class="text-label-sm text-dark-on-surface-variant">No chat messages yet. Say hello!</p>' : chatMessages.map((m) => `
                   <div class="leading-snug">
                     <span class="font-semibold ${m.isHost ? 'text-electric-lime' : 'text-amber'}">${esc(m.senderName)}:</span>
@@ -305,35 +361,74 @@
               ` : '<p class="mt-2 text-label-sm text-dark-on-surface-variant">Spectator mode (read-only).</p>'}
             </div>
 
-            <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-4">
-              <div class="flex items-center justify-between">
-                <span class="text-label-md font-semibold text-warm-white">Players (${roomState.playerCount}/${roomState.maxPlayers})</span>
-                <span class="text-label-sm text-dark-on-surface-variant">${roomState.spectatorCount || 0} watching</span>
+            <div id="qa-roster-card" class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div id="qa-roster-count" class="text-label-md font-bold text-warm-white">${roomState.playerCount} ${roomState.playerCount === 1 ? 'Player' : 'Players'} in Room <span class="font-mono text-dark-on-surface-variant text-[11px]">(${totalParticipants} total)</span></div>
+                  <div class="text-[11px] text-dark-on-surface-variant">
+                    Players (${roomState.playerCount}/${roomState.maxPlayers}) · ${roomState.spectatorCount || 0} watching
+                  </div>
+                </div>
+                ${(role === 'player' || role === 'host') && !roomClosedState ? `<button type="button" id="qa-rename-toggle" class="shrink-0 rounded-md border border-dark-outline-variant px-2 py-1 text-[11px] font-semibold text-electric-lime hover:border-electric-lime">${renameOpen ? 'Cancel' : 'Edit Name'}</button>` : ''}
               </div>
-              <div class="mt-3 max-h-60 overflow-y-auto space-y-2">
-                ${roomState.players.map((p, idx) => `
-                  <div class="flex items-center justify-between gap-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="font-mono text-label-sm text-dark-on-surface-variant w-5">#${idx + 1}</span>
-                      ${renderAvatarHtml(p.avatar, { size: 28, frame: p.teamId === 'crimson' || p.teamId === 'red' ? 'coral' : p.teamId === 'azure' || p.teamId === 'blue' ? 'blue' : 'lime' })}
-                      <div class="min-w-0">
-                        <div class="truncate text-body-md font-semibold text-warm-white">${esc(p.nickname)} ${p.ready && roomState.status === 'lobby' ? '✓' : ''}</div>
-                        <div class="text-[11px] text-dark-on-surface-variant">
-                          ${p.score} pts
-                          ${p.teamId ? ` · ${p.teamId.toUpperCase()}` : ''}
-                          ${typeof p.lives === 'number' ? ` · ${'❤️'.repeat(Math.max(0, p.lives)) || '💀'}` : ''}
-                          ${p.streak > 1 ? ` · 🔥${p.streak}` : ''}
+              ${renameOpen && (role === 'player' || role === 'host') ? `
+                <form id="qa-rename-form" class="mt-2.5 flex gap-1.5">
+                  <input id="qa-rename-input" type="text" minlength="2" maxlength="20" required value="${esc(myName)}" placeholder="New display name" class="min-w-0 flex-1 rounded-lg border border-electric-lime/50 bg-dark-surface px-2.5 py-1.5 text-body-md text-warm-white" />
+                  <button type="submit" id="qa-rename-save" class="rounded-lg bg-electric-lime px-3 py-1.5 text-label-sm font-bold text-dark-on-primary">Save</button>
+                </form>
+              ` : ''}
+              ${role === 'spectator' ? `
+                <div class="mt-2 rounded-lg border border-muted-blue/30 bg-muted-blue/10 px-3 py-1.5 text-[11px] font-semibold text-muted-blue flex items-center justify-between">
+                  <span>Live Spectator</span>
+                  <span class="rounded bg-muted-blue/25 px-1.5 py-0.5 text-[10px] font-bold">YOU · SPECTATOR</span>
+                </div>
+              ` : ''}
+              <div id="qa-roster-list" class="mt-3 max-h-64 overflow-y-auto space-y-2">
+                <div data-roster-id="host" data-roster-role="host" class="flex items-center justify-between gap-2 rounded-lg border border-electric-lime/40 bg-electric-lime/5 px-3 py-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    ${renderAvatarHtml(hostInfo.avatar || 'dr-evelyn', { size: 28, frame: 'lime' })}
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="truncate text-body-md font-semibold text-warm-white">${esc(hostInfo.nickname)}</span>
+                        <span class="rounded bg-electric-lime/20 border border-electric-lime/40 px-1.5 py-0.5 text-[10px] font-bold text-electric-lime">HOST</span>
+                        ${isHost ? '<span class="rounded bg-amber/20 border border-amber/40 px-1.5 py-0.5 text-[10px] font-bold text-amber">YOU</span>' : ''}
+                      </div>
+                      <div class="mt-0.5 flex items-center gap-1.5">${connPill(hostInfo.connectionState || (roomState.hostDisconnected ? 'reconnecting' : 'online'))}</div>
+                    </div>
+                  </div>
+                </div>
+                ${roomState.players.map((p, idx) => {
+                  const isMe = role === 'player' && playerCreds?.participantId === p.id;
+                  const connState = p.connectionState || (p.disconnected ? 'reconnecting' : 'online');
+                  return `
+                    <div data-roster-id="${esc(p.id)}" data-roster-role="player" class="flex items-center justify-between gap-2 rounded-lg border ${isMe ? 'border-amber/50 bg-amber/5' : 'border-dark-outline-variant bg-dark-surface-container'} px-3 py-2">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-mono text-label-sm text-dark-on-surface-variant w-5">#${idx + 1}</span>
+                        ${renderAvatarHtml(p.avatar, { size: 28, frame: p.teamId === 'crimson' || p.teamId === 'red' ? 'coral' : p.teamId === 'azure' || p.teamId === 'blue' ? 'blue' : isMe ? 'amber' : 'lime' })}
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="truncate text-body-md font-semibold text-warm-white">${esc(p.nickname)}</span>
+                            ${isMe ? '<span class="rounded bg-amber/20 border border-amber/40 px-1.5 py-0.5 text-[10px] font-bold text-amber">YOU</span>' : ''}
+                            ${p.ready && roomState.status === 'lobby' ? '<span class="text-[11px] text-electric-lime font-bold">✓</span>' : ''}
+                          </div>
+                          <div class="mt-0.5 flex items-center gap-1.5 flex-wrap text-[11px] text-dark-on-surface-variant">
+                            <span>${p.score} pts</span>
+                            ${p.teamId ? `<span>· ${esc(p.teamId.toUpperCase())}</span>` : ''}
+                            ${typeof p.lives === 'number' ? `<span>· ${'❤️'.repeat(Math.max(0, p.lives)) || '💀'}</span>` : ''}
+                            ${p.streak > 1 ? `<span>· 🔥${p.streak}</span>` : ''}
+                            ${connPill(connState, p.isBot)}
+                          </div>
                         </div>
                       </div>
+                      ${isHost ? `
+                        <div class="flex items-center gap-1">
+                          <button type="button" data-mute-p="${esc(p.id)}" title="Mute chat" class="rounded p-1 text-xs text-dark-on-surface-variant hover:text-amber">🔇</button>
+                          <button type="button" data-kick-p="${esc(p.id)}" title="Kick player" class="rounded p-1 text-xs text-dark-on-surface-variant hover:text-coral">✕</button>
+                        </div>
+                      ` : ''}
                     </div>
-                    ${isHost ? `
-                      <div class="flex items-center gap-1">
-                        <button type="button" data-mute-p="${esc(p.id)}" title="Mute chat" class="rounded p-1 text-xs text-dark-on-surface-variant hover:text-amber">🔇</button>
-                        <button type="button" data-kick-p="${esc(p.id)}" title="Kick player" class="rounded p-1 text-xs text-dark-on-surface-variant hover:text-coral">✕</button>
-                      </div>
-                    ` : ''}
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
               <button type="button" id="qa-report-room-btn" class="mt-3 w-full rounded-lg border border-dark-outline-variant py-1.5 text-label-sm text-dark-on-surface-variant hover:border-coral hover:text-coral">Report Room / Fair-Play Issue</button>
               ${roomState.playersTruncated ? `<button type="button" id="qa-view-all-players-btn" class="mt-2 w-full rounded-lg border border-electric-lime/40 py-1.5 text-label-sm font-semibold text-electric-lime hover:bg-electric-lime/10">Browse All ${roomState.playerCount} Players</button><div id="qa-players-page-box" class="hidden mt-2 space-y-1.5 text-label-sm"></div>` : ''}
@@ -370,7 +465,11 @@
             <div class="rounded-xl border border-electric-lime/50 bg-dark-surface px-5 py-3 text-center">
               <div class="text-label-sm uppercase tracking-wider text-dark-on-surface-variant">Game PIN</div>
               <div class="font-mono text-mono-lg font-bold tracking-widest text-electric-lime">${esc(roomState.code)}</div>
-              <button type="button" id="copy-pin-btn" class="mt-1 text-label-sm underline text-dark-on-surface-variant hover:text-warm-white">Copy invite link</button>
+              <div class="mt-1.5 flex items-center justify-center gap-3 text-label-sm">
+                <button type="button" id="copy-code-btn" class="underline text-electric-lime hover:text-warm-white">Copy PIN</button>
+                <span class="text-dark-outline">·</span>
+                <button type="button" id="copy-pin-btn" class="underline text-dark-on-surface-variant hover:text-warm-white">Copy link</button>
+              </div>
             </div>
           </div>
 
@@ -403,51 +502,110 @@
             ` : `
               <span class="rounded-lg border border-muted-blue/40 bg-muted-blue/10 px-4 py-2 text-label-lg font-semibold text-muted-blue">Spectating Lobby</span>
             `}
+            <div class="ml-auto flex items-center gap-2">
+              <button type="button" id="qa-bgm-toggle-btn" class="inline-flex items-center gap-1 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-label-sm font-semibold text-dark-on-surface-variant hover:border-electric-lime hover:text-warm-white" title="Toggle lobby background music">
+                <span class="material-symbols-outlined text-[16px]">${sound?.isMusicEnabled?.() ? 'music_note' : 'music_off'}</span>
+                <span>${sound?.isMusicEnabled?.() ? 'Music On' : 'Music Off'}</span>
+              </button>
+              <button type="button" id="qa-fullscreen-btn" class="inline-flex items-center gap-1 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-label-sm font-semibold text-dark-on-surface-variant hover:border-electric-lime hover:text-warm-white" title="Toggle Fullscreen">
+                <span class="material-symbols-outlined text-[16px]">${document.fullscreenElement ? 'fullscreen_exit' : 'fullscreen'}</span>
+              </button>
+            </div>
           </div>
 
           <div class="mt-6">
-            <h2 class="text-label-lg font-semibold text-warm-white mb-3">Connected Contenders</h2>
-            ${roomState.playerCount === 0 ? `
-              <div class="rounded-lg border border-dashed border-dark-outline-variant p-8 text-center text-body-md text-dark-on-surface-variant">
-                No players have joined yet. Share PIN <strong class="font-mono text-electric-lime">${esc(roomState.code)}</strong> or click <strong>+ Add AI Challenger</strong> to test solo!
+            <h2 class="text-label-lg font-semibold text-warm-white mb-3">Connected Participants (${roomState.participantCount ?? (1 + roomState.playerCount)} in Room)</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              <div class="flex items-center gap-2.5 rounded-lg border border-electric-lime/40 bg-electric-lime/5 p-3">
+                ${renderAvatarHtml(roomState.host?.avatar || 'dr-evelyn', { size: 36, frame: 'lime' })}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1 flex-wrap">
+                    <span class="truncate font-semibold text-body-md text-warm-white">${esc(roomState.host?.nickname || roomState.hostName)}</span>
+                    <span class="rounded bg-electric-lime/20 px-1 py-0.5 text-[10px] font-bold text-electric-lime">HOST</span>
+                    ${isHost ? '<span class="rounded bg-amber/20 px-1 py-0.5 text-[10px] font-bold text-amber">YOU</span>' : ''}
+                  </div>
+                  <div class="text-[11px] ${roomState.hostDisconnected ? 'text-amber' : 'text-electric-lime'}">${roomState.hostDisconnected ? 'Reconnecting' : 'Online'}</div>
+                </div>
               </div>
-            ` : `
-              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                ${roomState.players.map((p) => `
-                  <div class="flex items-center gap-2.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3">
-                    ${renderAvatarHtml(p.avatar, { size: 36, frame: p.teamId === 'crimson' || p.teamId === 'red' ? 'coral' : p.teamId === 'azure' || p.teamId === 'blue' ? 'blue' : 'lime' })}
+              ${roomState.players.map((p) => {
+                const isMe = role === 'player' && playerCreds?.participantId === p.id;
+                return `
+                  <div class="flex items-center gap-2.5 rounded-lg border ${isMe ? 'border-amber/50 bg-amber/5' : 'border-dark-outline-variant bg-dark-surface-container'} p-3">
+                    ${renderAvatarHtml(p.avatar, { size: 36, frame: p.teamId === 'crimson' || p.teamId === 'red' ? 'coral' : p.teamId === 'azure' || p.teamId === 'blue' ? 'blue' : isMe ? 'amber' : 'lime' })}
                     <div class="min-w-0">
-                      <div class="truncate font-semibold text-body-md text-warm-white">${esc(p.nickname)}</div>
-                      <div class="text-[11px] ${p.ready ? 'text-electric-lime' : 'text-dark-on-surface-variant'}">${p.ready ? 'Ready' : p.disconnected ? 'Reconnecting' : 'In lobby'}</div>
+                      <div class="flex items-center gap-1 flex-wrap">
+                        <span class="truncate font-semibold text-body-md text-warm-white">${esc(p.nickname)}</span>
+                        ${isMe ? '<span class="rounded bg-amber/20 px-1 py-0.5 text-[10px] font-bold text-amber">YOU</span>' : ''}
+                      </div>
+                      <div class="text-[11px] ${p.ready ? 'text-electric-lime' : p.disconnected ? 'text-amber' : 'text-dark-on-surface-variant'}">${p.ready ? 'Ready' : p.disconnected ? 'Reconnecting' : 'In lobby'}</div>
                     </div>
                   </div>
-                `).join('')}
+                `;
+              }).join('')}
+            </div>
+            ${roomState.playerCount === 0 ? `
+              <div class="mt-3 rounded-lg border border-dashed border-dark-outline-variant p-6 text-center text-body-md text-dark-on-surface-variant">
+                Waiting for contenders. Share PIN <strong class="font-mono text-electric-lime">${esc(roomState.code)}</strong> or click <strong>+ Add AI Challenger</strong> to test solo!
               </div>
-            `}
+            ` : ''}
           </div>
         </div>
       `;
 
       mount.innerHTML = renderChatAndReportShell(main);
+      const copyCodeBtn = mount.querySelector('#copy-code-btn');
+      if (copyCodeBtn) {
+        copyCodeBtn.onclick = async () => {
+          await navigator.clipboard?.writeText(roomState.code).catch(() => { });
+          toast(`Copied room PIN ${roomState.code}`, 'success');
+        };
+      }
       const copyBtn = mount.querySelector('#copy-pin-btn');
       if (copyBtn) {
         copyBtn.onclick = async () => {
-          await navigator.clipboard?.writeText(joinLink).catch(() => {});
+          await navigator.clipboard?.writeText(joinLink).catch(() => { });
           toast(`Copied invite link for PIN ${roomState.code}`, 'success');
+        };
+      }
+      const bgmBtn = mount.querySelector('#qa-bgm-toggle-btn');
+      if (bgmBtn) {
+        bgmBtn.onclick = () => {
+          const next = !sound?.isMusicEnabled?.();
+          sound?.setMusicEnabled?.(next);
+          renderRoom();
+        };
+      }
+      const fsBtn = mount.querySelector('#qa-fullscreen-btn');
+      if (fsBtn) {
+        fsBtn.onclick = () => {
+          if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+          else document.documentElement.requestFullscreen?.().catch(() => {});
         };
       }
       const startBtn = mount.querySelector('#host-start-btn');
       if (startBtn) startBtn.onclick = () => socket.emit('game:start', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
       const botBtn = mount.querySelector('#host-bot-btn');
-      if (botBtn) botBtn.onclick = () => socket.emit('host:add_bot', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
+      if (botBtn) botBtn.onclick = () => socket.emit('host:add_bot', { code }, (a) => !a?.ok ? toast(a?.error, 'error') : soundCue('host_action', { roomCode: code }));
       const lockBtn = mount.querySelector('#host-lock-btn');
-      if (lockBtn) lockBtn.onclick = () => socket.emit('room:lock', { code, locked: !ac.roomLocked }, (a) => !a?.ok ? toast(a?.error, 'error') : toast(a.locked ? 'Lobby locked' : 'Lobby unlocked', 'info'));
+      if (lockBtn) lockBtn.onclick = () => socket.emit('room:lock', { code, locked: !ac.roomLocked }, (a) => {
+        if (!a?.ok) return toast(a?.error, 'error');
+        soundCue('host_action', { roomCode: code });
+        toast(a.locked ? 'Lobby locked' : 'Lobby unlocked', 'info');
+      });
       const acSel = mount.querySelector('#lobby-ac-select');
-      if (acSel) acSel.onchange = () => socket.emit('room:settings', { code, antiCheatMode: acSel.value }, (a) => !a?.ok ? toast(a?.error, 'error') : toast(`Anti-Cheat set to ${acSel.value}`, 'success'));
+      if (acSel) acSel.onchange = () => socket.emit('room:settings', { code, antiCheatMode: acSel.value }, (a) => {
+        if (!a?.ok) return toast(a?.error, 'error');
+        soundCue('host_action', { roomCode: code });
+        toast(`Anti-Cheat set to ${acSel.value}`, 'success');
+      });
       const readyBtn = mount.querySelector('#player-ready-btn');
-      if (readyBtn) readyBtn.onclick = () => socket.emit('player:ready', { code, ready: !me?.ready }, (a) => !a?.ok && toast(a?.error, 'error'));
+      if (readyBtn) readyBtn.onclick = () => socket.emit('player:ready', { code, ready: !me?.ready }, (a) => {
+        if (!a?.ok) return toast(a?.error, 'error');
+        soundCue('ui_confirm', { roomCode: code });
+      });
       const leaveBtn = mount.querySelector('#player-leave-btn');
       if (leaveBtn) leaveBtn.onclick = () => {
+        sound?.cleanupRoomAudio?.(code);
         socket.emit('player:leave', { code }, () => {
           localStorage.removeItem(`qa_player_${code}`);
           location.href = '/join';
@@ -455,8 +613,14 @@
       };
       const closeBtn = mount.querySelector('#host-close-btn');
       if (closeBtn) closeBtn.onclick = () => {
+        soundCue('room_closed', { roomCode: code, dedupeKey: `closed:${code}`, cooldownMs: 5000 });
+        roomClosedState = true;
+        sound?.cleanupRoomAudio?.(code);
         socket.emit('room:close', { code }, (a) => {
-          if (!a?.ok) return toast(a?.error || 'Could not close room.', 'error');
+          if (!a?.ok) {
+            roomClosedState = false;
+            return toast(a?.error || 'Could not close room.', 'error');
+          }
           localStorage.removeItem(`qa_host_${code}`);
           location.href = '/host';
         });
@@ -498,7 +662,7 @@
       ` : '';
 
       const main = `
-        <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 sm:p-7 shadow-xl space-y-5">
+        <div class="yf-pop-in rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 sm:p-7 shadow-xl space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
               <span class="rounded-md bg-dark-surface-container-highest px-3 py-1 font-mono text-label-md font-bold text-warm-white">Q ${roomState.questionIndex + 1} / ${roomState.totalQuestions}</span>
@@ -507,8 +671,11 @@
               <span id="qa-conn-badge" class="rounded-full border border-dark-outline-variant px-2.5 py-0.5 font-mono text-[11px] text-dark-on-surface-variant">${esc(connText)}</span>
               ${me?.streak > 1 ? `<span class="rounded-full bg-amber/15 px-3 py-1 text-label-sm font-bold text-amber">🔥 ${me.streak} Streak</span>` : ''}
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
               <span role="timer" aria-live="polite" class="font-mono text-title-lg font-bold ${isPaused ? 'text-amber' : 'text-electric-lime'}" id="qa-timer-val">${isResults ? 'LOCKED' : isPaused ? 'PAUSED' : '--'}</span>
+              <button type="button" id="qa-fullscreen-btn" class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-1.5 text-dark-on-surface-variant hover:border-electric-lime hover:text-warm-white" aria-label="Toggle Fullscreen" title="Toggle Fullscreen">
+                <span class="material-symbols-outlined text-[16px]">${document.fullscreenElement ? 'fullscreen_exit' : 'fullscreen'}</span>
+              </button>
             </div>
           </div>
 
@@ -532,26 +699,27 @@
 
           <div class="question-answer-grid grid grid-cols-2 gap-3.5">
             ${(q?.options || []).map((opt, idx) => {
-              const isElim = eliminatedOptions.has(idx);
-              const isChosen = selectedAnswerIdx === idx;
-              const isCorrect = isResults && q.correctIndex === idx;
-              const isWrongChosen = isResults && isChosen && q.correctIndex !== idx;
-              let cls = 'border-dark-outline-variant bg-dark-surface-container text-warm-white hover:border-electric-lime';
-              if (isCorrect) cls = 'border-electric-lime bg-electric-lime/20 text-electric-lime ring-2 ring-electric-lime';
-              else if (isWrongChosen) cls = 'border-coral bg-coral/20 text-[#FFDAD6] ring-2 ring-coral';
-              else if (isChosen) cls = 'border-electric-lime bg-electric-lime/15 text-electric-lime';
-              if (isElim) cls += ' opacity-25 pointer-events-none line-through';
+        const isElim = eliminatedOptions.has(idx);
+        const isChosen = selectedAnswerIdx === idx;
+        const isCorrect = isResults && q.correctIndex === idx;
+        const isWrongChosen = isResults && isChosen && q.correctIndex !== idx;
+        let cls = 'border-dark-outline-variant bg-dark-surface-container text-warm-white hover:border-electric-lime';
+        if (isCorrect) cls = 'border-electric-lime bg-electric-lime/20 text-electric-lime ring-2 ring-electric-lime';
+        else if (isWrongChosen) cls = 'border-coral bg-coral/20 text-[#FFDAD6] ring-2 ring-coral';
+        else if (isChosen) cls = 'border-electric-lime bg-electric-lime/15 text-electric-lime';
+        if (isElim) cls += ' opacity-25 pointer-events-none line-through';
 
-              const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
-              return `
-                <button type="button" data-answer-idx="${idx}" ${!canAnswer || isElim ? 'disabled' : ''} class="flex items-center gap-3 rounded-xl border p-4 text-left transition-all disabled:cursor-default ${cls}">
-                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-dark-surface font-mono font-bold text-label-lg">${labels[idx] || idx + 1}</span>
+        const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const badgeCls = `qa-opt-badge-${idx % 4}`;
+        return `
+                <button type="button" data-answer-idx="${idx}" ${!canAnswer || isElim ? 'disabled' : ''} class="qa-opt-tile flex items-center gap-3 rounded-xl border p-4 text-left transition-all disabled:cursor-default ${cls}">
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border font-mono font-bold text-label-lg ${badgeCls}">${labels[idx] || idx + 1}</span>
                   <span class="text-body-lg font-medium flex-1">${esc(opt.text)}</span>
                   ${isCorrect ? '<span class="material-symbols-outlined text-electric-lime">check_circle</span>' : ''}
                   ${isWrongChosen ? '<span class="material-symbols-outlined text-coral">cancel</span>' : ''}
                 </button>
               `;
-            }).join('')}
+      }).join('')}
           </div>
 
           ${isResults && q?.explanation ? `
@@ -595,6 +763,10 @@
           }, (ack) => {
             if (!ack?.ok) return toast(ack?.error || 'Could not submit answer.', 'error');
             selectedAnswerIdx = idx;
+            if (ack.eliminated && !wasEliminated) {
+              wasEliminated = true;
+              soundCue('eliminated', { roomCode: code, dedupeKey: `elim:${code}:${q?.id || roomState.questionIndex}`, cooldownMs: 4000 });
+            }
             renderRoom();
           });
         };
@@ -628,11 +800,18 @@
         });
       }
       const pBtn = mount.querySelector('#host-pause-btn');
-      if (pBtn) pBtn.onclick = () => socket.emit('game:pause', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
+      if (pBtn) pBtn.onclick = () => socket.emit('game:pause', { code }, (a) => !a?.ok ? toast(a?.error, 'error') : soundCue('host_action', { roomCode: code }));
       const rBtn = mount.querySelector('#host-resume-btn');
-      if (rBtn) rBtn.onclick = () => socket.emit('game:resume', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
+      if (rBtn) rBtn.onclick = () => socket.emit('game:resume', { code }, (a) => !a?.ok ? toast(a?.error, 'error') : soundCue('host_action', { roomCode: code }));
       const nBtn = mount.querySelector('#host-next-btn');
       if (nBtn) nBtn.onclick = () => socket.emit('game:next', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
+      const fsBtn = mount.querySelector('#qa-fullscreen-btn');
+      if (fsBtn) {
+        fsBtn.onclick = () => {
+          if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+          else document.documentElement.requestFullscreen?.().catch(() => {});
+        };
+      }
     }
 
     function renderPodium() {
@@ -664,10 +843,35 @@
       `;
       mount.innerHTML = renderChatAndReportShell(main);
       const rem = mount.querySelector('#host-rematch-btn');
-      if (rem) rem.onclick = () => socket.emit('game:rematch', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
+      if (rem) rem.onclick = () => socket.emit('game:rematch', { code }, (a) => !a?.ok ? toast(a?.error, 'error') : soundCue('host_action', { roomCode: code }));
     }
 
     function bindSideInteractions() {
+      const renameToggle = mount.querySelector('#qa-rename-toggle');
+      if (renameToggle) {
+        renameToggle.onclick = () => {
+          renameOpen = !renameOpen;
+          renderRoom();
+        };
+      }
+      const renameForm = mount.querySelector('#qa-rename-form');
+      if (renameForm) {
+        renameForm.onsubmit = (e) => {
+          e.preventDefault();
+          const nextName = mount.querySelector('#qa-rename-input')?.value?.trim() || '';
+          if (nextName.length < 2) return toast('Name must be at least 2 characters.', 'error');
+          socket.emit('player:rename', { code, nickname: nextName }, (ack) => {
+            if (!ack?.ok) return toast(ack?.error || 'Could not update display name.', 'error');
+            if (role === 'player' && playerCreds) {
+              playerCreds.nickname = ack.nickname || nextName;
+              localStorage.setItem(`qa_player_${code}`, JSON.stringify(playerCreds));
+            }
+            renameOpen = false;
+            soundCue('ui_confirm', { roomCode: code });
+            toast(`Display name updated to ${ack.nickname}`, 'success');
+          });
+        };
+      }
       mount.querySelectorAll('[data-send-emote]').forEach((b) => {
         b.onclick = () => socket.emit('room:emote', { code, emoji: b.getAttribute('data-send-emote') });
       });
@@ -731,16 +935,33 @@
     }
 
     function renderRoom() {
-      if (!roomState) return;
+      if (!roomState || roomClosedState) return;
+      const activeRenameEl = document.activeElement?.id === 'qa-rename-input' ? document.activeElement.value : null;
       if (roomState.status === 'lobby') renderLobby();
       else if (roomState.status === 'completed') renderPodium();
       else renderActiveOrResults();
       bindSideInteractions();
       updateCountdownDisplay();
+      if (activeRenameEl !== null) {
+        const inp = document.getElementById('qa-rename-input');
+        if (inp) {
+          inp.value = activeRenameEl;
+          inp.focus();
+        }
+      }
     }
 
     socket.on('connect', connectToRoom);
     socket.on('room:state', onStateUpdate);
+    socket.on('room:roster_event', (evt) => {
+      if (!evt || evt.code !== code || roomClosedState) return;
+      if (evt.type === 'joined') {
+        if (role === 'player' && playerCreds?.participantId && evt.participantId === playerCreds.participantId) return;
+        soundCue('player_join', { roomCode: code, dedupeKey: evt.eventId || `${evt.participantId}`, cooldownMs: 10_000 });
+      } else if (evt.type === 'left') {
+        soundCue('player_leave', { roomCode: code, dedupeKey: evt.eventId || `${evt.participantId}`, cooldownMs: 10_000 });
+      }
+    });
     socket.on('player:question', (pq) => {
       if (!pq || pq.code !== code) return;
       personalizedQuestions[pq.questionIndex] = pq;
@@ -764,15 +985,28 @@
       }
     });
     socket.on('player:kicked', (p) => {
+      roomClosedState = true;
       localStorage.removeItem(`qa_player_${code}`);
+      soundCue('player_leave', { roomCode: code, dedupeKey: `kicked:${code}`, cooldownMs: 5000 });
+      sound?.cleanupRoomAudio?.(code);
+      clearInterval(timerInterval);
+      clearInterval(pingInterval);
       renderRoomError(p?.reason || 'You were removed from this room by the host.');
     });
     socket.on('room:closed', (p) => {
+      if (roomClosedState) return;
+      soundCue('room_closed', { roomCode: code, dedupeKey: `closed:${code}`, cooldownMs: 5000 });
+      roomClosedState = true;
+      sound?.cleanupRoomAudio?.(code);
+      clearInterval(timerInterval);
+      clearInterval(pingInterval);
       localStorage.removeItem(`qa_player_${code}`);
       localStorage.removeItem(`qa_host_${code}`);
       renderRoomError(p?.reason || 'This room has been closed by the host.');
     });
-    socket.on('disconnect', () => toast('Connection interrupted — reconnecting to room...', 'warn'));
+    socket.on('disconnect', () => {
+      if (!roomClosedState) toast('Connection interrupted — reconnecting to room...', 'warn');
+    });
 
     function probePing() {
       if (!socket.connected) return;
@@ -793,7 +1027,11 @@
     timerInterval = setInterval(updateCountdownDisplay, 250);
     pingInterval = setInterval(probePing, 12_000);
     setTimeout(probePing, 1200);
-    window.addEventListener('beforeunload', () => { clearInterval(timerInterval); clearInterval(pingInterval); });
+    window.addEventListener('beforeunload', () => {
+      clearInterval(timerInterval);
+      clearInterval(pingInterval);
+      sound?.cleanupRoomAudio?.(code);
+    });
   }
 
   document.addEventListener('DOMContentLoaded', initRoom);
