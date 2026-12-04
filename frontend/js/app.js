@@ -26,7 +26,7 @@
 
   const MODE_META = {
     speed: { id: 'speed', name: 'Speed Rush', badge: 'Fastest Finger', color: '#C7F36B', icon: 'bolt', desc: 'Answer faster than everyone else to claim streak multipliers up to 2.5x.' },
-    mystery: { id: 'mystery', name: 'Mystery Quest', badge: 'Clue Deduction', color: '#8BA9D9', icon: 'search_insights', desc: 'Inspect progressive server clues before locking your deduction (-10% per clue).' },
+    mystery: { id: 'mystery', name: 'Mystery Quest', badge: 'Clue Deduction', color: '#8BA9D9', icon: 'search_insights', desc: 'Inspect progressive server clues before locking your deduction (-35 pts per clue).' },
     survival: { id: 'survival', name: 'Survival Arena', badge: '3-Life Elimination', color: '#FF786B', icon: 'shield', desc: 'Begin with 3 lives and 100 HP. Wrong answers burn lives until last player standing.' },
     team: { id: 'team', name: 'Team Clash', badge: 'Red vs Blue', color: '#F4B84A', icon: 'groups', desc: 'Automatic Crimson vs Cobalt balancing with synchronized team combo points.' },
   };
@@ -121,7 +121,7 @@
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
       const now = audioCtx.currentTime;
       const playTone = (freq, dur, type = 'triangle', gainVal = 0.06, delay = 0) => {
         const osc = audioCtx.createOscillator();
@@ -163,8 +163,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event, mode }),
         keepalive: true,
-      }).catch(() => {});
-    } catch {}
+      }).catch(() => { });
+    } catch { }
   }
 
   let errorCount = 0;
@@ -176,7 +176,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: String(message || 'Error').slice(0, 260), source, path: location.pathname }),
       keepalive: true,
-    }).catch(() => {});
+    }).catch(() => { });
   }
 
   window.addEventListener('error', (e) => reportClientError(e.message, 'window_error'));
@@ -205,10 +205,10 @@
       STATE.stats = { profile: { xp: res.user.xp || 0, totalPoints: res.user.totalPoints || 0, level: res.user.level || 1, unlockedRewards: res.user.unlockedRewards || [], currentStreak: 0 }, achievements: res.user.achievements || [] };
       STATE.loaded = true;
       if (res.recoveryCode) {
-        try { sessionStorage.setItem('qa_latest_recovery_code', res.recoveryCode); } catch {}
+        try { sessionStorage.setItem('qa_latest_recovery_code', res.recoveryCode); } catch { }
       }
       updateChromeUser();
-      STATE.listeners.forEach((fn) => { try { fn(STATE); } catch {} });
+      STATE.listeners.forEach((fn) => { try { fn(STATE); } catch { } });
     }
     return STATE;
   }
@@ -220,7 +220,7 @@
     STATE.stats = res.stats || null;
     STATE.loaded = true;
     STATE.listeners.forEach((fn) => {
-      try { fn(STATE); } catch {}
+      try { fn(STATE); } catch { }
     });
     updateChromeUser();
     return STATE;
@@ -429,7 +429,7 @@
         await api('/api/auth/logout', { method: 'POST' });
         location.href = '/';
       };
-      if (!STATE.user.onboardingCompleted && !localStorage.getItem('qa_onboarding_seen') && !['/login', '/register', '/room'].some((p) => location.pathname.startsWith(p))) {
+      if (!STATE.user.onboardingCompleted && !localStorage.getItem('qa_onboarding_seen') && location.pathname === '/') {
         openOnboardingModal();
       }
     } else {
@@ -475,8 +475,8 @@
               <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
                 ${navLinks.map((l) => `
                   <a href="${l.href}" class="rounded-lg px-3 py-2 text-label-lg transition-colors ${chromeOpts.active === l.id
-                    ? (isStudio ? 'bg-light-primary text-light-on-primary font-bold' : 'bg-electric-lime/15 text-electric-lime font-bold')
-                    : (isStudio ? 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface' : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-warm-white')}">
+          ? (isStudio ? 'bg-light-primary text-light-on-primary font-bold' : 'bg-electric-lime/15 text-electric-lime font-bold')
+          : (isStudio ? 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface' : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-warm-white')}">
                     ${l.label}
                   </a>
                 `).join('')}

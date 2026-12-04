@@ -631,6 +631,47 @@ export function setupSocketEngine(io) {
       roomManager.broadcast(room);
     });
 
+    // 10b2. Player Leave Room
+    socket.on('player:leave', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code || socket.data.roomCode);
+      const player = room && getAuthorizedPlayer(socket, room);
+      if (!room || !player) return fail(ack, 'Not connected to this room.');
+      room.players.delete(player.id);
+      delete room.answers[player.id];
+      socket.leave(room.code);
+      socket.data.roomCode = null;
+      socket.data.role = null;
+      socket.data.participantId = null;
+      if (typeof ack === 'function') ack({ ok: true });
+      roomManager.broadcast(room);
+    });
+
+    // 10b3. Close Room (Host)
+    socket.on('room:close', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_close_attempt', socket, {}, room);
+        return fail(ack, 'Only the host can close this room.');
+      }
+      room.status = 'closed';
+      if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+      if (room.broadcastTimer) { clearTimeout(room.broadcastTimer); room.broadcastTimer = null; }
+      if (Array.isArray(room.botTimers)) {
+        for (const t of room.botTimers) clearTimeout(t);
+        room.botTimers = [];
+      }
+      const code = room.code;
+      io.to(code).emit('room:closed', { code, reason: 'Room closed by the host.' });
+      io.in(code).socketsLeave(code);
+      room.players.clear();
+      room.answers = {};
+      if (room.spectators && typeof room.spectators.clear === 'function') room.spectators.clear();
+      roomManager.rooms.delete(code);
+      socket.data.roomCode = null;
+      socket.data.role = null;
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
     // 10c. Host Anti-Cheat & Lobby Settings (Lobby only; locked in Tournament Mode)
     socket.on('room:settings', (raw, ack) => {
       const room = roomManager.getRoom(raw?.code);
@@ -922,13 +963,15 @@ function simulateBotAnswers(room, io, roomManager) {
   const bots = [...room.players.values()].filter((p) => p.isBot && !p.eliminated && !room.answers[p.id]);
   if (bots.length === 0) return;
 
+  const questionIdx = room.questionIndex;
+  if (!Array.isArray(room.botTimers)) room.botTimers = [];
   bots.forEach((bot) => {
     // Random thinking delay between 1.5s and 5.5s
     const delayMs = Math.floor(1500 + Math.random() * 4000);
 
-    setTimeout(() => {
-      // Check room is still active on same question
-      if (room.status !== 'active' || room.answers[bot.id]) return;
+    const botTimer = setTimeout(() => {
+      // Check room still exists, is active, and on same question
+      if (!roomManager.getRoom(room.code) || room.status !== 'active' || room.questionIndex !== questionIdx || room.answers[bot.id]) return;
 
       // Realistic accuracy: 80% chance of picking correctIndex, 20% random choice
       const isSmart = Math.random() < 0.8;
@@ -976,5 +1019,6 @@ function simulateBotAnswers(room, io, roomManager) {
         roomManager.lockQuestion(room);
       }
     }, delayMs);
+    room.botTimers.push(botTimer);
   });
 }

@@ -359,16 +359,6 @@
       }
     };
 
-    // AI Modal
-    const aiModal = document.getElementById('ai-modal');
-    document.getElementById('open-ai-btn').onclick = () => aiModal.classList.remove('hidden');
-    document.getElementById('ai-close-btn').onclick = () => aiModal.classList.add('hidden');
-    document.getElementById('ai-run-btn').onclick = async () => {
-      const msgEl = document.getElementById('ai-modal-msg');
-      msgEl.className = 'text-body-md text-light-on-surface-variant';
-      msgEl.textContent = 'External AI API is disabled in standalone mode. Author questions directly or use CSV Import.';
-    };
-
     // Analyze button
     document.getElementById('analyze-btn').onclick = async () => {
       const cleaned = state.questions.map((q) => ({ prompt: q.prompt, explanation: q.explanation }));

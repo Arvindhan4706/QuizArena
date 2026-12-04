@@ -975,6 +975,11 @@ export async function handleApiRequest(req, res, urlObj) {
         const r = localStore.joinClan(ctx.user, body?.inviteCode);
         return r.ok ? sendJson(res, 200, r) : sendJson(res, 404, r);
       }
+      if (body?.action === 'leave') {
+        const r = localStore.leaveClan(ctx.user.id, body?.clanId);
+        if (r.ok) return sendJson(res, 200, r);
+        return sendJson(res, r.forbidden ? 403 : 404, r);
+      }
       if (!String(body?.name || '').trim() || !String(body?.tag || '').trim()) {
         return sendJson(res, 400, { ok: false, error: 'Clan name and tag required.' });
       }
@@ -1005,6 +1010,11 @@ export async function handleApiRequest(req, res, urlObj) {
           const r = localStore.recordTournamentMatchWinner(body.tournamentId, body.matchId, body.winnerId, ctx.user.id);
           return r.ok ? sendJson(res, 200, r) : sendJson(res, 403, r);
         }
+        if (body?.action === 'cancel') {
+          const r = localStore.cancelTournament(body.tournamentId, ctx.user.id);
+          return r.ok ? sendJson(res, 200, r) : sendJson(res, 403, r);
+        }
+        return sendJson(res, 400, { ok: false, error: 'Unsupported tournament action.' });
       }
     }
 

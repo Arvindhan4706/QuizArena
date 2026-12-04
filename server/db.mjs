@@ -1176,6 +1176,7 @@ class LocalStore {
     const t = this.data.tournaments.find((item) => item.id === tournamentId);
     if (!t) return { ok: false, error: 'Tournament not found.' };
     if (t.organizerId !== actorId) return { ok: false, error: 'Only the tournament organizer can start the bracket.' };
+    if (t.status !== 'registration') return { ok: false, error: 'Tournament cannot be started in its current state.' };
     if (t.participants.length < 2) return { ok: false, error: 'Need at least 2 competitors to start.' };
     const matches = [];
     if (t.format === 'league') {
@@ -1201,6 +1202,7 @@ class LocalStore {
     const t = this.data.tournaments.find((item) => item.id === tournamentId);
     if (!t) return { ok: false, error: 'Tournament not found.' };
     if (t.organizerId !== actorId) return { ok: false, error: 'Only the organizer can record results.' };
+    if (t.status !== 'active') return { ok: false, error: 'Cannot record results unless tournament is active.' };
     const match = t.matches.find((m) => m.id === matchId);
     if (!match) return { ok: false, error: 'Match not found.' };
     if (winnerId !== match.playerAId && winnerId !== match.playerBId) {
@@ -1240,8 +1242,23 @@ class LocalStore {
     return { ok: true, tournament: t };
   }
 
+  cancelTournament(tournamentId, actorId) {
+    const t = this.data.tournaments.find((item) => item.id === tournamentId);
+    if (!t) return { ok: false, error: 'Tournament not found.' };
+    if (t.organizerId !== actorId) return { ok: false, error: 'Only the organizer can cancel this tournament.' };
+    if (t.status === 'completed') return { ok: false, error: 'Completed tournaments cannot be cancelled.' };
+    if (t.status === 'cancelled') return { ok: false, error: 'Tournament is already cancelled.' };
+    t.status = 'cancelled';
+    this.save();
+    return { ok: true, tournament: t };
+  }
+
   sendFriendRequest(requesterId, targetIdentifier) {
-    const target = this.findUserById(targetIdentifier) || this.findUserByEmail(targetIdentifier);
+    const cleaned = String(targetIdentifier || '').trim();
+    if (!cleaned) return { ok: false, error: 'Player identifier is required.' };
+    const target = this.findUserById(cleaned)
+      || this.findUserByEmail(cleaned)
+      || this.data.users.find((u) => (u.nickname || u.name || '').toLowerCase() === cleaned.toLowerCase());
     if (!target) return { ok: false, error: 'Player not found.' };
     if (target.id === requesterId) return { ok: false, error: 'You cannot add yourself.' };
     const existing = this.data.friendships.find(
@@ -1262,14 +1279,22 @@ class LocalStore {
     if (!f || (f.requesterId !== userId && f.addresseeId !== userId)) {
       return { ok: false, error: 'Not authorized to update this connection.' };
     }
-    if (action === 'decline') {
+    if (action === 'decline' || action === 'remove') {
       this.data.friendships = this.data.friendships.filter((item) => item.id !== friendshipId);
     } else if (action === 'accept') {
       if (f.addresseeId !== userId) return { ok: false, error: 'Only the recipient can accept a request.' };
+      if (f.status === 'blocked') return { ok: false, error: 'Connection unavailable.' };
+      if (!this.findUserById(f.requesterId)) {
+        this.data.friendships = this.data.friendships.filter((item) => item.id !== friendshipId);
+        this.save();
+        return { ok: false, error: 'Sender no longer exists.' };
+      }
       f.status = 'accepted';
-    } else {
+    } else if (action === 'block') {
       f.status = 'blocked';
       f.blockedBy = userId;
+    } else {
+      return { ok: false, error: 'Unsupported friendship action.' };
     }
     this.save();
     return { ok: true };
@@ -1319,6 +1344,23 @@ class LocalStore {
       this.save();
     }
     return { ok: true, clan };
+  }
+
+  leaveClan(userId, clanId) {
+    const clan = this.data.clans.find((c) => c.id === clanId);
+    if (!clan) return { ok: false, notFound: true, error: 'Clan not found.' };
+    if (!clan.members.some((m) => m.userId === userId)) {
+      return { ok: false, forbidden: true, error: 'You are not a member of this clan.' };
+    }
+    clan.members = clan.members.filter((m) => m.userId !== userId);
+    if (clan.members.length === 0) {
+      this.data.clans = this.data.clans.filter((c) => c.id !== clanId);
+    } else if (clan.ownerId === userId) {
+      clan.ownerId = clan.members[0].userId;
+      clan.members[0].role = 'leader';
+    }
+    this.save();
+    return { ok: true };
   }
 }
 

@@ -28,7 +28,6 @@
         <div class="flex flex-wrap gap-2">
           <input id="csv-file-input" type="file" accept=".csv" class="hidden" />
           <button type="button" id="csv-import-btn" class="rounded-lg border border-light-outline-variant bg-light-surface-bright px-3.5 py-2 text-label-md font-semibold text-light-on-surface hover:border-light-primary">Import CSV</button>
-          <button type="button" id="open-ai-btn" class="rounded-lg border border-light-outline-variant bg-light-surface-bright px-3.5 py-2 text-label-md font-semibold text-light-on-surface hover:border-light-primary">AI Draft Assistant</button>
           <button type="button" id="analyze-btn" class="rounded-lg border border-light-outline-variant bg-light-surface-bright px-3.5 py-2 text-label-md font-semibold text-light-on-surface hover:border-light-primary">Quality Check</button>
           <button type="button" id="preview-btn" class="rounded-lg border border-light-outline-variant bg-light-surface-bright px-3.5 py-2 text-label-md font-semibold text-light-on-surface hover:border-light-primary">Preview</button>
           <button type="button" id="save-quiz-btn" class="rounded-lg border border-light-primary bg-light-surface-bright px-4 py-2 text-label-md font-bold text-light-primary hover:bg-light-primary-container/30">Save Quiz</button>
@@ -95,35 +94,6 @@
       </div>
     </div>
   </main>
-
-  <!-- Optional AI Draft Modal -->
-  <div id="ai-modal" class="hidden fixed inset-0 z-[850] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-    <div class="w-full max-w-lg rounded-xl border border-light-outline-variant bg-light-surface-bright p-6 text-light-on-surface shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-light-outline-variant pb-3">
-        <h2 class="font-display text-title-lg font-bold">Optional AI Question Draft</h2>
-        <button type="button" id="ai-close-btn" class="rounded p-1 hover:bg-light-surface-container-low">✕</button>
-      </div>
-      <div>
-        <label for="ai-topic" class="block text-label-md font-semibold">Topic</label>
-        <input id="ai-topic" type="text" placeholder="e.g., Photosynthesis &amp; Cellular Respiration" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md" />
-      </div>
-      <div>
-        <label for="ai-notes" class="block text-label-md font-semibold">Or Paste Study Notes (optional)</label>
-        <textarea id="ai-notes" rows="3" placeholder="Paste lecture notes or markdown text..." class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md"></textarea>
-      </div>
-      <div>
-        <label for="ai-count" class="block text-label-md font-semibold">Number of Questions</label>
-        <select id="ai-count" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md">
-          <option value="3">3 questions</option>
-          <option value="5" selected>5 questions</option>
-          <option value="8">8 questions</option>
-          <option value="10">10 questions</option>
-        </select>
-      </div>
-      <div id="ai-modal-msg" class="text-body-md"></div>
-      <button type="button" id="ai-run-btn" class="w-full rounded-lg bg-light-primary py-2.5 font-display font-bold text-light-on-primary">Generate Draft Questions</button>
-    </div>
-  </div>
 
   <!-- Preview Modal -->
   <div id="preview-modal" class="hidden fixed inset-0 z-[850] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">

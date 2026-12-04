@@ -458,7 +458,7 @@
       const achievements = stats?.achievements || user.achievements || [];
       const rewards = profile.unlockedRewards || user.unlockedRewards || [];
       let cachedRecovery = '';
-      try { cachedRecovery = sessionStorage.getItem('qa_latest_recovery_code') || ''; } catch {}
+      try { cachedRecovery = sessionStorage.getItem('qa_latest_recovery_code') || ''; } catch { }
 
       mount.innerHTML = `
         <div class="grid lg:grid-cols-[1.2fr_1fr] gap-6">
@@ -478,11 +478,11 @@
                     <span class="rounded-full border border-muted-blue/40 px-3 py-0.5 text-muted-blue">${profile.totalPoints || 0} Total Pts</span>
                     <span class="rounded-full border border-amber/40 px-3 py-0.5 text-amber">🔥 ${profile.currentStreak || 0} day streak</span>
                     ${(() => {
-                      const ss = user.syncStatus || { state: 'local_only', label: 'Saved locally (Supabase optional)' };
-                      if (ss.state === 'synced') return '<span class="rounded-full border border-electric-lime/40 bg-electric-lime/10 px-3 py-0.5 text-electric-lime">Cloud Synced</span>';
-                      if (ss.state === 'pending_retry') return '<span class="rounded-full border border-amber/50 bg-amber/10 px-3 py-0.5 text-amber">Cloud Sync Pending (Kept Locally)</span><button type="button" id="qa-retry-sync-btn" class="rounded-full border border-amber px-2.5 py-0.5 text-amber hover:bg-amber/20">Retry Sync</button>';
-                      return '<span class="rounded-full border border-dark-outline-variant px-3 py-0.5 text-dark-on-surface-variant">Saved Locally (DB Optional)</span>';
-                    })()}
+          const ss = user.syncStatus || { state: 'local_only', label: 'Saved locally (Supabase optional)' };
+          if (ss.state === 'synced') return '<span class="rounded-full border border-electric-lime/40 bg-electric-lime/10 px-3 py-0.5 text-electric-lime">Cloud Synced</span>';
+          if (ss.state === 'pending_retry') return '<span class="rounded-full border border-amber/50 bg-amber/10 px-3 py-0.5 text-amber">Cloud Sync Pending (Kept Locally)</span><button type="button" id="qa-retry-sync-btn" class="rounded-full border border-amber px-2.5 py-0.5 text-amber hover:bg-amber/20">Retry Sync</button>';
+          return '<span class="rounded-full border border-dark-outline-variant px-3 py-0.5 text-dark-on-surface-variant">Saved Locally (DB Optional)</span>';
+        })()}
                   </div>
                 </div>
               </div>
@@ -564,15 +564,15 @@
               </div>
               <div class="mt-4 grid grid-cols-2 gap-3">
                 ${achievements.length === 0 ? '<p class="col-span-2 text-body-md text-dark-on-surface-variant">Complete matches to unlock badges.</p>' : achievements.map((a) => {
-                  const info = a.achievement || a;
-                  return `
+          const info = a.achievement || a;
+          return `
                   <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3">
                     <div class="text-2xl">${esc(info.badgeIcon || '🏅')}</div>
                     <div class="mt-1 font-semibold text-warm-white">${esc(info.title || '')}</div>
                     <div class="text-label-sm text-dark-on-surface-variant">${esc(info.description || '')}</div>
                   </div>
                 `;
-                }).join('')}
+        }).join('')}
               </div>
             </section>
 
@@ -653,11 +653,11 @@
         };
       }
       const copyRec = mount.querySelector('#qa-copy-rec-btn');
-      if (copyRec) copyRec.onclick = async () => { await navigator.clipboard?.writeText(cachedRecovery).catch(() => {}); toast('Recovery code copied!', 'success'); };
+      if (copyRec) copyRec.onclick = async () => { await navigator.clipboard?.writeText(cachedRecovery).catch(() => { }); toast('Recovery code copied!', 'success'); };
       mount.querySelector('#qa-rotate-guest-btn').onclick = async () => {
         const r = await api('/api/auth/guest/rotate', { method: 'POST' });
         if (!r.ok) return toast(r.error, 'error');
-        try { sessionStorage.setItem('qa_latest_recovery_code', r.recoveryCode); } catch {}
+        try { sessionStorage.setItem('qa_latest_recovery_code', r.recoveryCode); } catch { }
         toast('New recovery code issued & old sessions revoked!', 'success');
         location.reload();
       };
@@ -665,7 +665,7 @@
         e.preventDefault();
         const r = await api('/api/auth/guest/recover', { method: 'POST', body: JSON.stringify({ recoveryCode: e.target.recoveryCode.value.trim().toUpperCase() }) });
         if (!r.ok) return toast(r.error, 'error');
-        try { sessionStorage.setItem('qa_latest_recovery_code', r.recoveryCode); } catch {}
+        try { sessionStorage.setItem('qa_latest_recovery_code', r.recoveryCode); } catch { }
         toast(r.message || 'Guest profile restored!', 'success');
         location.reload();
       };
@@ -714,7 +714,7 @@
           e.preventDefault();
           const r = await api('/api/auth/unlink-account', { method: 'POST', body: JSON.stringify({ password: unlinkForm.password.value }) });
           if (!r.ok) return toast(r.error, 'error');
-          try { sessionStorage.setItem('qa_latest_recovery_code', r.recoveryCode); } catch {}
+          try { sessionStorage.setItem('qa_latest_recovery_code', r.recoveryCode); } catch { }
           toast(r.message, 'success');
           location.reload();
         };
@@ -1054,6 +1054,7 @@
                     <div class="flex gap-2">
                       ${t.status === 'registration' ? `<button type="button" data-join-tour="${esc(t.id)}" class="rounded-lg border border-electric-lime px-3 py-1.5 text-label-sm font-bold text-electric-lime">Enter</button>` : ''}
                       ${t.status === 'registration' && t.organizerId === activeUser.id ? `<button type="button" data-start-tour="${esc(t.id)}" class="rounded-lg bg-electric-lime px-3 py-1.5 text-label-sm font-bold text-dark-on-primary">Start Bracket</button>` : ''}
+                      ${(t.status === 'registration' || t.status === 'active') && t.organizerId === activeUser.id ? `<button type="button" data-cancel-tour="${esc(t.id)}" class="rounded-lg border border-coral/50 px-3 py-1.5 text-label-sm font-semibold text-coral">Cancel</button>` : ''}
                     </div>
                   ` : ''}
                 </div>
@@ -1061,10 +1062,10 @@
                 ${(t.matches || []).length > 0 ? `
                   <div class="grid sm:grid-cols-2 gap-2 pt-2">
                     ${t.matches.map((m) => {
-                      const pA = nameFor(t, m.playerAId);
-                      const pB = m.playerBId ? nameFor(t, m.playerBId) : 'BYE';
-                      const canScore = activeUser && t.organizerId === activeUser.id && m.status === 'pending' && m.playerAId && m.playerBId;
-                      return `
+        const pA = nameFor(t, m.playerAId);
+        const pB = m.playerBId ? nameFor(t, m.playerBId) : 'BYE';
+        const canScore = activeUser && t.organizerId === activeUser.id && m.status === 'pending' && m.playerAId && m.playerBId;
+        return `
                       <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3 text-body-md space-y-2">
                         <div class="text-[11px] font-mono text-dark-on-surface-variant">Round ${m.round} · ${esc(m.status)}</div>
                         <div class="flex items-center justify-between gap-2">
@@ -1079,7 +1080,8 @@
                           </div>
                         ` : ''}
                       </div>
-                    `; }).join('')}
+                    `;
+      }).join('')}
                   </div>
                 ` : ''}
               </div>
@@ -1130,6 +1132,13 @@
           load();
         };
       });
+      mount.querySelectorAll('[data-cancel-tour]').forEach((b) => {
+        b.onclick = async () => {
+          const r = await api('/api/tournaments', { method: 'PATCH', body: JSON.stringify({ action: 'cancel', tournamentId: b.getAttribute('data-cancel-tour') }) });
+          toast(r.ok ? 'Tournament cancelled.' : r.error, r.ok ? 'info' : 'error');
+          load();
+        };
+      });
       const tg = mount.querySelector('#tour-guest-btn');
       if (tg) {
         tg.onclick = async () => {
@@ -1160,7 +1169,7 @@
       ]);
       const lb = lbRes.leaderboard || [];
       const graph = socialRes.friendships || [];
-      const friends = graph.filter((f) => f.status === 'accepted').map((f) => ({ id: f.id, ...f.peer }));
+      const friends = graph.filter((f) => f.status === 'accepted').map((f) => ({ ...f.peer, friendshipId: f.id }));
       const pending = graph.filter((f) => f.status === 'pending' && f.direction === 'incoming').map((f) => ({ id: f.id, fromName: f.peer?.name || 'Player' }));
       const clans = socialRes.clans || [];
 
@@ -1192,7 +1201,10 @@
                 ${friends.length === 0 ? '<p class="text-body-md text-dark-on-surface-variant">No friends added yet.</p>' : friends.map((f) => `
                   <div class="flex items-center justify-between rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2">
                     <span class="font-semibold text-warm-white">${esc(f.name)}</span>
-                    <span class="font-mono text-label-sm text-electric-lime">Lvl ${f.level || 1} · ${f.xp || 0} XP</span>
+                    <div class="flex items-center gap-3">
+                      <span class="font-mono text-label-sm text-electric-lime">Lvl ${f.level || 1} · ${f.xp || 0} XP</span>
+                      <button type="button" data-fr-act="remove" data-fr-id="${esc(f.friendshipId)}" class="text-label-sm text-coral hover:underline">Remove</button>
+                    </div>
                   </div>
                 `).join('')}
               </div>
@@ -1212,7 +1224,10 @@
                     <div class="font-display font-bold text-warm-white">[${esc(c.tag)}] ${esc(c.name)}</div>
                     <div class="text-label-sm text-dark-on-surface-variant">${c.members?.length || 1} members · Code ${esc(c.inviteCode)}</div>
                   </div>
-                  <span class="font-mono font-bold text-electric-lime">${c.totalXp || 0} XP</span>
+                  <div class="flex items-center gap-3">
+                    <span class="font-mono font-bold text-electric-lime">${c.totalXp || 0} XP</span>
+                    <button type="button" data-clan-leave="${esc(c.id)}" class="rounded border border-coral/50 px-2.5 py-1 text-label-sm text-coral hover:bg-coral/10">Leave</button>
+                  </div>
                 </div>
               `).join('')}
             `}
@@ -1273,6 +1288,13 @@
         toast(r.ok ? 'Joined clan!' : r.error, r.ok ? 'success' : 'error');
         load(user);
       };
+      mount.querySelectorAll('[data-clan-leave]').forEach((b) => {
+        b.onclick = async () => {
+          const r = await api('/api/social/clans', { method: 'POST', body: JSON.stringify({ action: 'leave', clanId: b.getAttribute('data-clan-leave') }) });
+          toast(r.ok ? 'Left clan.' : r.error, r.ok ? 'info' : 'error');
+          load(user);
+        };
+      });
       const fg = mount.querySelector('#fr-guest-btn');
       if (fg) fg.onclick = async () => {
         fg.disabled = true;

@@ -315,7 +315,7 @@
                   <div class="flex items-center justify-between gap-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2">
                     <div class="flex items-center gap-2 min-w-0">
                       <span class="font-mono text-label-sm text-dark-on-surface-variant w-5">#${idx + 1}</span>
-                      ${renderAvatarHtml(p.avatar, { size: 28, frame: p.teamId === 'red' ? 'coral' : p.teamId === 'blue' ? 'blue' : 'lime' })}
+                      ${renderAvatarHtml(p.avatar, { size: 28, frame: p.teamId === 'crimson' || p.teamId === 'red' ? 'coral' : p.teamId === 'azure' || p.teamId === 'blue' ? 'blue' : 'lime' })}
                       <div class="min-w-0">
                         <div class="truncate text-body-md font-semibold text-warm-white">${esc(p.nickname)} ${p.ready && roomState.status === 'lobby' ? '✓' : ''}</div>
                         <div class="text-[11px] text-dark-on-surface-variant">
@@ -392,11 +392,13 @@
                   <option value="tournament" ${ac.mode === 'tournament' ? 'selected' : ''}>Anti-Cheat: Tournament (Locks)</option>
                 </select>
               ` : ''}
+              <button type="button" id="host-close-btn" class="rounded-lg border border-coral/50 px-4 py-3 text-label-lg font-semibold text-coral hover:bg-coral/10">Close Room</button>
             ` : role === 'player' ? `
               <button type="button" id="player-ready-btn" class="rounded-lg ${me?.ready ? 'border border-electric-lime bg-electric-lime/15 text-electric-lime' : 'bg-electric-lime text-dark-on-primary'} px-6 py-3 font-display text-title-md font-bold">
                 ${me?.ready ? 'Ready for Launch ✓' : 'Mark Ready'}
               </button>
-              ${me?.teamId ? `<span class="rounded-lg border border-dark-outline-variant px-4 py-3 font-display font-bold uppercase ${me.teamId === 'red' ? 'text-coral border-coral/40' : 'text-muted-blue border-muted-blue/40'}">Team ${esc(me.teamId)}</span>` : ''}
+              <button type="button" id="player-leave-btn" class="rounded-lg border border-dark-outline-variant px-4 py-3 text-label-lg font-semibold text-dark-on-surface-variant hover:border-coral hover:text-coral">Leave Room</button>
+              ${me?.teamId ? `<span class="rounded-lg border border-dark-outline-variant px-4 py-3 font-display font-bold uppercase ${me.teamId === 'crimson' || me.teamId === 'red' ? 'text-coral border-coral/40' : 'text-muted-blue border-muted-blue/40'}">Team ${esc(me.teamName || me.teamId)}</span>` : ''}
               <span class="text-body-md text-dark-on-surface-variant">Waiting for ${esc(roomState.hostName)} to start the match...</span>
             ` : `
               <span class="rounded-lg border border-muted-blue/40 bg-muted-blue/10 px-4 py-2 text-label-lg font-semibold text-muted-blue">Spectating Lobby</span>
@@ -413,7 +415,7 @@
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 ${roomState.players.map((p) => `
                   <div class="flex items-center gap-2.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3">
-                    ${renderAvatarHtml(p.avatar, { size: 36, frame: p.teamId === 'red' ? 'coral' : p.teamId === 'blue' ? 'blue' : 'lime' })}
+                    ${renderAvatarHtml(p.avatar, { size: 36, frame: p.teamId === 'crimson' || p.teamId === 'red' ? 'coral' : p.teamId === 'azure' || p.teamId === 'blue' ? 'blue' : 'lime' })}
                     <div class="min-w-0">
                       <div class="truncate font-semibold text-body-md text-warm-white">${esc(p.nickname)}</div>
                       <div class="text-[11px] ${p.ready ? 'text-electric-lime' : 'text-dark-on-surface-variant'}">${p.ready ? 'Ready' : p.disconnected ? 'Reconnecting' : 'In lobby'}</div>
@@ -444,6 +446,21 @@
       if (acSel) acSel.onchange = () => socket.emit('room:settings', { code, antiCheatMode: acSel.value }, (a) => !a?.ok ? toast(a?.error, 'error') : toast(`Anti-Cheat set to ${acSel.value}`, 'success'));
       const readyBtn = mount.querySelector('#player-ready-btn');
       if (readyBtn) readyBtn.onclick = () => socket.emit('player:ready', { code, ready: !me?.ready }, (a) => !a?.ok && toast(a?.error, 'error'));
+      const leaveBtn = mount.querySelector('#player-leave-btn');
+      if (leaveBtn) leaveBtn.onclick = () => {
+        socket.emit('player:leave', { code }, () => {
+          localStorage.removeItem(`qa_player_${code}`);
+          location.href = '/join';
+        });
+      };
+      const closeBtn = mount.querySelector('#host-close-btn');
+      if (closeBtn) closeBtn.onclick = () => {
+        socket.emit('room:close', { code }, (a) => {
+          if (!a?.ok) return toast(a?.error || 'Could not close room.', 'error');
+          localStorage.removeItem(`qa_host_${code}`);
+          location.href = '/host';
+        });
+      };
     }
 
     function renderActiveOrResults() {
@@ -464,12 +481,17 @@
       const canAnswer = role === 'player' && roomState.status === 'active' && !me?.eliminated && selectedAnswerIdx === null;
       const mediaImg = q?.mediaUrl && q?.mediaType === 'image' ? safeUrl(q.mediaUrl) : '';
 
-      const teamHud = roomState.teams ? `
+      const teamsList = Array.isArray(roomState.modeDetails?.teams)
+        ? roomState.modeDetails.teams
+        : roomState.teams
+          ? Object.entries(roomState.teams).map(([id, info]) => ({ id, name: `Team ${id}`, score: info.score || 0 }))
+          : null;
+      const teamHud = teamsList ? `
         <div class="grid grid-cols-2 gap-3 rounded-lg border border-dark-outline-variant bg-dark-surface p-3">
-          ${Object.entries(roomState.teams).map(([tid, info]) => `
-            <div class="flex items-center justify-between rounded-md px-3 py-2 ${tid === 'red' ? 'bg-coral/15 border border-coral/30' : 'bg-muted-blue/15 border border-muted-blue/30'}">
-              <span class="font-display font-bold uppercase ${tid === 'red' ? 'text-coral' : 'text-muted-blue'}">Team ${esc(tid)}</span>
-              <span class="font-mono font-bold text-warm-white">${info.score || 0} pts</span>
+          ${teamsList.map((t) => `
+            <div class="flex items-center justify-between rounded-md px-3 py-2 ${t.id === 'crimson' || t.id === 'red' ? 'bg-coral/15 border border-coral/30' : 'bg-muted-blue/15 border border-muted-blue/30'}">
+              <span class="font-display font-bold uppercase ${t.id === 'crimson' || t.id === 'red' ? 'text-coral' : 'text-muted-blue'}">${esc(t.icon ? `${t.icon} ${t.name}` : t.name)}</span>
+              <span class="font-mono font-bold text-warm-white">${t.score || 0} pts</span>
             </div>
           `).join('')}
         </div>
@@ -542,7 +564,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-dark-outline-variant pt-4">
             ${role === 'player' && roomState.status === 'active' && !me?.eliminated && selectedAnswerIdx === null ? `
               <div class="flex flex-wrap gap-2">
-                ${q?.hintsAvailable > 0 ? `<button type="button" id="use-hint-btn" class="rounded-lg border border-muted-blue/50 bg-muted-blue/10 px-3 py-2 text-label-md font-semibold text-muted-blue hover:bg-muted-blue/20">${roomState.mode === 'mystery' ? 'Reveal Clue (-10%)' : 'Use Hint (-25 pts)'}</button>` : ''}
+                ${q?.hintsAvailable > 0 ? `<button type="button" id="use-hint-btn" class="rounded-lg border border-muted-blue/50 bg-muted-blue/10 px-3 py-2 text-label-md font-semibold text-muted-blue hover:bg-muted-blue/20">${roomState.mode === 'mystery' ? 'Reveal Clue (-35 pts)' : 'Use Hint (-25 pts)'}</button>` : ''}
                 ${!powerupUsed && q?.options?.length >= 3 ? `<button type="button" id="use-5050-btn" class="rounded-lg border border-amber/50 bg-amber/10 px-3 py-2 text-label-md font-semibold text-amber hover:bg-amber/20">50/50 Elimination</button>` : ''}
                 ${!powerupUsed ? `<button type="button" id="use-2x-btn" class="rounded-lg border border-electric-lime/50 bg-electric-lime/10 px-3 py-2 text-label-md font-semibold text-electric-lime hover:bg-electric-lime/20">2x Points Boost</button>` : ''}
               </div>
@@ -744,6 +766,11 @@
     socket.on('player:kicked', (p) => {
       localStorage.removeItem(`qa_player_${code}`);
       renderRoomError(p?.reason || 'You were removed from this room by the host.');
+    });
+    socket.on('room:closed', (p) => {
+      localStorage.removeItem(`qa_player_${code}`);
+      localStorage.removeItem(`qa_host_${code}`);
+      renderRoomError(p?.reason || 'This room has been closed by the host.');
     });
     socket.on('disconnect', () => toast('Connection interrupted — reconnecting to room...', 'warn'));
 
