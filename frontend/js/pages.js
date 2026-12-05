@@ -686,7 +686,10 @@
                   </div>
                 </div>
               </div>
-              <button type="button" id="prof-avatar-btn" class="rounded-lg border border-dark-outline-variant px-4 py-2 text-label-md font-semibold text-warm-white hover:border-electric-lime">Change Avatar</button>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="prof-avatar-btn" class="rounded-lg border border-dark-outline-variant px-4 py-2 text-label-md font-semibold text-warm-white hover:border-electric-lime">Change Avatar</button>
+                <button type="button" id="prof-switch-btn" class="rounded-lg border border-amber/40 px-4 py-2 text-label-md font-semibold text-amber hover:bg-amber/10">Switch / Create Profile</button>
+              </div>
             </section>
 
             <!-- Guest Credential Safety & Recovery Card -->
@@ -841,6 +844,10 @@
       `;
 
       mount.querySelector('#prof-avatar-btn').onclick = () => openAvatarStudio(() => location.reload());
+      mount.querySelector('#prof-switch-btn').onclick = async () => {
+        await api('/api/auth/logout', { method: 'POST' });
+        location.reload();
+      };
       const retrySyncBtn = mount.querySelector('#qa-retry-sync-btn');
       if (retrySyncBtn) {
         retrySyncBtn.onclick = async () => {

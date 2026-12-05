@@ -493,6 +493,85 @@ export async function handleApiRequest(req, res, urlObj) {
       });
     }
 
+    if (pathname === '/api/auth/google' && method === 'GET') {
+      const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+      if (!clientId || !clientSecret) {
+        res.writeHead(302, { Location: '/login?oauth_error=google_not_configured' });
+        return res.end();
+      }
+      const state = randomBytes(24).toString('hex');
+      const redirectUri = `${getAppBaseUrl()}/api/auth/google/callback`;
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', clientId);
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('scope', 'openid email profile');
+      authUrl.searchParams.set('state', state);
+      res.writeHead(302, {
+        'Set-Cookie': `qa_oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
+        Location: authUrl.toString(),
+      });
+      return res.end();
+    }
+
+    if (pathname === '/api/auth/google/callback' && method === 'GET') {
+      const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+      const code = urlObj.searchParams.get('code') || '';
+      const state = urlObj.searchParams.get('state') || '';
+      const cookies = parseCookies(req.headers.cookie);
+      if (!clientId || !clientSecret || !code || !state || cookies.qa_oauth_state !== state) {
+        res.writeHead(302, { Location: '/login?oauth_error=google_auth_failed' });
+        return res.end();
+      }
+      try {
+        const redirectUri = `${getAppBaseUrl()}/api/auth/google/callback`;
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.access_token) throw new Error('token_exchange_failed');
+        const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+        const gUser = await userRes.json();
+        if (!userRes.ok || !gUser.email) throw new Error('userinfo_failed');
+
+        const email = String(gUser.email).trim().toLowerCase();
+        let user = localStore.getUserByEmail(email);
+        if (!user) {
+          const baseName = String(gUser.name || email.split('@')[0]).trim().slice(0, 20) || 'Player';
+          const created = localStore.createUser({
+            name: baseName,
+            email,
+            passwordHash: hashPassword(randomBytes(24).toString('hex')),
+            avatar: 'kaelen',
+          });
+          if (!created.ok) throw new Error(created.error || 'create_failed');
+          user = created.user;
+        }
+        user.emailVerified = Boolean(gUser.verified_email ?? true);
+        user.accountLinked = true;
+        localStore.save();
+
+        const session = localStore.createSession(user.id);
+        res.writeHead(302, {
+          'Set-Cookie': [
+            `qa_oauth_state=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`,
+            buildSessionCookie(session.token),
+          ],
+          Location: '/profile',
+        });
+        return res.end();
+      } catch {
+        res.writeHead(302, { Location: '/login?oauth_error=google_auth_failed' });
+        return res.end();
+      }
+    }
+
     if (pathname === '/api/auth/register' && method === 'POST') {
       const limit = checkRateLimit(`register:${clientIp}`, 20, 60_000);
       if (!limit.allowed) return sendRateLimit(res, limit, 'Too many registration attempts. Try again later.');

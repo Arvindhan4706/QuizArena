@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111318"/><rect x="3" y="3" width="58" height="58" rx="13" fill="none" stroke="#C7F36B" stroke-width="3"/><path d="M32 13L49 49H40.5L37 40.5H27L23.5 49H15L32 13ZM29.6 33.5H34.4L32 27.3L29.6 33.5Z" fill="#C7F36B"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#090D16"/>
+  <!-- Left rising ribbon -->
+  <path d="M16 48L29.5 16H37L23.5 48H16Z" fill="#38BDF8"/>
+  <!-- Right interlocking ribbon + crossbar -->
+  <path d="M33.2 16H40.7L49 48H41.3L38.6 37H29.2L31.9 30.5H36.9L33.2 16Z" fill="#F8FAFC"/>
+</svg>
