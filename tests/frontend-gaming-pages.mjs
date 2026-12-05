@@ -86,15 +86,16 @@ function testThemeAndSoundManager() {
   assert.ok(win.QA.theme, 'QA.theme must exist');
   assert.ok(win.QA.sound, 'QA.sound must exist');
 
-  // Light / Dark / System appearance
-  win.QA.theme.setAppearance('light');
-  assert.equal(win.QA.theme.getAppearance(), 'light');
-  assert.equal(attrs.get('data-appearance'), 'light');
-  assert.equal(storage.get('qa_appearance'), 'light');
+  // Color palettes (including Cyber Cyan + new Crimson/Amber/Arctic/Magenta)
+  assert.equal(win.QA.theme.THEMES.length, 10);
+  win.QA.theme.setTheme('crimson');
+  assert.equal(win.QA.theme.getTheme().id, 'crimson');
+  assert.equal(attrs.get('data-theme'), 'crimson');
+  assert.equal(storage.get('qa_theme'), 'crimson');
 
-  win.QA.theme.setAppearance('dark');
-  assert.equal(win.QA.theme.getAppearance(), 'dark');
-  assert.equal(attrs.get('data-appearance'), 'dark');
+  win.QA.theme.setTheme('arctic');
+  assert.equal(win.QA.theme.getTheme().id, 'arctic');
+  assert.equal(attrs.get('data-theme'), 'arctic');
 
   // Reduced motion preference
   win.QA.theme.setReducedMotion(true);

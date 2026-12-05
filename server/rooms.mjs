@@ -66,7 +66,7 @@ export class RoomManager {
     return pin;
   }
 
-  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions }) {
+  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions, smartBoardMode }) {
     let code = this.generatePin();
     let attempts = 0;
     while (this.rooms.has(code) && attempts < 20) {
@@ -99,6 +99,7 @@ export class RoomManager {
       randomizeOptions: ac.randomizeOptions,
       randomizeQuestions: ac.randomizeQuestions,
       isLocked: false,
+      smartBoardMode: Boolean(smartBoardMode),
       kickedIds: new Set(),
       securityFlagCount: 0,
       seenNonces: new Set(),
@@ -315,6 +316,7 @@ export class RoomManager {
         verifiedScoring: true,
       },
       matchSeal: room.matchSeal || null,
+      smartBoardMode: Boolean(room.smartBoardMode),
       serverNow: Date.now(),
       lastActivityAt: room.lastActivityAt,
     };

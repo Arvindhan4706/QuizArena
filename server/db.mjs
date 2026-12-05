@@ -1,6 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomInt } from 'node:crypto';
+
+const SECURE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function generateSecureCode(length = 6) {
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += SECURE_CODE_ALPHABET[randomInt(0, SECURE_CODE_ALPHABET.length)];
+  }
+  return out;
+}
 import { hashToken } from './auth.mjs';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -668,7 +677,7 @@ class LocalStore {
 
   // --- Classrooms (Open-source for educators) ---
   createClassroom({ educatorId, name, subject }) {
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const code = generateSecureCode(6);
     const classroom = {
       id: randomUUID(),
       educatorId,
@@ -1129,7 +1138,7 @@ class LocalStore {
     if (!quiz || quiz.creatorId !== organizerId) {
       return { ok: false, error: 'You can only attach quizzes you authored to a tournament.' };
     }
-    const inviteCode = `TRN${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+    const inviteCode = `TRN${generateSecureCode(5)}`;
     const tournament = {
       id: randomUUID(),
       title,
@@ -1320,7 +1329,7 @@ class LocalStore {
   }
 
   createClan(owner, { name, tag, description = '' }) {
-    const inviteCode = `CLN${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const inviteCode = `CLN${generateSecureCode(4)}`;
     const clan = {
       id: randomUUID(),
       name,

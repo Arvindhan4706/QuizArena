@@ -1178,6 +1178,36 @@ export async function handleApiRequest(req, res, urlObj) {
       return sendJson(res, 200, { ok: true, correlationId });
     }
 
+    if (pathname === '/api/admin/bootstrap' && method === 'POST') {
+      const ip = getClientIp(req);
+      const rl = checkRateLimit(`admin-bootstrap:${ip}`, 5, 15 * 60 * 1000);
+      if (!rl.allowed) return sendJson(res, 429, { ok: false, error: 'Too many bootstrap attempts. Try again later.' });
+
+      const expectedSecret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim() || '';
+      const isProd = process.env.NODE_ENV === 'production';
+      if (isProd && expectedSecret.length < 16) {
+        return sendJson(res, 503, { ok: false, error: 'Admin bootstrap is disabled in production (ADMIN_BOOTSTRAP_SECRET >= 16 chars required).' });
+      }
+      if (localStore.data.users.some((u) => u.role === 'admin')) {
+        return sendJson(res, 409, { ok: false, error: 'Initial administrator already provisioned; bootstrap is permanently locked.' });
+      }
+      const ctx = getSessionContext(req);
+      if (!ctx) return sendJson(res, 401, { ok: false, error: 'Sign in first before claiming initial admin.' });
+
+      if (expectedSecret.length >= 16) {
+        const body = await readJson(req);
+        const provided = String(body?.secret || '');
+        const a = Buffer.from(provided);
+        const b = Buffer.from(expectedSecret);
+        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+          return sendJson(res, 403, { ok: false, error: 'Invalid bootstrap secret.' });
+        }
+      }
+      const updated = localStore.updateUserRole(ctx.user.id, 'admin');
+      localStore.recordAuditLog?.({ actorId: ctx.user.id, action: 'admin_bootstrap', targetId: ctx.user.id, details: 'Initial administrator provisioned' });
+      return sendJson(res, 200, { ok: true, user: { id: updated.id, name: updated.name, email: updated.email, role: updated.role } });
+    }
+
     if (pathname.startsWith('/api/admin/')) {
       const ctx = getSessionContext(req);
       if (!ctx || ctx.user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Forbidden: Administrator access required.' });

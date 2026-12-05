@@ -220,7 +220,57 @@
 
     onAuthReady(async ({ user }) => {
       if (!user) {
-        await ensureGuestSession();
+        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        mount.innerHTML = `
+          <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">CREATE YOUR IDENTITY</span>
+                <h2 class="mt-3 font-display text-headline-md font-bold text-warm-white">Set Up Your Player Profile</h2>
+                <p class="mt-1 text-body-md text-dark-on-surface-variant">Create your own custom profile with your chosen name and avatar, or sign in to an existing account so your XP, history, and rewards stay separate.</p>
+              </div>
+              <a href="/" class="rounded-lg border border-dark-outline-variant p-2 text-dark-on-surface-variant hover:text-warm-white hover:border-electric-lime" aria-label="Close profile setup" title="Back to Home">✕</a>
+            </div>
+            <form id="profile-create-form" class="space-y-4">
+              <div>
+                <label for="prof-nick-input" class="block text-label-lg font-semibold text-warm-white mb-1.5">Your Display Name *</label>
+                <input id="prof-nick-input" name="nickname" type="text" required minlength="2" maxlength="20" placeholder="Enter your name..." class="w-full rounded-xl border border-dark-outline-variant bg-dark-surface px-4 py-3 text-body-lg text-warm-white focus:border-electric-lime" />
+              </div>
+              <div>
+                <span class="block text-label-lg font-semibold text-warm-white mb-2">Choose Starter Avatar</span>
+                <div class="grid grid-cols-4 gap-2.5">
+                  ${STITCH_AVATARS.slice(0, 4).map((a) => `
+                    <button type="button" data-prof-av="${esc(a.id)}" class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${chosenAv === a.id ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}">
+                      ${renderAvatarHtml(a.id, { size: 44, frame: chosenAv === a.id ? 'lime' : 'neutral' })}
+                      <span class="text-label-sm font-semibold text-warm-white">${esc(a.name)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="rounded-xl bg-electric-lime px-6 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create My Profile →</button>
+                <a href="/register" class="rounded-xl border border-dark-outline-variant bg-dark-surface-container px-5 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">Register with Email</a>
+                <a href="/login" class="rounded-xl border border-dark-outline-variant px-5 py-3 text-label-lg font-semibold text-dark-on-surface-variant hover:text-warm-white">Sign In</a>
+              </div>
+            </form>
+          </div>
+        `;
+        mount.querySelectorAll('[data-prof-av]').forEach((b) => {
+          b.onclick = () => {
+            chosenAv = b.getAttribute('data-prof-av');
+            localStorage.setItem('qa_avatar', chosenAv);
+            mount.querySelectorAll('[data-prof-av]').forEach((x) => {
+              const active = x.getAttribute('data-prof-av') === chosenAv;
+              x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
+            });
+          };
+        });
+        mount.querySelector('#profile-create-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const nick = e.target.nickname.value.trim();
+          if (nick.length < 2) return toast('Name must be at least 2 characters.', 'warn');
+          await ensureGuestSession({ nickname: nick, avatar: chosenAv });
+        };
         return;
       }
 
@@ -403,7 +453,57 @@
 
     async function loadAndRender(user) {
       if (!user) {
-        await ensureGuestSession();
+        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        mount.innerHTML = `
+          <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">CREATE YOUR IDENTITY</span>
+                <h2 class="mt-3 font-display text-headline-md font-bold text-warm-white">Set Up Your Player Profile</h2>
+                <p class="mt-1 text-body-md text-dark-on-surface-variant">Create your own custom profile with your chosen name and avatar, or sign in to an existing account so your XP, history, and rewards stay separate.</p>
+              </div>
+              <a href="/" class="rounded-lg border border-dark-outline-variant p-2 text-dark-on-surface-variant hover:text-warm-white hover:border-electric-lime" aria-label="Close profile setup" title="Back to Home">✕</a>
+            </div>
+            <form id="profile-create-form" class="space-y-4">
+              <div>
+                <label for="prof-nick-input" class="block text-label-lg font-semibold text-warm-white mb-1.5">Your Display Name *</label>
+                <input id="prof-nick-input" name="nickname" type="text" required minlength="2" maxlength="20" placeholder="Enter your name..." class="w-full rounded-xl border border-dark-outline-variant bg-dark-surface px-4 py-3 text-body-lg text-warm-white focus:border-electric-lime" />
+              </div>
+              <div>
+                <span class="block text-label-lg font-semibold text-warm-white mb-2">Choose Starter Avatar</span>
+                <div class="grid grid-cols-4 gap-2.5">
+                  ${STITCH_AVATARS.slice(0, 4).map((a) => `
+                    <button type="button" data-prof-av="${esc(a.id)}" class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${chosenAv === a.id ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}">
+                      ${renderAvatarHtml(a.id, { size: 44, frame: chosenAv === a.id ? 'lime' : 'neutral' })}
+                      <span class="text-label-sm font-semibold text-warm-white">${esc(a.name)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="rounded-xl bg-electric-lime px-6 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create My Profile →</button>
+                <a href="/register" class="rounded-xl border border-dark-outline-variant bg-dark-surface-container px-5 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">Register with Email</a>
+                <a href="/login" class="rounded-xl border border-dark-outline-variant px-5 py-3 text-label-lg font-semibold text-dark-on-surface-variant hover:text-warm-white">Sign In</a>
+              </div>
+            </form>
+          </div>
+        `;
+        mount.querySelectorAll('[data-prof-av]').forEach((b) => {
+          b.onclick = () => {
+            chosenAv = b.getAttribute('data-prof-av');
+            localStorage.setItem('qa_avatar', chosenAv);
+            mount.querySelectorAll('[data-prof-av]').forEach((x) => {
+              const active = x.getAttribute('data-prof-av') === chosenAv;
+              x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
+            });
+          };
+        });
+        mount.querySelector('#profile-create-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const nick = e.target.nickname.value.trim();
+          if (nick.length < 2) return toast('Name must be at least 2 characters.', 'warn');
+          await ensureGuestSession({ nickname: nick, avatar: chosenAv });
+        };
         return;
       }
       const q = new URLSearchParams({ limit: '50', archived: showArchived ? '1' : '0' });
@@ -492,7 +592,57 @@
     if (!mount) return;
     onAuthReady(async ({ user, stats }) => {
       if (!user) {
-        await ensureGuestSession();
+        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        mount.innerHTML = `
+          <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">CREATE YOUR IDENTITY</span>
+                <h2 class="mt-3 font-display text-headline-md font-bold text-warm-white">Set Up Your Player Profile</h2>
+                <p class="mt-1 text-body-md text-dark-on-surface-variant">Create your own custom profile with your chosen name and avatar, or sign in to an existing account so your XP, history, and rewards stay separate.</p>
+              </div>
+              <a href="/" class="rounded-lg border border-dark-outline-variant p-2 text-dark-on-surface-variant hover:text-warm-white hover:border-electric-lime" aria-label="Close profile setup" title="Back to Home">✕</a>
+            </div>
+            <form id="profile-create-form" class="space-y-4">
+              <div>
+                <label for="prof-nick-input" class="block text-label-lg font-semibold text-warm-white mb-1.5">Your Display Name *</label>
+                <input id="prof-nick-input" name="nickname" type="text" required minlength="2" maxlength="20" placeholder="Enter your name..." class="w-full rounded-xl border border-dark-outline-variant bg-dark-surface px-4 py-3 text-body-lg text-warm-white focus:border-electric-lime" />
+              </div>
+              <div>
+                <span class="block text-label-lg font-semibold text-warm-white mb-2">Choose Starter Avatar</span>
+                <div class="grid grid-cols-4 gap-2.5">
+                  ${STITCH_AVATARS.slice(0, 4).map((a) => `
+                    <button type="button" data-prof-av="${esc(a.id)}" class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${chosenAv === a.id ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}">
+                      ${renderAvatarHtml(a.id, { size: 44, frame: chosenAv === a.id ? 'lime' : 'neutral' })}
+                      <span class="text-label-sm font-semibold text-warm-white">${esc(a.name)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="rounded-xl bg-electric-lime px-6 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create My Profile →</button>
+                <a href="/register" class="rounded-xl border border-dark-outline-variant bg-dark-surface-container px-5 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">Register with Email</a>
+                <a href="/login" class="rounded-xl border border-dark-outline-variant px-5 py-3 text-label-lg font-semibold text-dark-on-surface-variant hover:text-warm-white">Sign In</a>
+              </div>
+            </form>
+          </div>
+        `;
+        mount.querySelectorAll('[data-prof-av]').forEach((b) => {
+          b.onclick = () => {
+            chosenAv = b.getAttribute('data-prof-av');
+            localStorage.setItem('qa_avatar', chosenAv);
+            mount.querySelectorAll('[data-prof-av]').forEach((x) => {
+              const active = x.getAttribute('data-prof-av') === chosenAv;
+              x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
+            });
+          };
+        });
+        mount.querySelector('#profile-create-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const nick = e.target.nickname.value.trim();
+          if (nick.length < 2) return toast('Name must be at least 2 characters.', 'warn');
+          await ensureGuestSession({ nickname: nick, avatar: chosenAv });
+        };
         return;
       }
 
@@ -814,7 +964,57 @@
     const id = decodeURIComponent(location.pathname.split('/').pop() || '');
     onAuthReady(async ({ user }) => {
       if (!user) {
-        await ensureGuestSession();
+        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        mount.innerHTML = `
+          <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">CREATE YOUR IDENTITY</span>
+                <h2 class="mt-3 font-display text-headline-md font-bold text-warm-white">Set Up Your Player Profile</h2>
+                <p class="mt-1 text-body-md text-dark-on-surface-variant">Create your own custom profile with your chosen name and avatar, or sign in to an existing account so your XP, history, and rewards stay separate.</p>
+              </div>
+              <a href="/" class="rounded-lg border border-dark-outline-variant p-2 text-dark-on-surface-variant hover:text-warm-white hover:border-electric-lime" aria-label="Close profile setup" title="Back to Home">✕</a>
+            </div>
+            <form id="profile-create-form" class="space-y-4">
+              <div>
+                <label for="prof-nick-input" class="block text-label-lg font-semibold text-warm-white mb-1.5">Your Display Name *</label>
+                <input id="prof-nick-input" name="nickname" type="text" required minlength="2" maxlength="20" placeholder="Enter your name..." class="w-full rounded-xl border border-dark-outline-variant bg-dark-surface px-4 py-3 text-body-lg text-warm-white focus:border-electric-lime" />
+              </div>
+              <div>
+                <span class="block text-label-lg font-semibold text-warm-white mb-2">Choose Starter Avatar</span>
+                <div class="grid grid-cols-4 gap-2.5">
+                  ${STITCH_AVATARS.slice(0, 4).map((a) => `
+                    <button type="button" data-prof-av="${esc(a.id)}" class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${chosenAv === a.id ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}">
+                      ${renderAvatarHtml(a.id, { size: 44, frame: chosenAv === a.id ? 'lime' : 'neutral' })}
+                      <span class="text-label-sm font-semibold text-warm-white">${esc(a.name)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="rounded-xl bg-electric-lime px-6 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create My Profile →</button>
+                <a href="/register" class="rounded-xl border border-dark-outline-variant bg-dark-surface-container px-5 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">Register with Email</a>
+                <a href="/login" class="rounded-xl border border-dark-outline-variant px-5 py-3 text-label-lg font-semibold text-dark-on-surface-variant hover:text-warm-white">Sign In</a>
+              </div>
+            </form>
+          </div>
+        `;
+        mount.querySelectorAll('[data-prof-av]').forEach((b) => {
+          b.onclick = () => {
+            chosenAv = b.getAttribute('data-prof-av');
+            localStorage.setItem('qa_avatar', chosenAv);
+            mount.querySelectorAll('[data-prof-av]').forEach((x) => {
+              const active = x.getAttribute('data-prof-av') === chosenAv;
+              x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
+            });
+          };
+        });
+        mount.querySelector('#profile-create-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const nick = e.target.nickname.value.trim();
+          if (nick.length < 2) return toast('Name must be at least 2 characters.', 'warn');
+          await ensureGuestSession({ nickname: nick, avatar: chosenAv });
+        };
         return;
       }
       const res = await api(`/api/history/${encodeURIComponent(id)}`);
@@ -861,7 +1061,57 @@
 
     async function load(user) {
       if (!user) {
-        await ensureGuestSession();
+        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        mount.innerHTML = `
+          <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">CREATE YOUR IDENTITY</span>
+                <h2 class="mt-3 font-display text-headline-md font-bold text-warm-white">Set Up Your Player Profile</h2>
+                <p class="mt-1 text-body-md text-dark-on-surface-variant">Create your own custom profile with your chosen name and avatar, or sign in to an existing account so your XP, history, and rewards stay separate.</p>
+              </div>
+              <a href="/" class="rounded-lg border border-dark-outline-variant p-2 text-dark-on-surface-variant hover:text-warm-white hover:border-electric-lime" aria-label="Close profile setup" title="Back to Home">✕</a>
+            </div>
+            <form id="profile-create-form" class="space-y-4">
+              <div>
+                <label for="prof-nick-input" class="block text-label-lg font-semibold text-warm-white mb-1.5">Your Display Name *</label>
+                <input id="prof-nick-input" name="nickname" type="text" required minlength="2" maxlength="20" placeholder="Enter your name..." class="w-full rounded-xl border border-dark-outline-variant bg-dark-surface px-4 py-3 text-body-lg text-warm-white focus:border-electric-lime" />
+              </div>
+              <div>
+                <span class="block text-label-lg font-semibold text-warm-white mb-2">Choose Starter Avatar</span>
+                <div class="grid grid-cols-4 gap-2.5">
+                  ${STITCH_AVATARS.slice(0, 4).map((a) => `
+                    <button type="button" data-prof-av="${esc(a.id)}" class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${chosenAv === a.id ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}">
+                      ${renderAvatarHtml(a.id, { size: 44, frame: chosenAv === a.id ? 'lime' : 'neutral' })}
+                      <span class="text-label-sm font-semibold text-warm-white">${esc(a.name)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="rounded-xl bg-electric-lime px-6 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create My Profile →</button>
+                <a href="/register" class="rounded-xl border border-dark-outline-variant bg-dark-surface-container px-5 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">Register with Email</a>
+                <a href="/login" class="rounded-xl border border-dark-outline-variant px-5 py-3 text-label-lg font-semibold text-dark-on-surface-variant hover:text-warm-white">Sign In</a>
+              </div>
+            </form>
+          </div>
+        `;
+        mount.querySelectorAll('[data-prof-av]').forEach((b) => {
+          b.onclick = () => {
+            chosenAv = b.getAttribute('data-prof-av');
+            localStorage.setItem('qa_avatar', chosenAv);
+            mount.querySelectorAll('[data-prof-av]').forEach((x) => {
+              const active = x.getAttribute('data-prof-av') === chosenAv;
+              x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
+            });
+          };
+        });
+        mount.querySelector('#profile-create-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const nick = e.target.nickname.value.trim();
+          if (nick.length < 2) return toast('Name must be at least 2 characters.', 'warn');
+          await ensureGuestSession({ nickname: nick, avatar: chosenAv });
+        };
         return;
       }
       const [clsRes, qRes] = await Promise.all([api('/api/classrooms'), api('/api/quizzes?limit=50')]);
@@ -1363,7 +1613,22 @@
     if (!mount) return;
     onAuthReady(async ({ user }) => {
       if (!user || user.role !== 'admin') {
-        mount.innerHTML = `<div class="mx-auto max-w-lg rounded-xl border border-coral/40 bg-dark-surface-container-low p-8 text-center"><h1 class="font-display text-headline-md font-bold text-coral">Administrator Access Required</h1><p class="mt-2 text-body-md text-dark-on-surface-variant">You do not have permission to view this operations console.</p><a href="/" class="mt-5 inline-block rounded-lg bg-electric-lime px-5 py-2.5 font-bold text-dark-on-primary">Return Home</a></div>`;
+        mount.innerHTML = `
+          <div class="mx-auto max-w-lg rounded-xl border border-coral/40 bg-dark-surface-container-low p-8 text-center space-y-4">
+            <h1 class="font-display text-headline-md font-bold text-coral">Administrator Access Required</h1>
+            <p class="text-body-md text-dark-on-surface-variant">You do not have permission to view this operations console. If no administrator has been provisioned yet, you can claim initial admin access below.</p>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button type="button" id="claim-admin-btn" class="rounded-lg bg-electric-lime px-5 py-2.5 font-bold text-dark-on-primary">Claim Initial Admin Access</button>
+              <a href="/" class="rounded-lg border border-dark-outline-variant px-5 py-2.5 font-semibold text-warm-white hover:border-electric-lime">Return Home</a>
+            </div>
+          </div>`;
+        mount.querySelector('#claim-admin-btn')?.addEventListener('click', async () => {
+          if (!user) await ensureGuestSession({ nickname: 'Admin' });
+          const res = await api('/api/admin/bootstrap', { method: 'POST', body: JSON.stringify({}) });
+          if (!res.ok) return toast(res.error || 'Could not claim admin access.', 'error');
+          toast('Initial admin provisioned! Loading console...', 'success');
+          location.reload();
+        });
         return;
       }
 
@@ -1381,44 +1646,65 @@
       const barColor = tel.storageAlertLevel === 'critical' ? 'bg-coral' : tel.storageAlertLevel === 'warning' ? 'bg-amber' : 'bg-electric-lime';
 
       mount.innerHTML = `
-        <section class="mb-6 rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6">
+        <section class="mb-6 rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 class="font-display text-title-lg font-bold text-warm-white">Server Capacity, Event-Loop &amp; Resource Telemetry</h2>
-              <p class="text-body-md text-dark-on-surface-variant">Engine: <strong class="text-electric-lime">${esc(tel.engine)}</strong> · Pool: ${tel.poolConnections.total || 0}/${tel.poolConnections.max || 0} · RSS: ${cap.memory?.rssMb || tel.processMemoryMb || 0} MB · Heap: ${cap.memory?.heapUsedMb || 0} MB · CPU: ${cap.cpuPercent || 0}%</p>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold ${oRes.maintenanceMode ? 'bg-amber/15 text-amber' : 'bg-electric-lime/15 text-electric-lime'}">${oRes.maintenanceMode ? 'Maintenance Mode' : 'Online'}</span>
+                <span class="text-label-sm text-dark-on-surface-variant">${esc(tel.engine)}</span>
+              </div>
+              <h2 class="font-display text-title-lg font-bold text-warm-white">Server Overview</h2>
+              <p class="text-body-md text-dark-on-surface-variant">Memory: ${cap.memory?.rssMb || tel.processMemoryMb || 0} MB · CPU: ${cap.cpuPercent || 0}%</p>
             </div>
-            <button type="button" id="adm-maint-btn" class="rounded-lg border px-4 py-2 text-label-md font-bold ${oRes.maintenanceMode ? 'border-amber bg-amber/15 text-amber' : 'border-dark-outline-variant text-warm-white'}">
-              ${oRes.maintenanceMode ? 'Maintenance ON (Click to Disable)' : 'Enable Maintenance Mode'}
+            <button type="button" id="adm-maint-btn" class="rounded-xl border px-4 py-2 text-label-md font-semibold transition-colors ${oRes.maintenanceMode ? 'border-amber bg-amber/15 text-amber' : 'border-dark-outline-variant bg-dark-surface-container text-warm-white hover:border-amber'}">
+              ${oRes.maintenanceMode ? 'Turn Off Maintenance' : 'Maintenance Mode'}
             </button>
           </div>
-          <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-body-md">
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3"><div class="text-label-sm text-dark-on-surface-variant">Sockets / Rooms</div><div class="font-mono font-bold text-electric-lime">${cap.activeConnections} · ${cap.activeRooms} rooms</div></div>
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3"><div class="text-label-sm text-dark-on-surface-variant">Live Players</div><div class="font-mono font-bold text-warm-white">${cap.activePlayers} active</div></div>
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3"><div class="text-label-sm text-dark-on-surface-variant">Event Loop Lag</div><div class="font-mono font-bold text-warm-white">${cap.eventLoopLagMs?.p95 || 0}ms p95 (${cap.loadStatus})</div></div>
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-3"><div class="text-label-sm text-dark-on-surface-variant">Anti-Cheat Flags</div><div class="font-mono font-bold ${ac.totalViolations > 0 ? 'text-amber' : 'text-electric-lime'}">${ac.totalViolations} flags · ${ac.quarantinesTriggered} cooldowns</div></div>
-          </div>
-          <div class="mt-4">
-            <div class="flex justify-between text-label-sm mb-1">
-              <span>Database Storage (${tel.dbSizeMb} / ${tel.dbLimitMb} MB)</span>
-              <span class="font-mono font-bold">${tel.dbUsagePct}% (${esc(tel.storageAlertLevel).toUpperCase()})</span>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container p-4 space-y-1">
+              <div class="text-label-sm text-dark-on-surface-variant">Connections &amp; Rooms</div>
+              <div class="font-mono text-title-lg font-bold text-electric-lime">${cap.activeConnections} · ${cap.activeRooms}</div>
             </div>
-            <div class="h-2.5 w-full rounded-full bg-dark-surface overflow-hidden">
-              <div class="h-full ${barColor}" style="width:${Math.min(100, Math.max(2, tel.dbUsagePct))}%"></div>
+            <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container p-4 space-y-1">
+              <div class="text-label-sm text-dark-on-surface-variant">Players Online</div>
+              <div class="font-mono text-title-lg font-bold text-warm-white">${cap.activePlayers}</div>
+            </div>
+            <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container p-4 space-y-1">
+              <div class="text-label-sm text-dark-on-surface-variant">Response Lag</div>
+              <div class="font-mono text-title-lg font-bold text-warm-white">${cap.eventLoopLagMs?.p95 || 0} ms</div>
+            </div>
+            <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container p-4 space-y-1">
+              <div class="text-label-sm text-dark-on-surface-variant">Flagged Events</div>
+              <div class="font-mono text-title-lg font-bold ${ac.totalViolations > 0 ? 'text-amber' : 'text-electric-lime'}">${ac.totalViolations}</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-dark-outline-variant bg-dark-surface p-4">
+            <div class="flex justify-between text-label-sm mb-2">
+              <span class="font-semibold text-warm-white">Storage Used (${tel.dbSizeMb} / ${tel.dbLimitMb} MB)</span>
+              <span class="font-mono font-bold text-electric-lime">${tel.dbUsagePct}%</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-dark-surface-container overflow-hidden">
+              <div class="h-full ${barColor} transition-all" style="width:${Math.min(100, Math.max(2, tel.dbUsagePct))}%"></div>
             </div>
           </div>
         </section>
 
         <div class="grid lg:grid-cols-2 gap-6">
-          <section class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-3">
+          <section class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-4">
             <h2 class="font-display text-title-lg font-bold text-warm-white">Users (${uRes.users?.length || 0})</h2>
-            <div class="max-h-72 overflow-y-auto space-y-2">
+            <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
               ${(uRes.users || []).map((u) => `
-                <div class="flex items-center justify-between gap-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2">
+                <div class="flex items-center justify-between gap-2 rounded-xl border border-dark-outline-variant bg-dark-surface-container px-3.5 py-2.5">
                   <div class="min-w-0">
-                    <div class="truncate font-semibold text-warm-white">${esc(u.name)} <span class="text-xs text-electric-lime">(${esc(u.role)})</span></div>
-                    <div class="truncate text-label-sm text-dark-on-surface-variant">${esc(u.email)}</div>
+                    <div class="flex items-center gap-2">
+                      <span class="truncate font-semibold text-warm-white">${esc(u.name)}</span>
+                      <span class="rounded-full bg-electric-lime/15 px-2 py-0.5 text-[10px] font-bold uppercase text-electric-lime">${esc(u.role)}</span>
+                    </div>
+                    <div class="truncate text-label-sm text-dark-on-surface-variant">${esc(u.email || 'Guest')}</div>
                   </div>
-                  <button type="button" data-susp-u="${esc(u.id)}" data-susp-next="${u.suspendedAt ? '0' : '1'}" class="rounded border px-2.5 py-1 text-label-sm ${u.suspendedAt ? 'border-electric-lime text-electric-lime' : 'border-coral/50 text-coral'}">
+                  <button type="button" data-susp-u="${esc(u.id)}" data-susp-next="${u.suspendedAt ? '0' : '1'}" class="shrink-0 rounded-lg border px-3 py-1 text-label-sm font-semibold ${u.suspendedAt ? 'border-electric-lime text-electric-lime' : 'border-coral/50 text-coral hover:bg-coral/10'}">
                     ${u.suspendedAt ? 'Reinstate' : 'Suspend'}
                   </button>
                 </div>
@@ -1426,18 +1712,18 @@
             </div>
           </section>
 
-          <section class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-3">
+          <section class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="font-display text-title-lg font-bold text-warm-white">Database Backups</h2>
-              <button type="button" id="adm-backup-btn" class="rounded-lg bg-electric-lime px-3 py-1.5 text-label-sm font-bold text-dark-on-primary">Create Backup</button>
+              <button type="button" id="adm-backup-btn" class="rounded-xl bg-electric-lime px-3.5 py-1.5 text-label-sm font-bold text-dark-on-primary">+ Create Backup</button>
             </div>
-            <div class="max-h-72 overflow-y-auto space-y-2">
+            <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
               ${(bRes.backups || []).length === 0 ? '<p class="text-body-md text-dark-on-surface-variant">No backups created yet.</p>' : bRes.backups.map((b) => `
-                <div class="flex items-center justify-between gap-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-2 text-body-md">
+                <div class="flex items-center justify-between gap-2 rounded-xl border border-dark-outline-variant bg-dark-surface-container px-3.5 py-2.5 text-body-md">
                   <span class="font-mono text-xs text-warm-white truncate">${esc(b.filename)}</span>
                   <div class="flex items-center gap-2 shrink-0">
                     <span class="text-label-sm text-dark-on-surface-variant">${Math.round((b.sizeBytes || 0) / 1024)} KB</span>
-                    <button type="button" data-rest-b="${esc(b.filename)}" class="rounded border border-amber/40 px-2 py-0.5 text-xs text-amber">Restore</button>
+                    <button type="button" data-rest-b="${esc(b.filename)}" class="rounded-lg border border-amber/40 px-2.5 py-1 text-xs font-semibold text-amber hover:bg-amber/10">Restore</button>
                   </div>
                 </div>
               `).join('')}

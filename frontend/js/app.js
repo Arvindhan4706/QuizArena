@@ -44,6 +44,9 @@
     const raw = String(url || '').trim();
     if (!raw) return '';
     if (raw.startsWith('/')) return raw;
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw) && raw.length <= 750000) {
+      return raw;
+    }
     try {
       const parsed = new URL(raw);
       return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? raw : '';
@@ -117,74 +120,59 @@
   const MUSIC_STORAGE_ENABLED = 'qa_music_enabled';
   const MUSIC_STORAGE_VOLUME = 'qa_music_volume';
   const THEME_STORAGE_KEY = 'qa_theme';
-  const APPEARANCE_STORAGE_KEY = 'qa_appearance';
   const REDUCED_MOTION_KEY = 'qa_reduced_motion';
 
   const THEMES = [
-    { id: 'youthfest', name: 'Youthfest 2026', desc: 'Neon Cyan, Violet & Glass', bg: '#000000', accent: '#38BDF8', secondary: '#A78BFA' },
+    { id: 'youthfest', name: 'Cyber Cyan', desc: 'Neon Cyan, Violet & Glass', bg: '#000000', accent: '#38BDF8', secondary: '#A78BFA' },
     { id: 'indigo', name: 'Midnight Indigo', desc: 'Electric Cyan & Navy', bg: '#090E1A', accent: '#22D3EE', secondary: '#A78BFA' },
     { id: 'violet', name: 'Obsidian Violet', desc: 'Cyber Violet & Rose', bg: '#0D0917', accent: '#C084FC', secondary: '#38BDF8' },
     { id: 'emerald', name: 'Slate Emerald', desc: 'Forest Slate & Mint', bg: '#081411', accent: '#34D399', secondary: '#60A5FA' },
     { id: 'sunset', name: 'Royal Sunset', desc: 'Cobalt & Coral Glow', bg: '#0B132B', accent: '#FF7A59', secondary: '#38BDF8' },
     { id: 'classic', name: 'Classic Lime', desc: 'Original Charcoal & Lime', bg: '#111318', accent: '#C7F36B', secondary: '#8BA9D9' },
+    { id: 'crimson', name: 'Crimson Pulse', desc: 'Ruby Rose & Gold', bg: '#0F070A', accent: '#FB7185', secondary: '#FBBF24' },
+    { id: 'amber', name: 'Solar Amber', desc: 'Warm Gold & Sky', bg: '#110C04', accent: '#F59E0B', secondary: '#38BDF8' },
+    { id: 'arctic', name: 'Arctic Frost', desc: 'Glacier Ice & Mint', bg: '#061018', accent: '#7DD3FC', secondary: '#34D399' },
+    { id: 'magenta', name: 'Neon Magenta', desc: 'Electric Pink & Indigo', bg: '#120614', accent: '#F472B6', secondary: '#818CF8' },
   ];
 
   function createThemeManager() {
     const themeListeners = new Set();
     let current = 'youthfest';
-    let appearance = 'dark';
     let reducedMotion = false;
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
       if (saved && THEMES.some((t) => t.id === saved)) current = saved;
-      const savedApp = localStorage.getItem(APPEARANCE_STORAGE_KEY);
-      if (savedApp === 'dark' || savedApp === 'light' || savedApp === 'system') appearance = savedApp;
+      localStorage.removeItem('qa_appearance');
       reducedMotion = localStorage.getItem(REDUCED_MOTION_KEY) === 'true';
     } catch {}
 
-    function resolveAppearance(mode) {
-      if (mode === 'system') {
-        try {
-          return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        } catch {
-          return 'dark';
-        }
-      }
-      return mode === 'light' ? 'light' : 'dark';
-    }
-
-    function apply(themeId, nextAppearance = appearance, nextReduced = reducedMotion) {
+    function apply(themeId, nextReduced = reducedMotion) {
       const found = THEMES.find((t) => t.id === themeId) || THEMES[0];
       current = found.id;
-      appearance = (nextAppearance === 'light' || nextAppearance === 'system') ? nextAppearance : 'dark';
       reducedMotion = Boolean(nextReduced);
-      const resolvedApp = resolveAppearance(appearance);
       try {
         document.documentElement?.setAttribute?.('data-theme', current);
-        document.documentElement?.setAttribute?.('data-appearance', resolvedApp);
+        document.documentElement?.removeAttribute?.('data-appearance');
         document.documentElement?.setAttribute?.('data-reduced-motion', reducedMotion ? 'true' : 'false');
         const meta = document.querySelector?.('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', resolvedApp === 'light' ? '#F4F7FC' : found.bg);
+        if (meta) meta.setAttribute('content', found.bg);
       } catch {}
       try {
         localStorage.setItem(THEME_STORAGE_KEY, current);
-        localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
         localStorage.setItem(REDUCED_MOTION_KEY, reducedMotion ? 'true' : 'false');
       } catch {}
-      themeListeners.forEach((fn) => { try { fn({ ...found, appearance, resolvedAppearance: resolvedApp, reducedMotion }); } catch {} });
+      themeListeners.forEach((fn) => { try { fn({ ...found, reducedMotion }); } catch {} });
       return found;
     }
 
-    apply(current, appearance, reducedMotion);
+    apply(current, reducedMotion);
 
     return {
       THEMES,
       getTheme: () => THEMES.find((t) => t.id === current) || THEMES[0],
-      getAppearance: () => appearance,
       getReducedMotion: () => reducedMotion,
-      setTheme: (id) => apply(id, appearance, reducedMotion),
-      setAppearance: (mode) => apply(current, mode, reducedMotion),
-      setReducedMotion: (flag) => apply(current, appearance, Boolean(flag)),
+      setTheme: (id) => apply(id, reducedMotion),
+      setReducedMotion: (flag) => apply(current, Boolean(flag)),
       subscribe(fn) {
         if (typeof fn !== 'function') return () => {};
         themeListeners.add(fn);
@@ -996,7 +984,6 @@
 
     const headerTarget = document.getElementById('qa-header');
     if (headerTarget) {
-      const curApp = theme.getAppearance();
       headerTarget.innerHTML = `
         <header id="yf-main-header" class="yf-topbar ${isStudio ? 'yf-studio-pill text-light-on-surface' : 'text-warm-white'}">
           <div class="yf-topbar-inner">
@@ -1069,15 +1056,12 @@
                   </summary>
                   <div class="ds-dropdown-panel yf-theme-panel mt-3 text-warm-white" style="z-index: 95;">
                     <div class="flex items-center justify-between mb-2">
-                      <span class="font-display text-label-lg font-bold">Appearance</span>
-                      <span id="qa-theme-active-label" class="text-[11px] font-mono text-electric-lime">${esc(theme.getTheme().name)}</span>
+                      <span class="font-display text-label-lg font-bold">Color Palette</span>
+                      <div class="flex items-center gap-2">
+                        <span id="qa-theme-active-label" class="text-[11px] font-mono text-electric-lime">${esc(theme.getTheme().name)}</span>
+                        <button type="button" class="yf-popover-close rounded-lg p-1 text-dark-on-surface-variant hover:text-warm-white" aria-label="Close Color Palette">✕</button>
+                      </div>
                     </div>
-                    <div class="yf-app-seg mb-3">
-                      ${['dark', 'light', 'system'].map((m) => `
-                        <button type="button" data-hdr-app="${m}" class="yf-app-seg-btn ${curApp === m ? 'yf-app-seg-active' : ''}">${m}</button>
-                      `).join('')}
-                    </div>
-                    <div class="yf-menu-group-label mb-1.5">Color Palette</div>
                     <div class="yf-palette-grid">
                       ${THEMES.map((t) => `
                         <button type="button" data-pick-theme="${esc(t.id)}" class="yf-palette-card ${theme.getTheme().id === t.id ? 'yf-palette-active' : ''}">
@@ -1107,7 +1091,10 @@
                           <span class="material-symbols-outlined text-[18px] text-electric-lime">graphic_eq</span>
                           <span class="font-display text-label-lg font-bold">Audio Mixer</span>
                         </div>
-                        <button type="button" id="qa-sound-enabled-btn" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold">ON</button>
+                        <div class="flex items-center gap-2">
+                          <button type="button" id="qa-sound-enabled-btn" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold">ON</button>
+                          <button type="button" class="yf-popover-close rounded-lg p-1 text-dark-on-surface-variant hover:text-warm-white" aria-label="Close Audio Mixer">✕</button>
+                        </div>
                       </div>
                       <div class="space-y-3">
                         <div class="space-y-1.5">
@@ -1161,6 +1148,12 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeOtherDropdowns(null);
       });
+      headerTarget.querySelectorAll('.yf-popover-close').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          btn.closest('details.ds-dropdown')?.removeAttribute('open');
+        });
+      });
 
       const resendBtn = headerTarget.querySelector('#qa-resend-verify-btn');
       if (resendBtn) {
@@ -1174,16 +1167,12 @@
 
       const syncThemeUi = (activeTheme) => {
         const t = activeTheme || theme.getTheme();
-        const appMode = theme.getAppearance();
         const dot = headerTarget.querySelector('#qa-theme-swatch');
         const lbl = headerTarget.querySelector('#qa-theme-active-label');
         if (dot) dot.style.background = t.accent;
         if (lbl) lbl.textContent = t.name;
         headerTarget.querySelectorAll('[data-pick-theme]').forEach((btn) => {
           btn.classList.toggle('yf-palette-active', btn.getAttribute('data-pick-theme') === t.id);
-        });
-        headerTarget.querySelectorAll('[data-hdr-app]').forEach((btn) => {
-          btn.classList.toggle('yf-app-seg-active', btn.getAttribute('data-hdr-app') === appMode);
         });
       };
       syncThemeUi(theme.getTheme());
@@ -1192,12 +1181,6 @@
         btn.addEventListener('click', () => {
           const picked = theme.setTheme(btn.getAttribute('data-pick-theme'));
           sound.play('ui_confirm', { dedupeKey: `theme:${picked.id}`, cooldownMs: 120, forceRoomBypass: true });
-        });
-      });
-      headerTarget.querySelectorAll('[data-hdr-app]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          theme.setAppearance(btn.getAttribute('data-hdr-app'));
-          sound.play('ui_confirm', { dedupeKey: 'appearance', cooldownMs: 120, forceRoomBypass: true });
         });
       });
 

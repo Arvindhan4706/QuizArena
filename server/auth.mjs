@@ -54,12 +54,25 @@ export function parseCookieHeader(cookieHeader) {
   return out;
 }
 
+export function isTrustedProxy(remoteAddr) {
+  const raw = process.env.TRUSTED_PROXIES?.trim();
+  if (!raw || !remoteAddr) return false;
+  const normalized = String(remoteAddr).replace(/^::ffff:/, '').trim();
+  const list = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  if (list.includes('*')) return true;
+  if (list.includes('loopback') && (normalized === '127.0.0.1' || normalized === '::1')) return true;
+  return list.includes(normalized) || list.includes(remoteAddr);
+}
+
 export function getClientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0].trim().slice(0, 64);
+  const remote = req.socket?.remoteAddress || 'unknown';
+  if (isTrustedProxy(remote)) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) {
+      return fwd.split(',')[0].trim().slice(0, 64);
+    }
   }
-  return req.socket?.remoteAddress || 'unknown';
+  return String(remote).replace(/^::ffff:/, '') || 'unknown';
 }
 
 export function checkRateLimit(key, limit, windowMs) {

@@ -150,7 +150,8 @@
       const q = state.questions[state.activeIdx] || state.questions[0];
       if (!q) return;
 
-      const mediaPreviewUrl = q.mediaType === 'image' ? safeUrl(q.mediaUrl) : '';
+      const mediaPreviewUrl = (q.mediaType === 'image' || q.mediaType === 'upload') ? safeUrl(q.mediaUrl) : '';
+      const isUploadMode = q.mediaType === 'upload' || (q.mediaType === 'image' && String(q.mediaUrl || '').startsWith('data:image/'));
       editorEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant pb-4">
           <div class="flex items-center gap-2">
@@ -186,14 +187,20 @@
               <label for="q-media-type" class="block text-label-md font-semibold text-light-on-surface">Optional Question Media</label>
               <select id="q-media-type" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface-bright px-3 py-2 text-body-md">
                 <option value="none" ${q.mediaType === 'none' ? 'selected' : ''}>None</option>
-                <option value="image" ${q.mediaType === 'image' ? 'selected' : ''}>Image URL</option>
+                <option value="image" ${q.mediaType === 'image' && !isUploadMode ? 'selected' : ''}>Image URL</option>
+                <option value="upload" ${isUploadMode ? 'selected' : ''}>Upload Image</option>
               </select>
             </div>
             <div>
-              <label for="q-media-url" class="block text-label-md font-semibold text-light-on-surface">HTTPS Image URL</label>
-              <input id="q-media-url" type="url" value="${esc(q.mediaUrl || '')}" ${q.mediaType === 'none' ? 'disabled' : ''} placeholder="https://example.com/diagram.png" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface-bright px-3 py-2 text-body-md disabled:opacity-50" />
+              ${isUploadMode ? `
+                <label for="q-media-file" class="block text-label-md font-semibold text-light-on-surface">Upload Image (PNG/JPG/WebP, max 500KB)</label>
+                <input id="q-media-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface-bright px-3 py-1.5 text-body-md" />
+              ` : `
+                <label for="q-media-url" class="block text-label-md font-semibold text-light-on-surface">HTTPS Image URL</label>
+                <input id="q-media-url" type="url" value="${esc(q.mediaUrl || '')}" ${q.mediaType === 'none' ? 'disabled' : ''} placeholder="https://example.com/diagram.png" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface-bright px-3 py-2 text-body-md disabled:opacity-50" />
+              `}
             </div>
-            ${mediaPreviewUrl ? `<div class="sm:col-span-2"><img src="${esc(mediaPreviewUrl)}" alt="Question preview" class="max-h-40 rounded-lg border border-light-outline-variant object-contain" /></div>` : ''}
+            ${mediaPreviewUrl ? `<div class="sm:col-span-2 flex items-center gap-3"><img src="${esc(mediaPreviewUrl)}" alt="Question preview" class="max-h-40 rounded-lg border border-light-outline-variant object-contain" /><button type="button" id="q-media-clear" class="rounded-lg border border-light-outline-variant px-2.5 py-1 text-label-sm text-light-error hover:bg-light-error-container/30">Remove</button></div>` : ''}
           </div>
 
           <div>
@@ -231,8 +238,33 @@
         saveLocalDraft();
       };
       editorEl.querySelector('#q-timelimit').onchange = (e) => { q.timeLimit = Number(e.target.value); saveLocalDraft(); renderAll(); };
-      editorEl.querySelector('#q-media-type').onchange = (e) => { q.mediaType = e.target.value; saveLocalDraft(); renderAll(); };
-      editorEl.querySelector('#q-media-url').onchange = (e) => { q.mediaUrl = e.target.value.trim(); saveLocalDraft(); renderAll(); };
+      editorEl.querySelector('#q-media-type').onchange = (e) => { q.mediaType = e.target.value; if (q.mediaType === 'none') q.mediaUrl = ''; saveLocalDraft(); renderAll(); };
+      const urlInput = editorEl.querySelector('#q-media-url');
+      if (urlInput) urlInput.onchange = (e) => { q.mediaUrl = e.target.value.trim(); saveLocalDraft(); renderAll(); };
+      const fileInput = editorEl.querySelector('#q-media-file');
+      if (fileInput) {
+        fileInput.onchange = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          if (file.size > 500 * 1024) {
+            toast('Image must be 500 KB or smaller.', 'error');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            q.mediaType = 'image';
+            q.mediaUrl = String(reader.result || '');
+            saveLocalDraft();
+            renderAll();
+            toast('Image uploaded to question!', 'success');
+          };
+          reader.readAsDataURL(file);
+        };
+      }
+      const clearMediaBtn = editorEl.querySelector('#q-media-clear');
+      if (clearMediaBtn) {
+        clearMediaBtn.onclick = () => { q.mediaType = 'none'; q.mediaUrl = ''; saveLocalDraft(); renderAll(); };
+      }
       editorEl.querySelector('#q-explanation').oninput = (e) => { q.explanation = e.target.value; saveLocalDraft(); };
       editorEl.querySelector('#q-hints').oninput = (e) => {
         q.hints = e.target.value.split('|').map((s) => s.trim()).filter(Boolean);

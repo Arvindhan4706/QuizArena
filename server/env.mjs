@@ -24,9 +24,14 @@ export function validateEnvironment() {
   const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
   const hasSmtp = Boolean(process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
   const emailProvider = hasResend ? 'resend' : hasSmtp ? 'smtp' : 'dev_outbox';
+  const allowDevOutbox = process.env.ALLOW_DEV_OUTBOX === 'true';
 
   if (process.env.NODE_ENV === 'production' && emailProvider === 'dev_outbox') {
-    warnings.push('No SMTP or RESEND_API_KEY configured; emails write to server-only outbox.');
+    if (allowDevOutbox) {
+      warnings.push('ALLOW_DEV_OUTBOX=true: production email delivery is explicitly disabled (verification/recovery emails write to server outbox).');
+    } else {
+      errors.push('Production requires SMTP_* or RESEND_API_KEY for email verification and password recovery (or set ALLOW_DEV_OUTBOX=true to explicitly disable live email delivery).');
+    }
   }
 
   const hasPg = Boolean(process.env.SUPABASE_DB_URL?.trim() || process.env.DATABASE_URL?.trim());

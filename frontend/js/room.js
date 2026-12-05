@@ -475,14 +475,14 @@
 
           <div class="mt-6 flex flex-wrap items-center gap-3">
             ${isHost ? `
-              <button type="button" id="host-start-btn" class="rounded-lg bg-electric-lime px-6 py-3 font-display text-title-md font-bold text-dark-on-primary hover:bg-dark-on-primary-container" ${roomState.playerCount === 0 ? 'disabled title="Add at least one player or AI bot"' : ''}>
+              <button type="button" id="host-start-btn" class="rounded-lg bg-electric-lime px-6 py-3 font-display text-title-md font-bold text-dark-on-primary hover:bg-dark-on-primary-container" ${roomState.playerCount === 0 ? 'disabled title="Wait for at least one real-time player to join"' : ''}>
                 Start Match (${roomState.playerCount} ready)
-              </button>
-              <button type="button" id="host-bot-btn" class="rounded-lg border border-dark-outline-variant bg-dark-surface-container px-4 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">
-                + Add AI Challenger
               </button>
               <button type="button" id="host-lock-btn" class="rounded-lg border px-4 py-3 text-label-lg font-semibold ${ac.roomLocked ? 'border-amber bg-amber/15 text-amber' : 'border-dark-outline-variant bg-dark-surface-container text-warm-white hover:border-amber'}">
                 ${ac.roomLocked ? 'Unlock Lobby' : 'Lock Lobby'}
+              </button>
+              <button type="button" id="host-smartboard-btn" class="rounded-lg border px-4 py-3 text-label-lg font-semibold ${roomState.smartBoardMode ? 'border-electric-lime bg-electric-lime/15 text-electric-lime' : 'border-dark-outline-variant bg-dark-surface-container text-warm-white hover:border-electric-lime'}" title="Host displays question on classroom Smart Board; students only see A/B/C/D options">
+                📺 Smart Board: ${roomState.smartBoardMode ? 'ON' : 'OFF'}
               </button>
               ${!ac.settingsLocked ? `
                 <select id="lobby-ac-select" aria-label="Anti-cheat mode" class="rounded-lg border border-dark-outline-variant bg-dark-surface-container px-3 py-3 text-label-lg font-semibold text-warm-white">
@@ -545,7 +545,7 @@
             </div>
             ${roomState.playerCount === 0 ? `
               <div class="mt-3 rounded-lg border border-dashed border-dark-outline-variant p-6 text-center text-body-md text-dark-on-surface-variant">
-                Waiting for contenders. Share PIN <strong class="font-mono text-electric-lime">${esc(roomState.code)}</strong> or click <strong>+ Add AI Challenger</strong> to test solo!
+                Waiting for real-time players. Share PIN <strong class="font-mono text-electric-lime">${esc(roomState.code)}</strong> to join!
               </div>
             ` : ''}
           </div>
@@ -591,6 +591,12 @@
         if (!a?.ok) return toast(a?.error, 'error');
         soundCue('host_action', { roomCode: code });
         toast(a.locked ? 'Lobby locked' : 'Lobby unlocked', 'info');
+      });
+      const sbBtn = mount.querySelector('#host-smartboard-btn');
+      if (sbBtn) sbBtn.onclick = () => socket.emit('room:settings', { code, smartBoardMode: !roomState.smartBoardMode }, (a) => {
+        if (!a?.ok) return toast(a?.error, 'error');
+        soundCue('host_action', { roomCode: code });
+        toast(a.smartBoardMode ? 'Smart Board Mode ON: students only see options!' : 'Smart Board Mode OFF', 'info');
       });
       const acSel = mount.querySelector('#lobby-ac-select');
       if (acSel) acSel.onchange = () => socket.emit('room:settings', { code, antiCheatMode: acSel.value }, (a) => {
@@ -686,9 +692,15 @@
           ${teamHud}
           ${me?.eliminated ? `<div class="rounded-lg border border-coral/40 bg-[#2A1415] p-3 text-center text-body-md text-[#FFDAD6] font-semibold">You ran out of lives in Survival Arena — watching remaining contenders live!</div>` : ''}
 
-          <h1 class="font-display text-headline-lg-mobile sm:text-headline-md font-bold text-warm-white leading-snug">${esc(q?.prompt || '')}</h1>
-
-          ${mediaImg ? `<div class="rounded-lg overflow-hidden border border-dark-outline-variant bg-dark-surface flex justify-center p-2"><img src="${esc(mediaImg)}" alt="Question visual" class="max-h-60 object-contain rounded" /></div>` : ''}
+          ${roomState.smartBoardMode && role === 'player' && roomState.status === 'active' ? `
+            <div class="rounded-xl border border-electric-lime/35 bg-electric-lime/10 p-5 text-center space-y-1">
+              <div class="font-display text-title-lg font-bold text-electric-lime">📺 Look at the Smart Board</div>
+              <p class="text-body-md text-warm-white">Read the question on the classroom screen and tap your answer below!</p>
+            </div>
+          ` : `
+            <h1 class="font-display text-headline-lg-mobile sm:text-headline-md font-bold text-warm-white leading-snug">${esc(q?.prompt || '')}</h1>
+            ${mediaImg ? `<div class="rounded-lg overflow-hidden border border-dark-outline-variant bg-dark-surface flex justify-center p-2"><img src="${esc(mediaImg)}" alt="Question visual" class="max-h-60 object-contain rounded" /></div>` : ''}
+          `}
 
           ${revealedHints.length > 0 ? `
             <div class="rounded-lg border border-muted-blue/40 bg-muted-blue/10 p-3 space-y-1">

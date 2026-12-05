@@ -100,6 +100,7 @@ export function setupSocketEngine(io) {
           hostAvatar: user?.avatar || 'dr-evelyn',
           modeSettings: parsed.data.modeSettings,
           antiCheatMode: parsed.data.antiCheatMode,
+        smartBoardMode: Boolean(parsed.data.smartBoardMode),
           randomizeQuestions: parsed.data.randomizeQuestions,
           randomizeOptions: parsed.data.randomizeOptions,
         };
@@ -788,7 +789,10 @@ export function setupSocketEngine(io) {
       room.settingsLocked = next.settingsLocked;
       room.randomizeOptions = next.randomizeOptions;
       room.randomizeQuestions = next.randomizeQuestions;
-      if (typeof ack === 'function') ack({ ok: true, antiCheat: roomManager.getSnapshot(room).antiCheat });
+      if (typeof raw?.smartBoardMode === 'boolean') {
+        room.smartBoardMode = raw.smartBoardMode;
+      }
+      if (typeof ack === 'function') ack({ ok: true, antiCheat: roomManager.getSnapshot(room).antiCheat, smartBoardMode: Boolean(room.smartBoardMode) });
       roomManager.broadcast(room);
     });
 
@@ -840,6 +844,10 @@ export function setupSocketEngine(io) {
 
     // 12. Add AI Bot Challenger (Host feature to make rooms immediately playable & realistic)
     socket.on('host:add_bot', (raw, ack) => {
+      return fail(ack, 'AI challengers are disabled; only real-time human players can join.');
+    });
+
+    socket.on('host:add_bot_legacy_disabled', (raw, ack) => {
       const room = roomManager.getRoom(raw?.code);
       if (!room || !isAuthorizedHost(socket, room)) {
         return fail(ack, 'Only the room host can invite AI challengers.');

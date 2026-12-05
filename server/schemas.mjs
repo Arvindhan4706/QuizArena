@@ -11,7 +11,7 @@ export const questionSchema = z.object({
   hints: z.array(z.string().max(280)).max(5).optional().default([]),
   timeLimit: z.number().int().min(5).max(120),
   mediaType: z.enum(['none', 'image', 'audio', 'video']).optional().default('none'),
-  mediaUrl: z.string().max(500).optional(),
+  mediaUrl: z.string().max(750000).optional(),
 }).refine((q) => q.correctIndex < q.options.length, {
   message: 'The correct choice must be one of the available options.',
 });
@@ -30,6 +30,7 @@ export const createRoomSchema = z.object({
   antiCheatMode: z.enum(['standard', 'strict', 'tournament']).optional().default('standard'),
   randomizeQuestions: z.boolean().optional(),
   randomizeOptions: z.boolean().optional(),
+  smartBoardMode: z.boolean().optional().default(false),
   modeSettings: z.object({
     initialLives: z.number().int().min(1).max(5).optional().default(3),
     teamCount: z.number().int().min(2).max(4).optional().default(2),

@@ -142,17 +142,6 @@
   }
 
   /* ── 2. SOLO PRACTICE ARENA ── */
-  const DEMO_PRACTICE_QUIZ = {
-    id: 'local-demo-practice',
-    title: 'Andzee Quick Warm-Up (Local Demo)',
-    isLocalDemo: true,
-    questions: [
-      { prompt: 'Which protocol powers Andzee’s real-time synchronized quiz rooms?', options: ['Socket.IO WebSockets', 'FTP', 'SMTP', 'Telnet'], correctIndex: 0, explanation: 'Andzee uses Socket.IO for low-latency authoritative room state and scoring.' },
-      { prompt: 'In Survival Arena, what happens when a player loses all lives?', options: ['They transition to live spectating', 'The entire room deletes', 'Their score doubles', 'The quiz restarts'], correctIndex: 0, explanation: 'Eliminated Survival contenders automatically transition to spectator view until the last player stands.' },
-      { prompt: 'How many points does revealing a clue deduct in Mystery Quest?', options: ['35 pts', '500 pts', '0 pts', '200 pts'], correctIndex: 0, explanation: 'Each progressive clue revealed in Mystery Quest carries a 35-point deduction.' },
-    ],
-  };
-
   function initPractice() {
     const mount = document.getElementById('practice-root');
     if (!mount) return;
@@ -182,38 +171,27 @@
 
     function renderSetup() {
       mount.innerHTML = `
-        <div class="grid md:grid-cols-2 gap-6">
-          <section class="qa-practice-card rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6">
-            <div class="space-y-3">
-              <h2 class="font-display text-title-lg font-bold text-warm-white">Practice Your Own Quizzes</h2>
-              ${quizzes.length === 0 ? `
-                <p class="text-body-md text-dark-on-surface-variant">You haven’t created a quiz yet. Author one in Light Studio to practice it anytime.</p>
-              ` : `
-                <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-                  ${quizzes.map((q) => `
-                    <div class="flex items-center justify-between gap-3 rounded-xl border border-dark-outline-variant bg-dark-surface-container p-3.5">
-                      <div class="min-w-0">
-                        <div class="font-semibold text-warm-white truncate">${esc(q.title)}</div>
-                        <div class="text-label-sm text-dark-on-surface-variant">${q.questions?.length || 0} questions · ${esc(q.difficulty || 'Medium')}</div>
-                      </div>
-                      <button type="button" data-start-practice="${esc(q.id)}" class="shrink-0 rounded-lg bg-electric-lime px-4 py-2 text-label-md font-bold text-dark-on-primary">Start</button>
+        <section class="qa-practice-card rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6">
+          <div class="space-y-3">
+            <h2 class="font-display text-title-lg font-bold text-warm-white">Your Quizzes</h2>
+            ${quizzes.length === 0 ? `
+              <p class="text-body-md text-dark-on-surface-variant">You haven't made any quizzes yet. Create one in the studio to practice here.</p>
+            ` : `
+              <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                ${quizzes.map((q) => `
+                  <div class="flex items-center justify-between gap-3 rounded-xl border border-dark-outline-variant bg-dark-surface-container p-3.5">
+                    <div class="min-w-0">
+                      <div class="font-semibold text-warm-white truncate">${esc(q.title)}</div>
+                      <div class="text-label-sm text-dark-on-surface-variant">${q.questions?.length || 0} questions · ${esc(q.difficulty || 'Medium')}</div>
                     </div>
-                  `).join('')}
-                </div>
-              `}
-            </div>
-            ${quizzes.length === 0 ? `<div><a href="/create" class="inline-block rounded-xl bg-electric-lime px-5 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create Your First Quiz</a></div>` : ''}
-          </section>
-
-          <section class="qa-practice-card rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6">
-            <div class="space-y-3">
-              <span class="inline-block rounded-full bg-amber/15 px-2.5 py-0.5 text-[11px] font-bold text-amber">LOCAL WARM-UP · NO SERVER XP</span>
-              <h2 class="font-display text-title-lg font-bold text-warm-white">Quick Interactive Demo Round</h2>
-              <p class="text-body-md text-dark-on-surface-variant">Test the Solo Practice interface immediately with 3 sample questions. Results stay local to your browser and never fabricate server XP or rankings.</p>
-            </div>
-            <div><button type="button" id="start-demo-practice" class="rounded-xl bg-electric-lime px-5 py-3 font-display text-label-lg font-bold text-dark-on-primary">Start 3-Question Warm-Up →</button></div>
-          </section>
-        </div>
+                    <button type="button" data-start-practice="${esc(q.id)}" class="shrink-0 rounded-lg bg-electric-lime px-4 py-2 text-label-md font-bold text-dark-on-primary">Start</button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+          ${quizzes.length === 0 ? `<div><a href="/create" class="inline-block rounded-xl bg-electric-lime px-5 py-3 font-display text-label-lg font-bold text-dark-on-primary">Create a Quiz</a></div>` : ''}
+        </section>
       `;
       mount.querySelectorAll('[data-start-practice]').forEach((b) => {
         b.onclick = () => {
@@ -221,7 +199,6 @@
           if (found) startSession(found);
         };
       });
-      mount.querySelector('#start-demo-practice')?.addEventListener('click', () => startSession(DEMO_PRACTICE_QUIZ));
     }
 
     function renderPlaying() {
@@ -349,9 +326,8 @@
         <section class="rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span class="rounded-full bg-electric-lime/15 px-2.5 py-0.5 text-[11px] font-bold text-electric-lime">PROGRESSION UNLOCKS · SAVED TO PROFILE</span>
-              <h2 class="mt-2 font-display text-title-lg font-bold text-warm-white">Andzee Live Arena Avatars (${unlockedCount} / ${STITCH_AVATARS.length} Unlocked)</h2>
-              <p class="text-label-sm text-dark-on-surface-variant">4 starter avatars are open immediately. Play live matches and level up to unlock the remaining 8.</p>
+              <h2 class="font-display text-title-lg font-bold text-warm-white">Your Avatars (${unlockedCount} / ${STITCH_AVATARS.length} Unlocked)</h2>
+              <p class="text-label-sm text-dark-on-surface-variant">4 starter avatars are ready to use. Play live matches and level up to unlock the rest.</p>
             </div>
             <div class="flex items-center gap-2 text-label-md text-dark-on-surface-variant">
               Equipped: <strong class="text-electric-lime">${esc(STITCH_AVATARS.find((a) => a.id === currentAvatar)?.name || currentAvatar)}</strong>
@@ -374,39 +350,6 @@
                 </button>
               `;
             }).join('')}
-          </div>
-        </section>
-
-        <section class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span class="rounded-full border border-amber/40 bg-amber/10 px-2.5 py-0.5 text-[11px] font-bold text-amber">SHOP PREVIEW · COIN ECONOMY AWAITING BACKEND</span>
-              <h2 class="mt-2 font-display text-title-lg font-bold text-warm-white">Original Character &amp; Cosmetic Roadmap</h2>
-              <p class="text-body-md text-dark-on-surface-variant">Preview original Andzee characters by category. Purchasing and coin balances require backend economy support and are honestly locked from client manipulation.</p>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            ${cats.map((c) => `
-              <button type="button" data-col-cat="${esc(c)}" class="rounded-full px-3.5 py-1.5 text-label-md font-semibold border transition-colors ${cat === c ? 'border-electric-lime bg-electric-lime/15 text-electric-lime' : 'border-dark-outline-variant bg-dark-surface text-dark-on-surface-variant hover:text-warm-white'}">${esc(c)}</button>
-            `).join('')}
-          </div>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            ${filteredConcepts.map((c) => `
-              <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container p-5 space-y-3">
-                <div class="flex items-center justify-between">
-                  <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${RARITY_BADGE[c.rarity] || ''}">${esc(c.rarity)}</span>
-                  <span class="text-[11px] text-dark-on-surface-variant">${esc(c.category)}</span>
-                </div>
-                <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10" style="background:${c.color}22;color:${c.color}">
-                  <svg class="h-9 w-9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${c.glyph}" /></svg>
-                </div>
-                <div class="text-center">
-                  <h3 class="font-display font-bold text-warm-white">${esc(c.name)}</h3>
-                  <p class="mt-1 text-label-sm text-dark-on-surface-variant">${esc(c.desc)}</p>
-                </div>
-                <div class="pt-2 border-t border-dark-outline-variant text-center text-[11px] font-mono text-amber">Coming Soon · Backend Shop</div>
-              </article>
-            `).join('')}
           </div>
         </section>
       `;
@@ -440,23 +383,15 @@
     function render() {
       const s = sound.getSettings();
       const curTheme = theme.getTheme();
-      const curApp = theme.getAppearance();
       const redMotion = theme.getReducedMotion();
 
       mount.innerHTML = `
         <section class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 space-y-5">
-          <h2 class="font-display text-title-lg font-bold text-warm-white">Appearance &amp; Theme</h2>
-          <div class="space-y-2">
-            <div class="text-label-md font-semibold text-dark-on-surface-variant">Display Mode</div>
-            <div class="grid grid-cols-3 gap-2.5 max-w-md">
-              ${['dark', 'light', 'system'].map((m) => `
-                <button type="button" data-set-app="${m}" class="rounded-xl border py-2.5 text-label-lg font-bold capitalize transition-colors ${curApp === m ? 'border-electric-lime bg-electric-lime/15 text-electric-lime' : 'border-dark-outline-variant bg-dark-surface text-warm-white hover:border-electric-lime'}">${m}</button>
-              `).join('')}
-            </div>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-title-lg font-bold text-warm-white">Color Palette</h2>
+            <span class="font-mono text-label-sm text-electric-lime">${esc(curTheme.name)}</span>
           </div>
-          <div class="space-y-2">
-            <div class="text-label-md font-semibold text-dark-on-surface-variant">Color Palette</div>
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               ${theme.THEMES.map((t) => `
                 <button type="button" data-set-pal="${esc(t.id)}" class="flex items-center justify-between gap-2 rounded-xl border p-3 text-left transition-colors ${curTheme.id === t.id ? 'border-electric-lime bg-electric-lime/10' : 'border-dark-outline-variant bg-dark-surface hover:border-electric-lime'}">
                   <div>
@@ -469,7 +404,6 @@
                   </span>
                 </button>
               `).join('')}
-            </div>
           </div>
         </section>
 
@@ -512,9 +446,6 @@
         </section>
       `;
 
-      mount.querySelectorAll('[data-set-app]').forEach((b) => {
-        b.onclick = () => { theme.setAppearance(b.getAttribute('data-set-app')); render(); };
-      });
       mount.querySelectorAll('[data-set-pal]').forEach((b) => {
         b.onclick = () => { theme.setTheme(b.getAttribute('data-set-pal')); render(); };
       });
