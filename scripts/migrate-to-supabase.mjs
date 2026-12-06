@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { localStore } from '../server/db.mjs';
 import { createDatabaseBackup } from '../server/backups.mjs';
 import { applyMigrations, closePostgresPool, getPool, isPostgresConfigured } from '../server/postgres.mjs';
@@ -20,10 +21,12 @@ export async function migrateJsonSnapshotToPostgres(pool, snapshot) {
   try {
     await client.query('BEGIN');
 
+    const validUserIds = new Set();
     let usersCount = 0;
     for (const u of snapshot.users || []) {
       const uid = toUuidOrNull(u.id);
       if (!uid) continue;
+      validUserIds.add(uid);
       await client.query(
         `INSERT INTO profiles (
            id, email, password_hash, nickname, name, role, avatar,
@@ -56,7 +59,7 @@ export async function migrateJsonSnapshotToPostgres(pool, snapshot) {
     let xpCount = 0;
     for (const p of snapshot.userProfiles || []) {
       const uid = toUuidOrNull(p.userId);
-      if (!uid) continue;
+      if (!uid || !validUserIds.has(uid)) continue;
       await client.query(
         `INSERT INTO user_xp (user_id, xp, total_points, level, unlocked_rewards, games_played, games_won, mode_stats, last_active_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (user_id) DO NOTHING`,
@@ -80,7 +83,7 @@ export async function migrateJsonSnapshotToPostgres(pool, snapshot) {
     for (const ua of snapshot.userAchievements || []) {
       const id = toUuidOrNull(ua.id);
       const uid = toUuidOrNull(ua.userId);
-      if (!id || !uid || !ua.achievementId) continue;
+      if (!id || !uid || !validUserIds.has(uid) || !ua.achievementId) continue;
       await client.query(
         `INSERT INTO user_achievements (id, user_id, achievement_id, unlocked_at)
          VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, achievement_id) DO NOTHING`,
@@ -108,7 +111,7 @@ export async function migrateJsonSnapshotToPostgres(pool, snapshot) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   (async () => {
     if (!isPostgresConfigured()) {
       console.error('DATABASE_URL or SUPABASE_DB_URL must be configured in environment before migrating.');

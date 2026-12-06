@@ -11,8 +11,9 @@ function generateSecureCode(length = 6) {
   return out;
 }
 import { hashToken } from './auth.mjs';
+import { getRuntimeDataDir } from './env.mjs';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = getRuntimeDataDir();
 const DATA_FILE = path.join(DATA_DIR, 'local-quiz-arena.json');
 
 // Persist user accounts, sessions, profiles, achievements, and all user-created/community records

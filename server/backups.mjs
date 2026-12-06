@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { getRuntimeDataDir } from './env.mjs';
 import { logger } from './logger.mjs';
 
-const BACKUP_DIR = path.resolve(process.cwd(), 'data', 'backups');
+const BACKUP_DIR = path.join(getRuntimeDataDir(), 'backups');
 const SAFE_BACKUP_NAME = /^quizarena-backup-[A-Za-z0-9._-]+\.json$/;
 
 function getRetentionCount() {

@@ -59,6 +59,18 @@ function sendRateLimit(res, result, message) {
 }
 
 async function readBodyText(req, maxBytes = 2 * 1024 * 1024) {
+  if (req.body !== undefined) {
+    const preParsed =
+      typeof req.body === 'string'
+        ? req.body
+        : Buffer.isBuffer(req.body)
+          ? req.body.toString('utf8')
+          : JSON.stringify(req.body);
+    if (Buffer.byteLength(preParsed) > maxBytes) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return preParsed;
+  }
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -222,7 +234,8 @@ export async function handleApiRequest(req, res, urlObj) {
     if (originHeader) {
       try {
         const parsedOrigin = new URL(originHeader);
-        if (parsedOrigin.host !== req.headers.host) {
+        const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+        if (parsedOrigin.host !== req.headers.host && (!forwardedHost || parsedOrigin.host !== forwardedHost)) {
           return sendJson(res, 403, { ok: false, error: 'Cross-origin mutation rejected.' });
         }
       } catch {

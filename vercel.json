@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "",
+  "outputDirectory": "frontend",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 30,
+      "includeFiles": "{server/**,supabase/**}"
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/socket.io/socket.io.js",
+      "destination": "/api/index?__route=/socket.io/socket.io.js"
+    },
+    {
+      "source": "/api/((?!index$).*)",
+      "destination": "/api/index?__route=/api/$1"
+    },
+    {
+      "source": "/room/:code",
+      "destination": "/room.html"
+    },
+    {
+      "source": "/history/:id",
+      "destination": "/history.html"
+    }
+  ]
+}

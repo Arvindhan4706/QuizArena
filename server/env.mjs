@@ -2,10 +2,56 @@
  * Open-source Quiz Arena environment validator.
  * Never logs secret values.
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+let dotEnvLoaded = false;
+export function loadDotEnvIfPresent() {
+  if (dotEnvLoaded) return;
+  dotEnvLoaded = true;
+  try {
+    const envPath = path.resolve(process.cwd(), '.env');
+    if (!fs.existsSync(envPath)) return;
+    const raw = fs.readFileSync(envPath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const key = trimmed.slice(0, eqIdx).trim();
+      let val = trimmed.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (process.env[key] === undefined) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // Ignore .env read errors in restricted runtimes
+  }
+}
+
+loadDotEnvIfPresent();
+
+export function isServerlessRuntime() {
+  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+}
+
+export function getRuntimeDataDir() {
+  return isServerlessRuntime()
+    ? path.join(os.tmpdir(), 'quizarena-data')
+    : path.resolve(process.cwd(), 'data');
+}
 
 export function getAppBaseUrl() {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim();
   if (raw) return raw.replace(/\/+$/, '');
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || process.env.VERCEL_URL?.trim();
+  if (vercelHost) {
+    return vercelHost.startsWith('http') ? vercelHost.replace(/\/+$/, '') : `https://${vercelHost.replace(/\/+$/, '')}`;
+  }
   const port = process.env.PORT?.trim() || '3000';
   return `http://localhost:${port}`;
 }

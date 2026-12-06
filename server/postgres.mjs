@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { getRuntimeDataDir, isServerlessRuntime, loadDotEnvIfPresent } from './env.mjs';
 import { logger } from './logger.mjs';
+
+loadDotEnvIfPresent();
 
 const { Pool } = pg;
 
@@ -52,10 +55,10 @@ export function getPool() {
     const isLocal = /localhost|127\.0\.0\.1/i.test(connectionString);
     sharedPool = new Pool({
       connectionString,
-      max: Math.max(2, Math.min(20, Number(process.env.PG_POOL_MAX || 10))),
-      idleTimeoutMillis: 30_000,
+      max: Math.max(1, Math.min(20, Number(process.env.PG_POOL_MAX || (isServerlessRuntime() ? 3 : 10)))),
+      idleTimeoutMillis: isServerlessRuntime() ? 10_000 : 30_000,
       connectionTimeoutMillis: 8_000,
-      ssl: isLocal ? false : { rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false' },
+      ssl: isLocal ? false : { rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true' },
     });
     sharedPool.on('error', (err) => {
       dbErrorCount += 1;
@@ -146,7 +149,7 @@ export async function getDatabaseResourceTelemetry() {
   const pool = getPool();
 
   if (!pool) {
-    const dataFile = path.resolve(process.cwd(), 'data', 'local-quiz-arena.json');
+    const dataFile = path.join(getRuntimeDataDir(), 'local-quiz-arena.json');
     const fileBytes = fs.existsSync(dataFile) ? fs.statSync(dataFile).size : 0;
     const usedMb = Number((fileBytes / (1024 * 1024)).toFixed(3));
     const usagePct = Number(((usedMb / dbLimitMb) * 100).toFixed(2));

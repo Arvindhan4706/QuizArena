@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import tls from 'node:tls';
+import { getRuntimeDataDir } from './env.mjs';
 import { logger } from './logger.mjs';
 
-const OUTBOX_FILE = path.resolve(process.cwd(), 'data', 'dev-email-outbox.json');
+const OUTBOX_FILE = path.join(getRuntimeDataDir(), 'dev-email-outbox.json');
 
 function recordDevOutbox(message) {
   try {
