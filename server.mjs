@@ -92,6 +92,10 @@ const envCheck = validateEnvironment();
 if (envCheck.warnings.length > 0) {
   logger.warn('startup_env_warnings', { warnings: envCheck.warnings });
 }
+if (!envCheck.valid && process.env.NODE_ENV === 'production') {
+  logger.error('startup_env_invalid', { errors: envCheck.errors });
+  process.exit(1);
+}
 
 const httpServer = createServer(async (req, res) => {
   try {

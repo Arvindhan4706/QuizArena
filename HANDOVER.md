@@ -1,7 +1,7 @@
 # Andzee — Client Handover Guide
 
 ## 1. Overview
-Andzee is an open-source, guest-first real-time multiplayer quiz platform built with vanilla HTML/CSS/JS on the frontend and Node.js + Express/HTTP + Socket.IO on the backend, with local JSON persistence (`data/local-quiz-arena.json`) and optional PostgreSQL/Supabase support.
+Andzee is an open-source, guest-first real-time multiplayer quiz platform built with vanilla HTML/CSS/JS on the frontend and native Node.js `node:http` + Socket.IO on the backend (plus a Vercel serverless adapter in `api/index.js`), with local JSON persistence (`data/local-quiz-arena.json`) and PostgreSQL/Supabase support.
 
 ## 2. Key Fixes Completed Before Handover
 - **Durable Local Persistence (`server/db.mjs`)**: Expanded `PERSISTED_KEYS` to persist `categories`, `quizzes`, `questions`, `quizVersions`, `gameSessions`, `gameParticipants`, `classrooms`, `classroomMembers`, `classroomAssignments`, `classroomAssignmentProgress`, `tournaments`, `friendships`, `clans`, `rewardLedger`, `contentReports`, and `auditLogs`.
