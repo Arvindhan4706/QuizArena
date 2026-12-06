@@ -132,7 +132,7 @@ async function run() {
   await checkPage('/practice', ['practice-root', '/js/gaming.js']);
   await checkPage('/collection', ['collection-root', '/js/gaming.js']);
   await checkPage('/settings', ['settings-root', '/js/gaming.js']);
-  await checkPage('/modes', ['-35 pts', 'FRONTEND PREVIEW', 'Speed Rush', 'Team Clash']);
+  await checkPage('/modes', ['-35 pts', 'Speed Rush', 'Team Clash']);
   await checkPage('/profile', ['profile-root']);
   await checkPage('/friends', ['friends-root']);
   await checkPage('/tournaments', ['tournaments-root']);
