@@ -533,7 +533,7 @@ export async function handleApiRequest(req, res, urlObj) {
       const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
       const code = urlObj.searchParams.get('code') || '';
       const state = urlObj.searchParams.get('state') || '';
-      const cookies = parseCookies(req.headers.cookie);
+      const cookies = parseCookieHeader(req.headers.cookie);
       if (!clientId || !clientSecret || !code || !state || cookies.qa_oauth_state !== state) {
         res.writeHead(302, { Location: '/login?oauth_error=google_auth_failed' });
         return res.end();
