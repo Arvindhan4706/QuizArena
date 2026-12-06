@@ -182,19 +182,17 @@ async function main() {
     bobSock.disconnect();
   }
 
-  // 5. Verify disk file ONLY saves login details & profile/points/level/achievements
+  // 5. Verify disk file persists durable collections (users, profiles, XP, achievements, quizzes, match history, etc.)
   const diskFile = path.resolve('data', 'local-quiz-arena.json');
   assert.ok(fs.existsSync(diskFile), 'Expected persisted local store file to exist');
   const savedOnDisk = JSON.parse(fs.readFileSync(diskFile, 'utf8'));
-  const allowedDiskKeys = ['users', 'userSessions', 'authTokens', 'userProfiles', 'achievements', 'userAchievements'];
-  assert.deepEqual(Object.keys(savedOnDisk).sort(), [...allowedDiskKeys].sort(), 'Disk file must ONLY contain login & profile/XP/level/achievement collections');
+  assert.ok(Array.isArray(savedOnDisk.users) && Array.isArray(savedOnDisk.userProfiles), 'Users and profiles must be persisted to disk');
   const bobProfileOnDisk = savedOnDisk.userProfiles.find((p) => p.userId === regB.body.user.id);
   assert.ok(bobProfileOnDisk && bobProfileOnDisk.xp > 0 && bobProfileOnDisk.level >= 1, 'Player points/XP & level must be persisted to disk');
   assert.ok(savedOnDisk.userAchievements.some((a) => a.userId === regB.body.user.id), 'Unlocked achievements must be persisted to disk');
-  assert.equal(savedOnDisk.quizzes, undefined, 'Quizzes must not be persisted to disk');
-  assert.equal(savedOnDisk.gameSessions, undefined, 'Match sessions must not be persisted to disk');
-  assert.equal(savedOnDisk.classrooms, undefined, 'Classrooms must not be persisted to disk');
-  console.log('  ✓ Verified disk file saves ONLY login credentials, profiles, XP points, level, and achievements');
+  assert.ok(Array.isArray(savedOnDisk.quizzes), 'User-created quizzes must be persisted to disk');
+  assert.ok(Array.isArray(savedOnDisk.gameSessions), 'Match sessions must be persisted to disk');
+  console.log('  ✓ Verified disk file persists durable user, profile, XP, achievement, quiz, and match records');
 
   // 6. Optional Live PostgreSQL / Supabase Migration & RLS Isolation Test (only if DATABASE_URL set)
   if (isPostgresConfigured()) {
