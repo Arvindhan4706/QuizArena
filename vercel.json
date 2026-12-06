@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "",
-  "outputDirectory": "frontend",
+  "buildCommand": "node -e \"require('fs').cpSync('frontend','public',{recursive:true})\"",
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
