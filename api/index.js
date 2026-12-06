@@ -41,7 +41,7 @@ function resolveRequestUrl(req) {
   const incoming = new URL(rawUrl, `${proto}://${host}`);
   const rewrittenRoute = incoming.searchParams.get('__route');
 
-  if (rewrittenRoute && (incoming.pathname === '/api/index' || incoming.pathname === '/api/index.js' || incoming.pathname === '/api')) {
+  if (rewrittenRoute) {
     const cleanParams = new URLSearchParams(incoming.searchParams);
     cleanParams.delete('__route');
     const qs = cleanParams.toString();
