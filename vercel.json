@@ -4,12 +4,6 @@
   "outputDirectory": "frontend",
   "cleanUrls": true,
   "trailingSlash": false,
-  "functions": {
-    "api/index.js": {
-      "maxDuration": 30,
-      "includeFiles": "{server/**,supabase/**}"
-    }
-  },
   "headers": [
     {
       "source": "/(.*)",
