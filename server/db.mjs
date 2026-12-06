@@ -120,17 +120,32 @@ class LocalStore {
   }
 
   save() {
-    const snapshot = JSON.stringify(this.exportSnapshot(), null, 2);
-    const temporaryFile = `${DATA_FILE}.tmp`;
-    this.saveQueue = this.saveQueue
-      .then(async () => {
-        await fs.promises.mkdir(DATA_DIR, { recursive: true });
-        await fs.promises.writeFile(temporaryFile, snapshot, 'utf-8');
-        await fs.promises.rename(temporaryFile, DATA_FILE);
-      })
-      .catch((err) => {
+    if (this._writing) {
+      this._pendingSave = true;
+      return this.saveQueue;
+    }
+    this._writing = true;
+    const runWrite = async () => {
+      try {
+        do {
+          this._pendingSave = false;
+          const out = {};
+          for (const key of PERSISTED_KEYS) {
+            out[key] = this.data[key] || [];
+          }
+          const snapshot = JSON.stringify(out);
+          const temporaryFile = `${DATA_FILE}.tmp`;
+          await fs.promises.mkdir(DATA_DIR, { recursive: true });
+          await fs.promises.writeFile(temporaryFile, snapshot, 'utf-8');
+          await fs.promises.rename(temporaryFile, DATA_FILE);
+        } while (this._pendingSave);
+      } catch (err) {
         console.error('Failed to write local database file:', err);
-      });
+      } finally {
+        this._writing = false;
+      }
+    };
+    this.saveQueue = this.saveQueue.then(runWrite, runWrite);
     return this.saveQueue;
   }
 
