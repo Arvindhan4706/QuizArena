@@ -1,0 +1,15 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # Run every 3 days at 06:00 UTC to keep Supabase free-tier active (< 7-day pause window)
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Andzee health endpoint (queries Supabase PostgreSQL)
+        run: |
+          curl -fsS https://andzee.vercel.app/api/health
