@@ -554,27 +554,27 @@ export async function handleApiRequest(req, res, urlObj) {
         if (!userRes.ok || !gUser.email) throw new Error('userinfo_failed');
 
         const email = String(gUser.email).trim().toLowerCase();
-        let user = localStore.getUserByEmail(email);
+        let user = localStore.findUserByEmail(email);
         if (!user) {
           const baseName = String(gUser.name || email.split('@')[0]).trim().slice(0, 20) || 'Player';
-          const created = localStore.createUser({
+          user = localStore.createUser({
             name: baseName,
             email,
             passwordHash: await hashPassword(randomBytes(24).toString('hex')),
             avatar: 'kaelen',
           });
-          if (!created.ok) throw new Error(created.error || 'create_failed');
-          user = created.user;
         }
         user.emailVerified = Boolean(gUser.verified_email ?? true);
         user.accountLinked = true;
         localStore.save();
 
         const session = localStore.createSession(user.id);
+        const maxAgeSec = Math.floor(SESSION_DURATION_MS / 1000);
+        const secureAttr = process.env.NODE_ENV === 'production' ? '; Secure' : '';
         res.writeHead(302, {
           'Set-Cookie': [
             `qa_oauth_state=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`,
-            buildSessionCookie(session.token),
+            `${COOKIE_NAME}=${encodeURIComponent(session.token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}${secureAttr}`,
           ],
           Location: '/profile',
         });
