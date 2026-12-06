@@ -1,4 +1,7 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const scryptAsync = promisify(scrypt);
 
 export const COOKIE_NAME = 'quizarena_session';
 export const SESSION_DURATION_MS = 14 * 24 * 60 * 60 * 1000;
@@ -9,18 +12,18 @@ const MAX_LOGIN_FAILURES = 5;
 const LOGIN_FAILURE_WINDOW_MS = 15 * 60_000;
 const LOGIN_LOCKOUT_MS = 15 * 60_000;
 
-export function hashPassword(password) {
+export async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
-  const derivedKey = scryptSync(password, salt, 64);
+  const derivedKey = await scryptAsync(password, salt, 64);
   return `${salt}:${derivedKey.toString('hex')}`;
 }
 
-export function verifyPassword(password, combinedHash) {
+export async function verifyPassword(password, combinedHash) {
   try {
     const [salt, key] = String(combinedHash || '').split(':');
     if (!salt || !key) return false;
     const keyBuffer = Buffer.from(key, 'hex');
-    const derivedKey = scryptSync(password, salt, 64);
+    const derivedKey = await scryptAsync(password, salt, 64);
     return timingSafeEqual(keyBuffer, derivedKey);
   } catch {
     return false;

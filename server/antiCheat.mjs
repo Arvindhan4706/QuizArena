@@ -1,4 +1,6 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+
+const MATCH_SEAL_SECRET = process.env.MATCH_SEAL_SECRET || randomBytes(32).toString('hex');
 import { logger } from './logger.mjs';
 
 export const ANTI_CHEAT_MODES = ['standard', 'strict', 'tournament'];
@@ -150,7 +152,7 @@ export function computeMatchSeal(sessionRecord, rankings = []) {
     totalQuestions: sessionRecord.totalQuestions,
     rankings: rankings.slice(0, 20).map((r) => ({ id: r.userId || r.nickname, score: r.score, rank: r.rank })),
   });
-  return createHash('sha256').update(payload).digest('hex');
+  return createHmac('sha256', MATCH_SEAL_SECRET).update(payload).digest('hex');
 }
 
 export function getAntiCheatTelemetry(includeEvents = false) {

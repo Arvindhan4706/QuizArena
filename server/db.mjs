@@ -15,8 +15,8 @@ import { hashToken } from './auth.mjs';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'local-quiz-arena.json');
 
-// Only user login credentials/sessions and profile progression (points/XP, level, achievements) are persisted to disk.
-// All quizzes, live rooms, match histories, classrooms, tournaments, and logs stay ephemeral in memory.
+// Persist user accounts, sessions, profiles, achievements, and all user-created/community records
+// (quizzes, questions, versions, classrooms, assignments, tournaments, friendships, clans, match history, and audit/report logs).
 const PERSISTED_KEYS = [
   'users',
   'userSessions',
@@ -24,6 +24,22 @@ const PERSISTED_KEYS = [
   'userProfiles',
   'achievements',
   'userAchievements',
+  'categories',
+  'quizzes',
+  'questions',
+  'quizVersions',
+  'gameSessions',
+  'gameParticipants',
+  'classrooms',
+  'classroomMembers',
+  'classroomAssignments',
+  'classroomAssignmentProgress',
+  'tournaments',
+  'friendships',
+  'clans',
+  'rewardLedger',
+  'contentReports',
+  'auditLogs',
 ];
 
 const DEFAULT_CATEGORIES = [

@@ -371,7 +371,7 @@ export async function handleApiRequest(req, res, urlObj) {
         if (!pwValid) {
           return sendJson(res, 400, { ok: false, error: 'New account password must be 10+ characters with uppercase, lowercase, and a number.' });
         }
-        const linked = localStore.linkGuestToNewEmail(ctx.user.id, { email, passwordHash: hashPassword(password), name: body?.name });
+        const linked = localStore.linkGuestToNewEmail(ctx.user.id, { email, passwordHash: await hashPassword(password), name: body?.name });
         if (!linked.ok) return sendJson(res, 400, linked);
         localStore.deleteAllUserSessions(ctx.user.id);
         const nextToken = generateToken();
@@ -391,7 +391,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (lockout.locked) {
         return sendJson(res, 429, { ok: false, error: `Destination account locked. Retry in ${lockout.retryAfterSeconds}s.` }, { 'Retry-After': String(lockout.retryAfterSeconds) });
       }
-      if (!existingTarget.passwordHash || !verifyPassword(password, existingTarget.passwordHash)) {
+      if (!existingTarget.passwordHash || !await verifyPassword(password, existingTarget.passwordHash)) {
         recordLoginFailure(email);
         return sendJson(res, 401, { ok: false, error: 'Password does not match the existing destination account.' });
       }
@@ -437,7 +437,7 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'Profile is already operating in unlinked guest mode.' });
       }
       const body = await readJson(req);
-      if (!verifyPassword(String(body?.password || ''), fullUser.passwordHash)) {
+      if (!await verifyPassword(String(body?.password || ''), fullUser.passwordHash)) {
         return sendJson(res, 401, { ok: false, error: 'Current password verification required to unlink.' });
       }
       const rawRecovery = generateGuestRecoveryCode();
@@ -547,7 +547,7 @@ export async function handleApiRequest(req, res, urlObj) {
           const created = localStore.createUser({
             name: baseName,
             email,
-            passwordHash: hashPassword(randomBytes(24).toString('hex')),
+            passwordHash: await hashPassword(randomBytes(24).toString('hex')),
             avatar: 'kaelen',
           });
           if (!created.ok) throw new Error(created.error || 'create_failed');
@@ -582,7 +582,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (localStore.findUserByEmail(email)) {
         return sendJson(res, 409, { ok: false, error: 'An account with that email already exists. Please log in.' });
       }
-      const user = localStore.createUser({ email, passwordHash: hashPassword(password), name, role: 'user', avatar });
+      const user = localStore.createUser({ email, passwordHash: await hashPassword(password), name, role: 'user', avatar });
       const token = generateToken();
       const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
       localStore.createSession(user.id, token, expiresAt);
@@ -628,7 +628,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (user.suspendedAt) {
         return sendJson(res, 403, { ok: false, error: 'This account is currently suspended.' });
       }
-      if (!verifyPassword(password, user.passwordHash)) {
+      if (!await verifyPassword(password, user.passwordHash)) {
         const failure = recordLoginFailure(email);
         localStore.recordErrorLog({ level: 'warn', source: 'auth_login', message: 'Failed login attempt (invalid password)', correlationId, path: pathname });
         if (failure.locked) {
@@ -683,7 +683,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid reset payload.' });
       const consumed = localStore.consumeAuthToken('password_reset', hashToken(parsed.data.token));
       if (!consumed) return sendJson(res, 400, { ok: false, error: 'This reset link is invalid or has expired.' });
-      localStore.updateUserPassword(consumed.userId, hashPassword(parsed.data.password));
+      localStore.updateUserPassword(consumed.userId, await hashPassword(parsed.data.password));
       localStore.deleteAllUserSessions(consumed.userId);
       localStore.logAudit(consumed.userId, 'password_reset_completed', 'user', consumed.userId);
       return sendJson(res, 200, { ok: true, message: 'Your password has been updated and previous sessions were signed out.' });
@@ -771,10 +771,10 @@ export async function handleApiRequest(req, res, urlObj) {
       const parsed = schema.safeParse(body);
       if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid password input.' });
       const fullUser = localStore.findUserById(ctx.user.id);
-      if (!fullUser || !verifyPassword(parsed.data.currentPassword, fullUser.passwordHash)) {
+      if (!fullUser || !await verifyPassword(parsed.data.currentPassword, fullUser.passwordHash)) {
         return sendJson(res, 401, { ok: false, error: 'Current password is incorrect.' });
       }
-      localStore.updateUserPassword(ctx.user.id, hashPassword(parsed.data.newPassword));
+      localStore.updateUserPassword(ctx.user.id, await hashPassword(parsed.data.newPassword));
       localStore.deleteAllUserSessions(ctx.user.id);
       const nextToken = generateToken();
       const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
@@ -798,7 +798,7 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'Type DELETE to confirm.' });
       }
       if (fullUser.passwordHash) {
-        if (!body?.password || !verifyPassword(String(body.password), fullUser.passwordHash)) {
+        if (!body?.password || !await verifyPassword(String(body.password), fullUser.passwordHash)) {
           return sendJson(res, 401, { ok: false, error: 'Incorrect password.' });
         }
       }

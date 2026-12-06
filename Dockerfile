@@ -17,6 +17,7 @@ COPY --from=deps --chown=quizarena:nodejs /app/node_modules ./node_modules
 COPY --chown=quizarena:nodejs frontend ./frontend
 COPY --chown=quizarena:nodejs server ./server
 COPY --chown=quizarena:nodejs scripts ./scripts
+COPY --chown=quizarena:nodejs supabase ./supabase
 COPY --chown=quizarena:nodejs server.mjs package.json ./
 USER quizarena
 EXPOSE 3000
