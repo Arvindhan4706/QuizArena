@@ -5,7 +5,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
-    "api/index.mjs": {
+    "api/index.js": {
       "maxDuration": 30,
       "includeFiles": "{server/**,supabase/**}"
     }

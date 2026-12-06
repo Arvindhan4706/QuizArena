@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
-import vercelHandler from '../api/index.mjs';
+import vercelHandler from '../api/index.js';
 import { localStore } from '../server/db.mjs';
 import { closePostgresPool, getPool, isPostgresConfigured } from '../server/postgres.mjs';
 

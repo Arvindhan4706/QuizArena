@@ -1,17 +1,23 @@
-import { handleApiRequest } from '../server/api.mjs';
-import {
-  getServerlessSocketClientScript,
-  handleServerlessRealtimePoll,
-  handleServerlessRealtimeRpc,
-} from '../server/serverlessRealtime.mjs';
-import { runWithCloudStore } from '../server/vercelStore.mjs';
-import { logger } from '../server/logger.mjs';
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
+// Vercel Serverless Function entrypoint (CommonJS wrapper loading ESM backend)
+let depsPromise = null;
+function loadDeps() {
+  if (!depsPromise) {
+    depsPromise = Promise.all([
+      import('../server/api.mjs'),
+      import('../server/serverlessRealtime.mjs'),
+      import('../server/vercelStore.mjs'),
+      import('../server/logger.mjs'),
+    ]).then(([apiMod, rtMod, storeMod, logMod]) => ({
+      handleApiRequest: apiMod.handleApiRequest,
+      getServerlessSocketClientScript: rtMod.getServerlessSocketClientScript,
+      handleServerlessRealtimePoll: rtMod.handleServerlessRealtimePoll,
+      handleServerlessRealtimeRpc: rtMod.handleServerlessRealtimeRpc,
+      runWithCloudStore: storeMod.runWithCloudStore,
+      logger: logMod.logger,
+    }));
+  }
+  return depsPromise;
+}
 
 function applySecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -35,7 +41,7 @@ function resolveRequestUrl(req) {
   const incoming = new URL(rawUrl, `${proto}://${host}`);
   const rewrittenRoute = incoming.searchParams.get('__route');
 
-  if (rewrittenRoute && (incoming.pathname === '/api/index' || incoming.pathname === '/api/index.mjs' || incoming.pathname === '/api')) {
+  if (rewrittenRoute && (incoming.pathname === '/api/index' || incoming.pathname === '/api/index.js' || incoming.pathname === '/api')) {
     const cleanParams = new URLSearchParams(incoming.searchParams);
     cleanParams.delete('__route');
     const qs = cleanParams.toString();
@@ -47,10 +53,6 @@ function resolveRequestUrl(req) {
   return incoming;
 }
 
-/**
- * Buffers res.writeHead / res.end so PostgreSQL cloud-store commits finish
- * BEFORE Vercel freezes the serverless container upon response completion.
- */
 function createDeferredResponse(realRes) {
   let statusCode = 200;
   let headHeaders = {};
@@ -96,14 +98,24 @@ function createDeferredResponse(realRes) {
   };
 }
 
-export default async function vercelHandler(req, res) {
+module.exports = async function vercelHandler(req, res) {
+  let loggerRef = console;
   try {
+    const {
+      handleApiRequest,
+      getServerlessSocketClientScript,
+      handleServerlessRealtimePoll,
+      handleServerlessRealtimeRpc,
+      runWithCloudStore,
+      logger,
+    } = await loadDeps();
+    loggerRef = logger;
+
     applySecurityHeaders(res);
     const urlObj = resolveRequestUrl(req);
     const pathname = decodeURIComponent(urlObj.pathname).replace(/\/+$/, '') || '/';
     const method = (req.method || 'GET').toUpperCase();
 
-    // 1. Serve Serverless Socket.IO Client Shim
     if (pathname === '/socket.io/socket.io.js') {
       const script = getServerlessSocketClientScript();
       res.writeHead(200, {
@@ -115,7 +127,6 @@ export default async function vercelHandler(req, res) {
       return;
     }
 
-    // 2. Maintenance Mode Guard
     if (
       process.env.MAINTENANCE_MODE === 'true' &&
       pathname !== '/api/health' &&
@@ -129,7 +140,6 @@ export default async function vercelHandler(req, res) {
       return;
     }
 
-    // 3. Serverless Realtime Multiplayer Endpoints
     if (pathname === '/api/realtime/rpc' && method === 'POST') {
       const deferred = createDeferredResponse(res);
       await handleServerlessRealtimeRpc(req, deferred);
@@ -144,7 +154,6 @@ export default async function vercelHandler(req, res) {
       return;
     }
 
-    // 4. Standard REST API Endpoints (Hydrated & Flushed via Supabase PostgreSQL)
     if (pathname.startsWith('/api/')) {
       const deferred = createDeferredResponse(res);
       const isReadOnly = method === 'HEAD';
@@ -158,10 +167,20 @@ export default async function vercelHandler(req, res) {
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: false, error: 'Route not found.' }));
   } catch (err) {
-    logger.error('vercel_handler_error', { url: req.url, error: err?.message || String(err) });
+    if (typeof loggerRef?.error === 'function') {
+      loggerRef.error('vercel_handler_error', { url: req.url, error: err?.message || String(err) });
+    } else {
+      console.error('vercel_handler_error', err);
+    }
     if (!res.headersSent) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
     }
     res.end(JSON.stringify({ ok: false, error: 'Internal server error' }));
   }
-}
+};
+
+module.exports.config = {
+  api: {
+    bodyParser: false,
+  },
+};
