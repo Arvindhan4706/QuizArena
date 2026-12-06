@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/stitch.css?v=20261205ry" />
+  <link rel="stylesheet" href="/css/stitch.css?v=20261206i" />
 </head>
 <body class="bg-deep-charcoal text-warm-white">
   <div id="qa-header"></div>
@@ -81,31 +81,56 @@
     <section>
       <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <h2 class="font-display text-headline-lg-mobile sm:text-headline-lg font-bold text-warm-white">Four Distinct Competitive Modes</h2>
+          <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">LIVE MULTIPLAYER ENGINES</span>
+          <h2 class="mt-2 font-display text-headline-lg-mobile sm:text-headline-lg font-bold text-warm-white">Four Distinct Competitive Modes</h2>
           <p class="mt-1 text-body-md text-dark-on-surface-variant">Server-authoritative scoring, synchronized timers, and anti-cheat validation across every match.</p>
         </div>
         <a href="/modes" class="text-label-lg font-semibold text-electric-lime hover:underline">Explore mode rules →</a>
       </div>
       <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5">
-          <span class="material-symbols-outlined text-3xl text-electric-lime">bolt</span>
-          <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Speed Rush</h3>
-          <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Fastest correct answers stack combo multipliers up to 2.5x points.</p>
+        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-3xl text-electric-lime">bolt</span>
+              <span class="rounded-full bg-electric-lime/15 px-2.5 py-0.5 text-[10px] font-bold text-electric-lime">STREAK</span>
+            </div>
+            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Speed Rush</h3>
+            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Fastest correct answers stack combo multipliers up to 2.5x points.</p>
+          </div>
+          <a href="/host" class="text-label-sm font-bold text-electric-lime hover:underline">Host Speed Rush →</a>
         </article>
-        <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5">
-          <span class="material-symbols-outlined text-3xl text-muted-blue">search_insights</span>
-          <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Mystery Quest</h3>
-          <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Reveal progressive clues mid-round with small score tradeoffs before guessing.</p>
+        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-3xl text-muted-blue">search_insights</span>
+              <span class="rounded-full bg-muted-blue/15 px-2.5 py-0.5 text-[10px] font-bold text-muted-blue">CLUES</span>
+            </div>
+            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Mystery Quest</h3>
+            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Reveal progressive clues mid-round (-35 pts) before locking your guess.</p>
+          </div>
+          <a href="/host" class="text-label-sm font-bold text-muted-blue hover:underline">Host Mystery Quest →</a>
         </article>
-        <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5">
-          <span class="material-symbols-outlined text-3xl text-coral">shield</span>
-          <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Survival Arena</h3>
-          <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Every player starts with 3 lives. Mistakes drain hearts until last player stands.</p>
+        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-3xl text-coral">shield</span>
+              <span class="rounded-full bg-coral/15 px-2.5 py-0.5 text-[10px] font-bold text-coral">SURVIVAL</span>
+            </div>
+            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Survival Arena</h3>
+            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Every player starts with 3 lives. Mistakes drain hearts until last player stands.</p>
+          </div>
+          <a href="/host" class="text-label-sm font-bold text-coral hover:underline">Host Survival →</a>
         </article>
-        <article class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5">
-          <span class="material-symbols-outlined text-3xl text-amber">groups</span>
-          <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Team Clash</h3>
-          <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Auto-balanced Crimson vs Cobalt squads compete with synchronized team streaks.</p>
+        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-3xl text-amber">groups</span>
+              <span class="rounded-full bg-amber/15 px-2.5 py-0.5 text-[10px] font-bold text-amber">SQUADS</span>
+            </div>
+            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Team Clash</h3>
+            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Auto-balanced Crimson vs Cobalt squads compete with synchronized team streaks.</p>
+          </div>
+          <a href="/host" class="text-label-sm font-bold text-amber hover:underline">Host Team Clash →</a>
         </article>
       </div>
     </section>
@@ -139,8 +164,8 @@
     </section>
   </main>
   <div id="qa-footer"></div>
-  <script src="/js/app.js?v=20261205ry"></script>
-  <script src="/js/pages.js?v=20261205ry"></script>
+  <script src="/js/app.js?v=20261206i"></script>
+  <script src="/js/pages.js?v=20261206i"></script>
   <script>document.addEventListener('DOMContentLoaded', () => QA.mountChrome({ active: 'home' }));</script>
 </body>
 </html>

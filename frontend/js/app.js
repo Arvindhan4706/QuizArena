@@ -988,11 +988,10 @@
         <header id="yf-main-header" class="yf-topbar ${isStudio ? 'yf-studio-pill text-light-on-surface' : 'text-warm-white'}">
           <div class="yf-topbar-inner">
             <!-- Left: Brand Identity -->
-            <a href="/" class="yf-brand-link group shrink-0">
+            <a href="/" aria-label="Andzee Home" class="yf-brand-link group shrink-0">
               <span class="yf-brand-emblem">
-                <span class="material-symbols-outlined text-[20px]">bolt</span>
+                <img src="/images/stitch/andzee-header-logo.png?v=20261206g" alt="Andzee" style="width:100%;height:100%;object-fit:contain;" />
               </span>
-              <span class="yf-brand-wordmark ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">ANDZEE</span>
             </a>
 
             <!-- Center: Clean Borderless Navigation -->
@@ -1256,7 +1255,7 @@
             <div class="yf-footer-4col">
               <div class="space-y-3">
                 <a href="/" class="inline-flex items-center gap-2.5 font-display text-title-lg font-bold uppercase tracking-widest ${isStudio ? 'text-light-on-surface' : 'text-warm-white'}">
-                  <span class="yf-brand-emblem" style="width:32px;height:32px;border-radius:9px;"><span class="material-symbols-outlined text-[18px]">bolt</span></span>
+                  <span class="yf-brand-emblem" style="width:48px;height:44px;"><img src="/images/stitch/andzee-header-logo.png?v=20261206g" alt="Andzee" style="width:100%;height:100%;object-fit:contain;" /></span>
                   Andzee
                 </a>
                 <p class="text-body-md leading-relaxed opacity-85">Open-source real-time multiplayer quiz platform engineered for low-latency classrooms, clubs, and live arenas.</p>

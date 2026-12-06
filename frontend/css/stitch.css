@@ -3632,11 +3632,11 @@ main.space-y-12 > :not([hidden]) ~ :not([hidden]) {
   max-width: 80rem;
   margin: 20px auto 0;
   border-radius: 16px;
-  background: rgb(var(--qa-deep-rgb) / 0.8);
+  background: linear-gradient(180deg, rgb(var(--qa-surface-rgb) / 0.94), rgb(var(--qa-deep-rgb) / 0.92));
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgb(var(--qa-accent-rgb) / 0.34);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52), 0 0 28px rgb(var(--qa-accent-rgb) / 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 .yf-topbar::after {
@@ -3645,14 +3645,14 @@ main.space-y-12 > :not([hidden]) ~ :not([hidden]) {
   left: 20px;
   right: 20px;
   bottom: -1px;
-  height: 1px;
+  height: 2px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 5%, rgb(var(--qa-accent-rgb) / 0.42) 35%, rgb(var(--qa-secondary-rgb) / 0.42) 65%, transparent 95%);
+  background: linear-gradient(90deg, transparent 5%, rgb(var(--qa-accent-rgb) / 0.72) 35%, rgb(var(--qa-secondary-rgb) / 0.72) 65%, transparent 95%);
 }
 .yf-topbar.yf-scrolled {
-  background: rgb(var(--qa-deep-rgb) / 0.94);
-  border-color: rgb(var(--qa-accent-rgb) / 0.22);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65);
+  background: rgb(var(--qa-surface-rgb) / 0.96);
+  border-color: rgb(var(--qa-accent-rgb) / 0.45);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68), 0 0 32px rgb(var(--qa-accent-rgb) / 0.16);
 }
 .yf-topbar.yf-studio-pill,
 [data-appearance="light"] .yf-topbar {
@@ -4230,4 +4230,39 @@ main.space-y-12 > :not([hidden]) ~ :not([hidden]) {
 .yf-studio-pill .yf-menu-divider {
   border-color: #e2e8f0;
   background: #e2e8f0;
+}
+
+/* Remove glow, border, and background box from brand logo & enlarge header logo */
+.yf-brand-emblem {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+.yf-brand-emblem::before {
+  display: none !important;
+}
+.yf-brand-link:hover .yf-brand-emblem {
+  box-shadow: none !important;
+}
+#yf-main-header .yf-topbar-inner {
+  height: 84px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+#yf-main-header .yf-brand-emblem {
+  width: 64px;
+  height: 60px;
+}
+@media (min-width: 640px) {
+  #yf-main-header .yf-topbar-inner {
+    height: 96px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  #yf-main-header .yf-brand-emblem {
+    width: 76px;
+    height: 70px;
+  }
 }
