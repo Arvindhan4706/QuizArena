@@ -20,10 +20,6 @@
       "destination": "/api/index?__route=/socket.io/socket.io.js"
     },
     {
-      "source": "/api/((?!index$).*)",
-      "destination": "/api/index?__route=/api/$1"
-    },
-    {
       "source": "/room/:code",
       "destination": "/room.html"
     },
