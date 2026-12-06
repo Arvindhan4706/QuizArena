@@ -1,5 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "",
+  "outputDirectory": "frontend",
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
@@ -24,19 +26,11 @@
     },
     {
       "source": "/room/:code",
-      "destination": "/frontend/room.html"
+      "destination": "/room.html"
     },
     {
       "source": "/history/:id",
-      "destination": "/frontend/history.html"
-    },
-    {
-      "source": "/",
-      "destination": "/frontend/index.html"
-    },
-    {
-      "source": "/((?!api/|frontend/|socket\\.io/).*)",
-      "destination": "/frontend/$1"
+      "destination": "/history.html"
     }
   ]
 }
