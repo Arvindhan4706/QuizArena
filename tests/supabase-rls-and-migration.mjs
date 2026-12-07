@@ -203,8 +203,8 @@ async function main() {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`INSERT INTO profiles (id, email, name, role) VALUES ($1, $2, 'RLSA', 'user') ON CONFLICT (id) DO NOTHING`, [aId, aliceEmail]);
-      await client.query(`INSERT INTO profiles (id, email, name, role) VALUES ($1, $2, 'RLSB', 'user') ON CONFLICT (id) DO NOTHING`, [bId, bobEmail]);
+      await client.query(`INSERT INTO profiles (id, email, nickname, name, role) VALUES ($1, $2, 'RLSA', 'RLSA', 'user') ON CONFLICT (id) DO NOTHING`, [aId, aliceEmail]);
+      await client.query(`INSERT INTO profiles (id, email, nickname, name, role) VALUES ($1, $2, 'RLSB', 'RLSB', 'user') ON CONFLICT (id) DO NOTHING`, [bId, bobEmail]);
       await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [bId]);
       const leakedProfile = await client.query(`SELECT id FROM profiles WHERE id = $1`, [aId]);
       assert.equal(leakedProfile.rowCount, 0, 'RLS must prevent Bob from reading Alice private login profile');
