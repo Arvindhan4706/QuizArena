@@ -19,6 +19,8 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Dependency vulnerability scan
+        run: pnpm audit --audit-level=high
       - name: Syntax check all JS/MJS files
         run: |
           for f in server.mjs server/*.mjs server/modes/*.mjs scripts/*.mjs frontend/js/*.js tests/*.mjs; do
