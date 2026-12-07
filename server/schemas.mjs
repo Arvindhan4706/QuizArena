@@ -7,6 +7,7 @@ export const questionSchema = z.object({
   prompt: z.string().trim().min(1).max(700),
   options: z.array(optionSchema).min(2).max(6),
   correctIndex: z.number().int().min(0),
+  correctIndices: z.array(z.number().int().min(0)).min(1).optional(),
   explanation: z.string().max(1000).optional().default(''),
   hints: z.array(z.string().max(280)).max(5).optional().default([]),
   timeLimit: z.number().int().min(5).max(120),

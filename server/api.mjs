@@ -192,6 +192,7 @@ const quizQuestionSchema = z.object({
   prompt: z.string().trim().min(1, 'Question prompt cannot be empty'),
   options: z.array(z.string().trim().min(1)).min(2).max(6),
   correctIndex: z.number().int().min(0),
+  correctIndices: z.array(z.number().int().min(0)).min(1).optional(),
   explanation: z.string().optional(),
   hints: z.array(z.string()).optional(),
   timeLimit: z.number().int().min(5).max(120).default(20),
@@ -199,15 +200,18 @@ const quizQuestionSchema = z.object({
   mediaUrl: z
     .string()
     .trim()
-    .max(500)
-    .refine((v) => !v || /^https?:\/\//i.test(v) || v.startsWith('/'), 'Media URL must start with https://, http://, or /')
+    .max(750000)
+    .refine(
+      (v) => !v || /^https?:\/\//i.test(v) || v.startsWith('/') || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v),
+      'Media URL must start with https://, http://, /, or be a valid image data URL'
+    )
     .optional(),
 });
 
 const quizSaveSchema = z.object({
   id: z.string().optional(),
   title: z.string().trim().min(2, 'Title must be at least 2 characters').max(180),
-  description: z.string().max(500).optional(),
+  description: z.string().max(2000).optional(),
   subject: z.string().min(1),
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   questions: z.array(quizQuestionSchema).min(1, 'Add at least one question to save'),

@@ -193,8 +193,10 @@
             </div>
             <div>
               ${isUploadMode ? `
-                <label for="q-media-file" class="block text-label-md font-semibold text-light-on-surface">Upload Image (PNG/JPG/WebP, max 500KB)</label>
-                <input id="q-media-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface-bright px-3 py-1.5 text-body-md" />
+                <div id="q-media-dropzone" class="rounded-lg border-2 border-dashed border-light-outline-variant bg-light-surface-bright p-3 text-center transition-colors">
+                  <label for="q-media-file" class="block cursor-pointer text-label-md font-semibold text-light-on-surface">Drag &amp; drop image here or click to upload (PNG/JPG/WebP, max 500KB)</label>
+                  <input id="q-media-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-2 w-full text-body-sm" />
+                </div>
               ` : `
                 <label for="q-media-url" class="block text-label-md font-semibold text-light-on-surface">HTTPS Image URL</label>
                 <input id="q-media-url" type="url" value="${esc(q.mediaUrl || '')}" ${q.mediaType === 'none' ? 'disabled' : ''} placeholder="https://example.com/diagram.png" class="mt-1 w-full rounded-lg border border-light-outline-variant bg-light-surface-bright px-3 py-2 text-body-md disabled:opacity-50" />
@@ -205,16 +207,19 @@
 
           <div>
             <div class="flex items-center justify-between">
-              <span class="text-label-lg font-semibold text-light-on-surface">Answer Choices (select the correct one)</span>
+              <span class="text-label-lg font-semibold text-light-on-surface">Answer Choices (select one or more correct)</span>
               <span class="text-label-sm text-light-on-surface-variant">At least 2 options required</span>
             </div>
             <div class="mt-2 grid sm:grid-cols-2 gap-3">
-              ${q.options.map((opt, oi) => `
-                <div class="flex items-center gap-2 rounded-lg border p-2.5 ${q.correctIndex === oi ? 'border-light-primary bg-light-primary-container/35' : 'border-light-outline-variant bg-light-surface-bright'}">
-                  <input type="radio" name="correct-opt" value="${oi}" ${q.correctIndex === oi ? 'checked' : ''} aria-label="Mark option ${oi + 1} as correct" class="h-4 w-4 accent-[#4B6700]" />
+              ${q.options.map((opt, oi) => {
+                const selectedSet = Array.isArray(q.correctIndices) && q.correctIndices.length ? q.correctIndices : [q.correctIndex];
+                const isChecked = selectedSet.includes(oi);
+                return `
+                <div class="flex items-center gap-2 rounded-lg border p-2.5 ${isChecked ? 'border-light-primary bg-light-primary-container/35' : 'border-light-outline-variant bg-light-surface-bright'}">
+                  <input type="checkbox" name="correct-opt" value="${oi}" ${isChecked ? 'checked' : ''} aria-label="Mark option ${oi + 1} as correct" class="h-4 w-4 accent-[#4B6700]" />
                   <input type="text" data-opt-idx="${oi}" value="${esc(opt)}" placeholder="Option ${oi + 1}${oi < 2 ? ' *' : ' (optional)'}" class="flex-1 bg-transparent text-body-md text-light-on-surface focus:outline-none" />
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           </div>
 
@@ -242,23 +247,33 @@
       const urlInput = editorEl.querySelector('#q-media-url');
       if (urlInput) urlInput.onchange = (e) => { q.mediaUrl = e.target.value.trim(); saveLocalDraft(); renderAll(); };
       const fileInput = editorEl.querySelector('#q-media-file');
+      const dropzone = editorEl.querySelector('#q-media-dropzone');
+      const handleImageFile = (file) => {
+        if (!file) return;
+        if (file.size > 500 * 1024) {
+          toast('Image must be 500 KB or smaller.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          q.mediaType = 'image';
+          q.mediaUrl = String(reader.result || '');
+          saveLocalDraft();
+          renderAll();
+          toast('Image uploaded to question!', 'success');
+        };
+        reader.readAsDataURL(file);
+      };
       if (fileInput) {
-        fileInput.onchange = (e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          if (file.size > 500 * 1024) {
-            toast('Image must be 500 KB or smaller.', 'error');
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = () => {
-            q.mediaType = 'image';
-            q.mediaUrl = String(reader.result || '');
-            saveLocalDraft();
-            renderAll();
-            toast('Image uploaded to question!', 'success');
-          };
-          reader.readAsDataURL(file);
+        fileInput.onchange = (e) => handleImageFile(e.target.files?.[0]);
+      }
+      if (dropzone) {
+        dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('border-light-primary', 'bg-light-primary-container/20'); };
+        dropzone.ondragleave = () => { dropzone.classList.remove('border-light-primary', 'bg-light-primary-container/20'); };
+        dropzone.ondrop = (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-light-primary', 'bg-light-primary-container/20');
+          handleImageFile(e.dataTransfer?.files?.[0]);
         };
       }
       const clearMediaBtn = editorEl.querySelector('#q-media-clear');
@@ -271,7 +286,18 @@
         saveLocalDraft();
       };
       editorEl.querySelectorAll('input[name="correct-opt"]').forEach((r) => {
-        r.onchange = () => { q.correctIndex = Number(r.value); saveLocalDraft(); renderAll(); };
+        r.onchange = () => {
+          const checked = [...editorEl.querySelectorAll('input[name="correct-opt"]:checked')].map((el) => Number(el.value));
+          if (checked.length === 0) {
+            r.checked = true;
+            toast('Select at least one correct option.', 'warn');
+            return;
+          }
+          q.correctIndices = checked;
+          q.correctIndex = checked[0];
+          saveLocalDraft();
+          renderAll();
+        };
       });
       editorEl.querySelectorAll('[data-opt-idx]').forEach((inp) => {
         inp.oninput = () => {
