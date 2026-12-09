@@ -1,0 +1,21 @@
+prompt,option1,option2,option3,option4,correctIndex,explanation,timeLimit
+"What is the capital of France?","Berlin","Madrid","Paris","Rome",2,"Paris is the capital city of France.",20
+"Which planet is closest to the Sun?","Mercury","Venus","Earth","Mars",0,"Mercury is the innermost planet in our solar system.",15
+"What is the chemical symbol for Gold?","Ag","Au","Gd","Go",1,"Au comes from the Latin word aurum.",20
+"Who wrote Romeo and Juliet?","Charles Dickens","William Shakespeare","Mark Twain","Jane Austen",1,"William Shakespeare wrote Romeo and Juliet around 1595.",20
+"What is the largest ocean on Earth?","Atlantic Ocean","Indian Ocean","Pacific Ocean","Arctic Ocean",2,"The Pacific Ocean covers more than 30% of Earth's surface.",20
+"How many continents are there on Earth?","5","6","7","8",2,"There are 7 continents: Africa, Antarctica, Asia, Australia, Europe, North America, and South America.",15
+"What is the square root of 144?","10","11","12","14",2,"12 multiplied by 12 equals 144.",15
+"Which gas do plants absorb from the atmosphere for photosynthesis?","Oxygen","Nitrogen","Carbon Dioxide","Hydrogen",2,"Plants absorb carbon dioxide and release oxygen during photosynthesis.",20
+"In which year did humans first land on the Moon?","1965","1969","1972","1975",1,"Apollo 11 landed on the Moon on July 20, 1969.",20
+"What is the hardest natural substance on Earth?","Gold","Iron","Diamond","Quartz",2,"Diamond ranks 10 on the Mohs hardness scale.",15
+"Which programming language is primarily used for styling web pages?","HTML","CSS","Python","SQL",1,"CSS (Cascading Style Sheets) controls the visual styling of web pages.",15
+"What is the boiling point of water at standard sea-level pressure?","90°C","95°C","100°C","110°C",2,"Water boils at 100°C (212°F) at 1 atmosphere of pressure.",15
+"Which organ in the human body pumps blood?","Liver","Lungs","Heart","Kidney",2,"The heart pumps blood throughout the circulatory system.",15
+"What is the largest planet in our solar system?","Saturn","Jupiter","Neptune","Uranus",1,"Jupiter is the largest planet in the solar system.",20
+"Which country is known as the Land of the Rising Sun?","China","South Korea","Japan","Thailand",2,"Japan is traditionally called the Land of the Rising Sun.",20
+"How many sides does a hexagon have?","5","6","7","8",1,"A hexagon is a six-sided polygon.",15
+"What does HTTP stand for?","HyperText Transfer Protocol","High Transfer Text Program","Hyperlink Text Transport Process","Host Transfer Terminal Protocol",0,"HTTP stands for HyperText Transfer Protocol.",20
+"Which element has the atomic number 1?","Helium","Oxygen","Hydrogen","Carbon",2,"Hydrogen has 1 proton, giving it atomic number 1.",15
+"Who painted the Mona Lisa?","Vincent van Gogh","Pablo Picasso","Leonardo da Vinci","Claude Monet",2,"Leonardo da Vinci painted the Mona Lisa in the early 16th century.",20
+"What is the fastest land animal?","Lion","Cheetah","Gazelle","Leopard",1,"The cheetah can reach speeds up to 100-120 km/h in short bursts.",15

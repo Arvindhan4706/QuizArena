@@ -40,6 +40,9 @@ export function isServerlessRuntime() {
 }
 
 export function getRuntimeDataDir() {
+  if (process.env.ANDZEE_DATA_DIR?.trim()) {
+    return path.resolve(process.env.ANDZEE_DATA_DIR.trim());
+  }
   return isServerlessRuntime()
     ? path.join(os.tmpdir(), 'quizarena-data')
     : path.resolve(process.cwd(), 'data');

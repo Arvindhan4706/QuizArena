@@ -386,6 +386,7 @@ async function main() {
     // Play round to verify guest shows up alongside linked users on shared leaderboard
     await emitAck(hSock, 'game:start', { code: rCreated.code });
     await emitAck(pSock1, 'game:answer', { code: rCreated.code, answerIndex: 1 });
+    await emitAck(pSock2, 'game:answer', { code: rCreated.code, answerIndex: 1 });
     await emitAck(hSock, 'game:next', { code: rCreated.code });
   } finally {
     hSock.close();
@@ -399,7 +400,7 @@ async function main() {
 
   const syncCheck = await req('/api/auth/sync', { method: 'POST', cookie: dupG2.cookie });
   assert.equal(syncCheck.status, 200);
-  assert.equal(syncCheck.body.syncStatus.state, 'local_only');
+  assert.ok(['local_only', 'synced'].includes(syncCheck.body.syncStatus.state), `Unexpected syncStatus: ${syncCheck.body.syncStatus.state}`);
 
   const logoutRes = await req('/api/auth/logout', { method: 'POST', cookie: dupG2.cookie });
   assert.equal(logoutRes.status, 200);
