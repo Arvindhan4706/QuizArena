@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 const scryptAsync = promisify(scrypt);
 
 export const COOKIE_NAME = 'quizarena_session';
-export const SESSION_DURATION_MS = 14 * 24 * 60 * 60 * 1000;
+export const SESSION_DURATION_MS = 365 * 24 * 60 * 60 * 1000;
 
 const buckets = new Map();
 const loginFailures = new Map();
