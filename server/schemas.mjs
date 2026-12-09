@@ -12,7 +12,7 @@ export const questionSchema = z.object({
   hints: z.array(z.string().max(280)).max(5).optional().default([]),
   timeLimit: z.number().int().min(5).max(120),
   mediaType: z.enum(['none', 'image', 'audio', 'video']).optional().default('none'),
-  mediaUrl: z.string().max(750000).optional(),
+  mediaUrl: z.string().max(1500000).optional(),
 }).refine((q) => q.correctIndex < q.options.length, {
   message: 'The correct choice must be one of the available options.',
 });

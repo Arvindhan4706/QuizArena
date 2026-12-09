@@ -194,7 +194,7 @@
             <div>
               ${isUploadMode ? `
                 <div id="q-media-dropzone" class="rounded-lg border-2 border-dashed border-light-outline-variant bg-light-surface-bright p-3 text-center transition-colors">
-                  <label for="q-media-file" class="block cursor-pointer text-label-md font-semibold text-light-on-surface">Drag &amp; drop image here or click to upload (PNG/JPG/WebP, max 500KB)</label>
+                  <label for="q-media-file" class="block cursor-pointer text-label-md font-semibold text-light-on-surface">Drag &amp; drop image here or click to upload (PNG/JPG/WebP, max 1MB)</label>
                   <input id="q-media-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-2 w-full text-body-sm" />
                 </div>
               ` : `
@@ -250,8 +250,8 @@
       const dropzone = editorEl.querySelector('#q-media-dropzone');
       const handleImageFile = (file) => {
         if (!file) return;
-        if (file.size > 500 * 1024) {
-          toast('Image must be 500 KB or smaller.', 'error');
+        if (file.size > 1024 * 1024) {
+          toast('Image must be 1 MB or smaller.', 'error');
           return;
         }
         const reader = new FileReader();
@@ -545,7 +545,9 @@
       hostBtn.disabled = false;
 
       if (!res.ok) {
-        statusEl.textContent = res.error || 'Could not save quiz.';
+        const msg = res.error || 'Could not save quiz.';
+        statusEl.textContent = msg;
+        toast(msg, 'error');
         return;
       }
 

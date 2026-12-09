@@ -200,7 +200,7 @@ const quizQuestionSchema = z.object({
   mediaUrl: z
     .string()
     .trim()
-    .max(750000)
+    .max(1500000)
     .refine(
       (v) => !v || /^https?:\/\//i.test(v) || v.startsWith('/') || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v),
       'Media URL must start with https://, http://, /, or be a valid image data URL'
