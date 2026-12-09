@@ -23,6 +23,7 @@ import { getAppBaseUrl, validateEnvironment } from './env.mjs';
 import { flushPendingPostgresSync, getDatabaseResourceTelemetry, getUserSyncStatus, syncUserProgressionToPostgres } from './postgres.mjs';
 import { getServerCapacityTelemetry } from './telemetry.mjs';
 import { getAntiCheatTelemetry } from './antiCheat.mjs';
+import { handleServerlessRealtimePoll, handleServerlessRealtimeRpc } from './serverlessRealtime.mjs';
 import { logger } from './logger.mjs';
 
 const pendingSyncTimer = setInterval(() => {
@@ -249,6 +250,14 @@ export async function handleApiRequest(req, res, urlObj) {
   }
 
   try {
+    // Serverless Realtime RPC & Poll (works identically on Vercel & Node)
+    if (pathname === '/api/realtime/rpc' && method === 'POST') {
+      return await handleServerlessRealtimeRpc(req, res);
+    }
+    if (pathname === '/api/realtime/poll' && method === 'GET') {
+      return await handleServerlessRealtimePoll(req, res, urlObj);
+    }
+
     // Health & Resource Telemetry
     if (pathname === '/api/health' && method === 'GET') {
       const telemetry = await getDatabaseResourceTelemetry();
