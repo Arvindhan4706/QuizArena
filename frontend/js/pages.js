@@ -418,6 +418,16 @@
           btn.disabled = true;
           btn.textContent = 'Allocating Server Room...';
           const socket = window.io({ transports: ['websocket', 'polling'] });
+          let settled = false;
+          const launchTimer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            errEl.classList.remove('hidden');
+            errEl.textContent = 'Room allocation timed out. Please try again.';
+            btn.disabled = false;
+            btn.textContent = 'Launch Live Room PIN';
+            try { socket.disconnect(); } catch {}
+          }, 22000);
           socket.on('connect', () => {
             socket.emit('room:create', {
               quizId: selectedQuizId,
@@ -428,6 +438,9 @@
               randomizeOptions,
               randomizeQuestions,
             }, (ack) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(launchTimer);
               if (!ack?.ok) {
                 errEl.classList.remove('hidden');
                 errEl.textContent = ack?.error || 'Could not create room.';
@@ -442,6 +455,9 @@
             });
           });
           socket.on('connect_error', () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(launchTimer);
             errEl.classList.remove('hidden');
             errEl.textContent = 'Socket connection error. Refresh and retry.';
             btn.disabled = false;

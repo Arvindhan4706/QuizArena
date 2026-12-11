@@ -360,12 +360,12 @@ export async function handleApiRequest(req, res, urlObj) {
       const parsed = schema.safeParse(body);
       if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid guest profile input.' });
 
-      const existingCtx = getSessionContext(req);
+      const existingCtx = (await resolveAuthenticatedUser(req, res));
       if (existingCtx) {
         const nextNick = parsed.data.nickname || existingCtx.user.nickname;
         const nextAvatar = parsed.data.avatar || existingCtx.user.avatar;
         localStore.updateUserProfile(existingCtx.user.id, { nickname: nextNick, name: nextNick, avatar: nextAvatar });
-        const refreshed = getSessionContext(req);
+        const refreshed = (await resolveAuthenticatedUser(req, res));
         syncUserProgressionToPostgres(localStore.findUserById(existingCtx.user.id), localStore.getUserProfile(existingCtx.user.id), localStore.getUserAchievements(existingCtx.user.id)).catch(() => {});
         return sendJson(res, 200, { ok: true, restored: true, user: refreshed?.user || existingCtx.user });
       }
@@ -431,7 +431,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/guest/rotate' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'No active player session.' });
       const nextRecovery = generateGuestRecoveryCode();
       const rotated = localStore.rotateGuestCredential(ctx.user.id, hashToken(nextRecovery));
@@ -452,7 +452,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/link-account' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Create or load a player session first.' });
       const body = await readJson(req);
       const email = String(body?.email || '').trim().toLowerCase();
@@ -531,7 +531,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/unlink-account' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const fullUser = localStore.findUserById(ctx.user.id);
       if (!fullUser || !fullUser.accountLinked || !fullUser.passwordHash) {
@@ -561,7 +561,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/sync' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const result = await syncUserProgressionToPostgres(
         localStore.findUserById(ctx.user.id),
@@ -685,9 +685,35 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 409, { ok: false, error: 'An account with that email already exists. Please log in.' });
       }
       const user = localStore.createUser({ email, passwordHash: await hashPassword(password), name, role: 'user', avatar });
-      const token = generateToken();
-      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-      localStore.createSession(user.id, token, expiresAt);
+      let setCookieHeader = null;
+      if (isSupabaseAuthConfigured()) {
+        const admin = createAdminSupabaseClient();
+        const anon = createAnonSupabaseClient();
+        if (admin && anon) {
+          const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+          if (created?.user) {
+            const { data: signedIn } = await anon.auth.signInWithPassword({ email, password });
+            if (signedIn?.session) {
+              await upsertAuthIdentityMapping({
+                appUserId: user.id,
+                supabaseAuthId: created.user.id,
+                email,
+                provider: 'email',
+                migrationStatus: 'migrated',
+              });
+              user.passwordHash = null;
+              localStore.save();
+              setCookieHeader = buildSupabaseSessionCookies(signedIn.session, isSecureRequest(req));
+            }
+          }
+        }
+      }
+      if (!setCookieHeader) {
+        const token = generateToken();
+        const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
+        localStore.createSession(user.id, token, expiresAt);
+        setCookieHeader = setSessionCookieHeader(token, expiresAt, req);
+      }
 
       const rawVerifyToken = generateToken();
       localStore.createAuthToken({
@@ -706,7 +732,7 @@ export async function handleApiRequest(req, res, urlObj) {
           ok: true,
           user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar, emailVerified: false, onboardingCompleted: false },
         },
-        { 'Set-Cookie': setSessionCookieHeader(token, expiresAt, req) }
+        { 'Set-Cookie': setCookieHeader }
       );
     }
 
@@ -792,7 +818,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/logout' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (ctx) localStore.deleteSession(ctx.token);
       const cookies = [clearSessionCookieHeader(req), ...clearSupabaseSessionCookies(isSecureRequest(req))];
       return sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookies });
@@ -845,7 +871,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/resend-verification' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Sign in required.' });
       if (ctx.user.emailVerified) return sendJson(res, 200, { ok: true, message: 'Email address is already verified.' });
       const cooldown = checkRateLimit(`resend-verify:${ctx.user.id}`, 1, 60_000);
@@ -857,7 +883,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/sessions') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       if (method === 'GET') return sendJson(res, 200, { ok: true, sessions: localStore.listUserSessions(ctx.user.id) });
       if (method === 'DELETE') {
@@ -873,7 +899,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/profile' && method === 'PATCH') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       const schema = z.object({
@@ -893,12 +919,12 @@ export async function handleApiRequest(req, res, urlObj) {
       if (parsed.data.onboardingCompleted && !updated.analyticsOptOut) localStore.recordAnalyticsEvent({ event: 'onboarding_completed', role: updated.role });
       return sendJson(res, 200, {
         ok: true,
-        user: getSessionContext(req)?.user || { id: updated.id, nickname: updated.nickname || updated.name, name: updated.name, avatar: updated.avatar, onboardingCompleted: Boolean(updated.onboardingCompleted), analyticsOptOut: Boolean(updated.analyticsOptOut) },
+        user: (await resolveAuthenticatedUser(req, res))?.user || { id: updated.id, nickname: updated.nickname || updated.name, name: updated.name, avatar: updated.avatar, onboardingCompleted: Boolean(updated.onboardingCompleted), analyticsOptOut: Boolean(updated.analyticsOptOut) },
       });
     }
 
     if (pathname === '/api/auth/change-password' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       const schema = z.object({
@@ -931,7 +957,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/delete' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       const fullUser = localStore.findUserById(ctx.user.id);
@@ -953,7 +979,7 @@ export async function handleApiRequest(req, res, urlObj) {
     // --- QUIZZES ---
     if (pathname === '/api/quizzes') {
       if (method === 'GET') {
-        const ctx = getSessionContext(req);
+        const ctx = (await resolveAuthenticatedUser(req, res));
         const limit = Math.min(50, Math.max(1, Number(urlObj.searchParams.get('limit') || 20)));
         const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
         if (!ctx) return sendJson(res, 200, { ok: true, quizzes: [], pagination: { page: 1, limit, total: 0, totalPages: 0 } });
@@ -970,7 +996,7 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 200, { ok: true, quizzes: paged, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
       }
       if (method === 'POST') {
-        const ctx = getSessionContext(req);
+        const ctx = (await resolveAuthenticatedUser(req, res));
         if (!ctx) return sendJson(res, 401, { ok: false, error: 'Authentication required: Log in to save quizzes.' });
         if (process.env.REQUIRE_EMAIL_VERIFICATION === 'true' && !ctx.user.emailVerified) {
           return sendJson(res, 403, { ok: false, error: 'Please verify your email before authoring quizzes.' });
@@ -998,7 +1024,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/quizzes/import' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Authentication required' });
       const body = await readJson(req);
       const schema = z.object({
@@ -1027,7 +1053,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const quizExportMatch = pathname.match(/^\/api\/quizzes\/([^/]+)\/export$/);
     if (quizExportMatch && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const qid = decodeURIComponent(quizExportMatch[1]);
       const quiz = localStore.getQuizById(qid);
@@ -1059,7 +1085,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const quizVersionsMatch = pathname.match(/^\/api\/quizzes\/([^/]+)\/versions$/);
     if (quizVersionsMatch) {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const quizId = decodeURIComponent(quizVersionsMatch[1]);
       if (method === 'GET') {
@@ -1075,7 +1101,7 @@ export async function handleApiRequest(req, res, urlObj) {
     const quizByIdMatch = pathname.match(/^\/api\/quizzes\/([^/]+)$/);
     if (quizByIdMatch) {
       const quizId = decodeURIComponent(quizByIdMatch[1]);
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (method === 'GET') {
         const quiz = localStore.getQuizById(quizId);
         if (!quiz) return sendJson(res, 404, { ok: false, error: 'Quiz not found' });
@@ -1113,7 +1139,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     // --- QUALITY ANALYZER (LOCAL DETERMINISTIC) ---
     if (pathname === '/api/ai/analyze' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       const qs = Array.isArray(body?.questions) ? body.questions : [];
@@ -1139,7 +1165,7 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 405, { ok: false, error: 'Match history is recorded strictly by the authoritative game server.' });
       }
       if (method === 'GET') {
-        const ctx = getSessionContext(req);
+        const ctx = (await resolveAuthenticatedUser(req, res));
         if (!ctx) return sendJson(res, 401, { ok: false, error: 'Sign in required' });
         const limit = Math.min(50, Math.max(1, Number(urlObj.searchParams.get('limit') || 15)));
         return sendJson(res, 200, { ok: true, games: localStore.getGamesForUser(ctx.user.id, limit) });
@@ -1148,7 +1174,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const histMatch = pathname.match(/^\/api\/history\/([^/]+)$/);
     if (histMatch && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Please log in' });
       const details = localStore.getGameDetails(decodeURIComponent(histMatch[1]));
       if (!details) return sendJson(res, 404, { ok: false, error: 'Game not found' });
@@ -1168,13 +1194,13 @@ export async function handleApiRequest(req, res, urlObj) {
 
     // --- ECOSYSTEM: CHALLENGES, SOCIAL, TOURNAMENTS ---
     if (pathname === '/api/challenges' && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Sign in required' });
       return sendJson(res, 200, { ok: true, challenges: localStore.getUserChallenges(ctx.user.id) });
     }
 
     if (pathname === '/api/social/friends') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       if (method === 'GET') return sendJson(res, 200, { ok: true, ...localStore.getSocialGraph(ctx.user.id) });
       const body = await readJson(req);
@@ -1189,7 +1215,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/social/clans' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       if (body?.action === 'join') {
@@ -1208,7 +1234,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/tournaments') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (method === 'GET') {
         return sendJson(res, 200, { ok: true, tournaments: localStore.listTournaments(ctx?.user?.id || null) });
       }
@@ -1241,7 +1267,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     // --- CLASSROOMS ---
     if (pathname === '/api/classrooms') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       if (method === 'GET') {
         const classes = localStore.getClassroomsForEducator(ctx.user.id).map((c) => ({
@@ -1269,7 +1295,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsSingleMatch = pathname.match(/^\/api\/classrooms\/([^/]+)$/);
     if (clsSingleMatch && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const cid = decodeURIComponent(clsSingleMatch[1]);
       const classroom = localStore.data.classrooms.find((c) => c.id === cid);
@@ -1280,7 +1306,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/classrooms/join' && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       const resJ = localStore.joinClassroom(ctx.user.id, body?.code);
@@ -1289,7 +1315,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsAnalyticsMatch = pathname.match(/^\/api\/classrooms\/([^/]+)\/analytics$/);
     if (clsAnalyticsMatch && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const resA = localStore.getClassroomAnalytics(decodeURIComponent(clsAnalyticsMatch[1]), ctx.user.id);
       return resA.ok ? sendJson(res, 200, resA) : sendJson(res, 403, resA);
@@ -1297,7 +1323,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsExportMatch = pathname.match(/^\/api\/classrooms\/([^/]+)\/export$/);
     if (clsExportMatch && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const cid = decodeURIComponent(clsExportMatch[1]);
       const resA = localStore.getClassroomAnalytics(cid, ctx.user.id);
@@ -1310,7 +1336,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsAssignMatch = pathname.match(/^\/api\/classrooms\/([^/]+)\/assignments$/);
     if (clsAssignMatch) {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const cid = decodeURIComponent(clsAssignMatch[1]);
       if (method === 'GET') {
@@ -1326,7 +1352,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsAttemptMatch = pathname.match(/^\/api\/classrooms\/([^/]+)\/assignments\/([^/]+)\/attempt$/);
     if (clsAttemptMatch && method === 'POST') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const body = await readJson(req);
       const r = localStore.submitClassroomAssignmentAttempt({
@@ -1340,7 +1366,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsAssignCloseMatch = pathname.match(/^\/api\/classrooms\/([^/]+)\/assignments\/([^/]+)$/);
     if (clsAssignCloseMatch && method === 'PATCH') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const r = localStore.closeClassroomAssignment(decodeURIComponent(clsAssignCloseMatch[2]), ctx.user.id);
       return r.ok ? sendJson(res, 200, r) : sendJson(res, 403, r);
@@ -1348,7 +1374,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     const clsResultsMatch = pathname.match(/^\/api\/classrooms\/([^/]+)\/results$/);
     if (clsResultsMatch && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const r = localStore.getClassroomResults(decodeURIComponent(clsResultsMatch[1]), ctx.user.id);
       return r.ok ? sendJson(res, 200, r) : sendJson(res, 403, r);
@@ -1356,7 +1382,7 @@ export async function handleApiRequest(req, res, urlObj) {
 
     // --- REPORTS, ANALYTICS, ERRORS, ADMIN ---
     if (pathname === '/api/reports') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (method === 'POST') {
         const limit = checkRateLimit(`report:${clientIp}`, 10, 60_000);
         if (!limit.allowed) return sendRateLimit(res, limit, 'Report submission rate limit exceeded.');
@@ -1376,7 +1402,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/analytics') {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (method === 'GET') {
         if (!ctx || ctx.user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Forbidden' });
         return sendJson(res, 200, { ok: true, summary: localStore.getAnalyticsSummary() });
@@ -1412,7 +1438,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (localStore.data.users.some((u) => u.role === 'admin')) {
         return sendJson(res, 409, { ok: false, error: 'Initial administrator already provisioned; bootstrap is permanently locked.' });
       }
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Sign in first before claiming initial admin.' });
 
       if (expectedSecret.length >= 16) {
@@ -1430,7 +1456,7 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname.startsWith('/api/admin/')) {
-      const ctx = getSessionContext(req);
+      const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx || ctx.user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Forbidden: Administrator access required.' });
       if (pathname === '/api/admin/users' && method === 'GET') {
         return sendJson(res, 200, { ok: true, users: localStore.getAllUsers(urlObj.searchParams.get('search') || '') });
