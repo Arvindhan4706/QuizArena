@@ -156,7 +156,7 @@ module.exports = async function vercelHandler(req, res) {
 
     if (pathname.startsWith('/api/')) {
       const deferred = createDeferredResponse(res);
-      const isReadOnly = method === 'HEAD';
+      const isReadOnly = method === 'HEAD' || (method === 'GET' && pathname !== '/api/auth/google/callback');
       await runWithCloudStore(isReadOnly, async () => {
         await handleApiRequest(req, deferred, urlObj);
       });

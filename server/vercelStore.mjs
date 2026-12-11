@@ -251,18 +251,28 @@ export async function flushDirtyStoreToCloud(baseline) {
   return { syncedKeys: dirtyKeys };
 }
 
+let cloudStoreLock = Promise.resolve();
+
+function withCloudStoreLock(fn) {
+  const next = cloudStoreLock.then(fn, fn);
+  cloudStoreLock = next.catch(() => {});
+  return next;
+}
+
 export async function runWithCloudStore(isReadOnly, handlerFn) {
   if (!isPostgresConfigured()) {
     return handlerFn();
   }
-  await hydrateLocalStoreFromCloud();
-  if (isReadOnly) {
-    return handlerFn();
-  }
-  const baseline = captureStoreBaseline();
-  try {
-    return await handlerFn();
-  } finally {
-    await flushDirtyStoreToCloud(baseline);
-  }
+  return withCloudStoreLock(async () => {
+    await hydrateLocalStoreFromCloud();
+    if (isReadOnly) {
+      return handlerFn();
+    }
+    const baseline = captureStoreBaseline();
+    try {
+      return await handlerFn();
+    } finally {
+      await flushDirtyStoreToCloud(baseline);
+    }
+  });
 }
