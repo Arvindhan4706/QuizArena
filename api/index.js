@@ -140,6 +140,12 @@ module.exports = async function vercelHandler(req, res) {
       return;
     }
 
+    if (pathname === '/api/realtime/client.js' && method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(getServerlessSocketClientScript());
+      return;
+    }
+
     if (pathname === '/api/realtime/rpc' && method === 'POST') {
       const deferred = createDeferredResponse(res);
       await handleServerlessRealtimeRpc(req, deferred);
