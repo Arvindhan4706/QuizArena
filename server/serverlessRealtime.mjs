@@ -676,7 +676,7 @@ export async function handleServerlessRealtimeRpc(req, res) {
             if (appUserId) resolvedUser = localStore.findUserById(appUserId);
           }
         }
-        if (!resolvedUser) {
+        if (!resolvedUser && !isSupabaseAuthConfigured()) {
           const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
           const rawTok = cookieMap[COOKIE_NAME];
           if (rawTok) {

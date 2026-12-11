@@ -272,13 +272,17 @@ async function resolveAuthenticatedUser(req, res = null) {
       }
     }
   }
-  const legacy = getSessionContext(req);
-  if (legacy) {
-    diag.fallbackUsed = true;
-    diag.finalAuthenticationResult = 'authenticated';
+  if (!isSupabaseAuthConfigured()) {
+    const legacy = getSessionContext(req);
+    if (legacy) {
+      diag.fallbackUsed = true;
+      diag.finalAuthenticationResult = 'authenticated';
+    }
+    logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
+    return legacy ? { ...legacy, refreshedCookies: null, source: 'legacy' } : null;
   }
   logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
-  return legacy ? { ...legacy, refreshedCookies: null, source: 'legacy' } : null;
+  return null;
 }
 
 function isSecureRequest(req) {
