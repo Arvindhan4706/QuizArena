@@ -218,7 +218,19 @@
     if (!mount) return;
     const preselectedId = new URLSearchParams(location.search).get('quizId') || '';
 
-    onAuthReady(async ({ user }) => {
+    onAuthReady(async ({ user, authState }) => {
+      if (authState === 'error') {
+        mount.innerHTML = `
+          <div class="mx-auto max-w-xl rounded-xl border border-coral/40 bg-dark-surface-container-low p-6 text-center space-y-4">
+            <h2 class="font-display text-headline-sm font-bold text-warm-white">Could not verify your session</h2>
+            <p class="text-body-md text-dark-on-surface-variant">A temporary network or server error occurred while checking your login state.</p>
+            <button type="button" id="host-auth-retry-btn" class="rounded-xl bg-electric-lime px-5 py-2.5 font-display text-label-lg font-bold text-dark-on-primary">Retry</button>
+          </div>
+        `;
+        const retryBtn = document.getElementById('host-auth-retry-btn');
+        if (retryBtn) retryBtn.onclick = () => window.QA.loadUser(true);
+        return;
+      }
       if (!user) {
         let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
         mount.innerHTML = `
@@ -969,7 +981,19 @@
     const mount = document.getElementById('history-root');
     if (!mount) return;
     const id = decodeURIComponent(location.pathname.split('/').pop() || '');
-    onAuthReady(async ({ user }) => {
+    onAuthReady(async ({ user, authState }) => {
+      if (authState === 'error') {
+        mount.innerHTML = `
+          <div class="mx-auto max-w-xl rounded-xl border border-coral/40 bg-dark-surface-container-low p-6 text-center space-y-4">
+            <h2 class="font-display text-headline-sm font-bold text-warm-white">Could not verify your session</h2>
+            <p class="text-body-md text-dark-on-surface-variant">A temporary network or server error occurred while checking your login state.</p>
+            <button type="button" id="host-auth-retry-btn" class="rounded-xl bg-electric-lime px-5 py-2.5 font-display text-label-lg font-bold text-dark-on-primary">Retry</button>
+          </div>
+        `;
+        const retryBtn = document.getElementById('host-auth-retry-btn');
+        if (retryBtn) retryBtn.onclick = () => window.QA.loadUser(true);
+        return;
+      }
       if (!user) {
         let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
         mount.innerHTML = `

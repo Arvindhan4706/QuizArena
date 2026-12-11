@@ -722,21 +722,39 @@
   }
 
   async function loadUser(force = false) {
-    if (STATE.loaded && !force) return STATE;
-    const res = await api('/api/auth/me?optional=1');
-    STATE.user = res.user || null;
-    STATE.stats = res.stats || null;
-    STATE.loaded = true;
-    STATE.listeners.forEach((fn) => {
-      try { fn(STATE); } catch { }
-    });
-    updateChromeUser();
-    return STATE;
+    if (STATE.loaded && STATE.authState !== 'error' && !force) return STATE;
+    if (STATE.inFlightPromise && !force) return STATE.inFlightPromise;
+    STATE.authState = 'loading';
+    STATE.inFlightPromise = (async () => {
+      try {
+        const res = await api('/api/auth/me?optional=1');
+        if (res && res.ok) {
+          STATE.user = res.user || null;
+          STATE.stats = res.stats || null;
+          STATE.authState = STATE.user ? 'authenticated' : 'anonymous';
+          STATE.loaded = true;
+        } else {
+          STATE.authState = 'error';
+          STATE.loaded = false;
+        }
+      } catch {
+        STATE.authState = 'error';
+        STATE.loaded = false;
+      } finally {
+        STATE.inFlightPromise = null;
+      }
+      STATE.listeners.forEach((fn) => {
+        try { fn(STATE); } catch { }
+      });
+      updateChromeUser();
+      return STATE;
+    })();
+    return STATE.inFlightPromise;
   }
 
   function onAuthReady(fn) {
     STATE.listeners.push(fn);
-    if (STATE.loaded) fn(STATE);
+    if (STATE.loaded || STATE.authState === 'error') fn(STATE);
   }
 
   function openAvatarStudio(onPick) {
