@@ -1148,10 +1148,23 @@ export function getServerlessSocketClientScript() {
     }
 
     var self = this;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var ackCalled = false;
+    function callAckOnce(res) {
+      if (ackCalled) return;
+      ackCalled = true;
+      if (typeof ack === 'function') ack(res);
+    }
+    var rpcTimer = setTimeout(function () {
+      if (controller) controller.abort();
+      callAckOnce({ ok: false, error: 'Room allocation timed out. Please try again.' });
+    }, 20000);
+
     fetch('/api/realtime/rpc', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller ? controller.signal : undefined,
       body: JSON.stringify({
         clientId: this.id,
         event: event,
@@ -1159,15 +1172,21 @@ export function getServerlessSocketClientScript() {
         auth: this._auth
       })
     })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () {
+            return { ok: false, ack: { ok: false, error: 'Server error (' + r.status + ') during room allocation.' } };
+          });
+        }
+        return r.json();
+      })
       .then(function (data) {
+        clearTimeout(rpcTimer);
         if (self._disposed) return;
         if (data && data.auth && data.auth.roomCode) {
           self._auth = Object.assign({}, self._auth, data.auth);
         }
-        if (typeof ack === 'function') {
-          ack(data ? data.ack : { ok: false, error: 'Invalid response from server.' });
-        }
+        callAckOnce(data && data.ack ? data.ack : { ok: false, error: (data && data.error) || 'Invalid response from server.' });
         if (data && data.ok) {
           self._applyServerBundle(data);
           if (self._auth.roomCode && event !== 'room:close' && event !== 'player:leave') {
