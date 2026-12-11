@@ -173,8 +173,10 @@
           submitBtn.textContent = 'Create Open-Source Account';
           return;
         }
-        toast('Account created! Redirecting to your studio...', 'success');
-        location.href = '/library';
+        const nextParam = new URLSearchParams(location.search).get('next');
+        const safeNext = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/library';
+        toast('Account created! Redirecting...', 'success');
+        location.href = safeNext;
       } catch {
         showFormError(errBox, 'Network error while creating account.');
         submitBtn.disabled = false;
