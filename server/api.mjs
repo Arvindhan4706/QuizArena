@@ -153,21 +153,78 @@ function getSessionContext(req) {
 }
 
 async function resolveAuthenticatedUser(req, res = null) {
+  const diag = {
+    event: 'AUTH_RESOLUTION_DIAGNOSTIC',
+    route: req?.url || '',
+    hasAccessCookie: false,
+    hasRefreshCookie: false,
+    accessTokenValidationSucceeded: false,
+    refreshAttempted: false,
+    refreshSucceeded: false,
+    supabaseUserResolved: false,
+    mappingQuerySucceeded: false,
+    mappingFound: false,
+    appUserLookupSucceeded: false,
+    appUserFound: false,
+    fallbackUsed: false,
+    finalAuthenticationResult: 'anonymous',
+    failureStage: 'NONE',
+  };
+
   if (isSupabaseAuthConfigured()) {
     const { accessToken, refreshToken } = extractSupabaseTokensFromReq(req);
-    let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken) : null;
+    diag.hasAccessCookie = Boolean(accessToken);
+    diag.hasRefreshCookie = Boolean(refreshToken);
+
+    let sbUser = null;
+    if (accessToken) {
+      sbUser = await verifySupabaseAccessToken(accessToken).catch(() => null);
+      diag.accessTokenValidationSucceeded = Boolean(sbUser);
+      if (!sbUser) diag.failureStage = 'TOKEN_INVALID';
+    } else {
+      diag.failureStage = 'NO_ACCESS_COOKIE';
+    }
+
     let refreshedCookies = null;
     if (!sbUser && refreshToken) {
-      const refreshed = await refreshSupabaseSession(refreshToken);
+      diag.refreshAttempted = true;
+      const refreshed = await refreshSupabaseSession(refreshToken).catch(() => null);
       if (refreshed?.user && refreshed?.session) {
         sbUser = refreshed.user;
         refreshedCookies = buildSupabaseSessionCookies(refreshed.session, isSecureRequest(req));
+        diag.refreshSucceeded = true;
+        diag.failureStage = 'NONE';
+      } else {
+        diag.failureStage = 'REFRESH_FAILED';
       }
     }
+
+    diag.supabaseUserResolved = Boolean(sbUser);
     if (sbUser) {
-      const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
+      let appUserId = null;
+      try {
+        appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
+        diag.mappingQuerySucceeded = true;
+      } catch {
+        diag.mappingQuerySucceeded = false;
+        diag.failureStage = 'DATABASE_QUERY_FAILED';
+      }
+      diag.mappingFound = Boolean(appUserId);
+      if (diag.mappingQuerySucceeded && !appUserId) {
+        diag.failureStage = 'MAPPING_NOT_FOUND';
+      }
+
       const user = appUserId ? localStore.findUserById(appUserId) : null;
+      diag.appUserLookupSucceeded = true;
+      diag.appUserFound = Boolean(user);
+      if (appUserId && !user) {
+        diag.failureStage = 'APP_USER_NOT_FOUND';
+      }
+
       if (user) {
+        diag.finalAuthenticationResult = 'authenticated';
+        diag.failureStage = 'NONE';
+        logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
         const profile = localStore.getUserProfile(user.id);
         return {
           token: accessToken || null,
@@ -208,6 +265,11 @@ async function resolveAuthenticatedUser(req, res = null) {
     }
   }
   const legacy = getSessionContext(req);
+  if (legacy) {
+    diag.fallbackUsed = true;
+    diag.finalAuthenticationResult = 'authenticated';
+  }
+  logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
   return legacy ? { ...legacy, refreshedCookies: null, source: 'legacy' } : null;
 }
 
