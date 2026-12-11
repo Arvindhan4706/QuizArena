@@ -225,6 +225,19 @@ async function main() {
     assert.equal(guestAfter.status, 200);
     assert.ok(guestAfter.body.user.xp >= 150, `Expected guest XP >= 150 after cold start, got ${guestAfter.body.user.xp}`);
     console.log(`  ✓ 6. Cold Lambda #5: Match completed, HMAC seal verified & guest XP (${guestAfter.body.user.xp}) persisted in Supabase!`);
+
+    // 7. Concurrent requests modifying unrelated collections must not clobber userSessions
+    assert.ok(hostCookie && !hostCookie.includes('undefined') && !hostCookie.includes('null'), 'Host session cookie must be valid');
+    await Promise.all([
+      callServerless(baseUrl, '/api/auth/me?optional=1', { cookie: hostCookie }),
+      callServerless(baseUrl, '/api/auth/me?optional=1', { cookie: guestCookie }),
+      callServerless(baseUrl, '/api/quizzes', { method: 'GET', cookie: hostCookie }),
+      callServerless(baseUrl, '/api/analytics', { method: 'POST', cookie: hostCookie, body: { event: 'concurrency_check' } }),
+    ]);
+    const hostAfterConcurrent = await callServerless(baseUrl, '/api/auth/me?optional=1', { cookie: hostCookie });
+    assert.equal(hostAfterConcurrent.status, 200);
+    assert.equal(hostAfterConcurrent.body.user?.email, hostEmail, 'Host session must survive concurrent requests and RAM wipe');
+    console.log('  ✓ 7. Cold Lambda #6: Host session survived concurrent requests & RAM wipe');
   } finally {
     // Cleanup test artifacts cleanly
     try {

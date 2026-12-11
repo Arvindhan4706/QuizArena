@@ -147,6 +147,9 @@ function isSecureRequest(req) {
 }
 
 function setSessionCookieHeader(token, expiresAt, req = null) {
+  if (!token || typeof token !== 'string' || token === 'undefined' || token === 'null' || !token.trim()) {
+    throw new Error('Cannot set session cookie with empty or invalid token');
+  }
   const secureFlag = isSecureRequest(req) ? '; Secure' : '';
   return `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Expires=${expiresAt.toUTCString()}${secureFlag}`;
 }
@@ -581,13 +584,13 @@ export async function handleApiRequest(req, res, urlObj) {
         user.accountLinked = true;
         localStore.save();
 
-        const session = localStore.createSession(user.id);
-        const maxAgeSec = Math.floor(SESSION_DURATION_MS / 1000);
-        const secureAttr = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+        const token = generateToken();
+        const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
+        localStore.createSession(user.id, token, expiresAt);
         res.writeHead(302, {
           'Set-Cookie': [
             `qa_oauth_state=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`,
-            `${COOKIE_NAME}=${encodeURIComponent(session.token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}${secureAttr}`,
+            setSessionCookieHeader(token, expiresAt, req),
           ],
           Location: '/profile',
         });
