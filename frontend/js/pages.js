@@ -180,8 +180,6 @@
       const btn = document.getElementById('join-submit-btn');
       btn.disabled = true;
       btn.textContent = 'Connecting to Arena...';
-      // Ensure server-backed Guest Identity exists so rewards (XP/points/level/achievements) persist cleanly
-      await ensureGuestSession({ nickname, avatar: selectedAvatar });
       const socket = window.io({ transports: ['websocket', 'polling'] });
       socket.on('connect', () => {
         socket.emit('player:join', { code, nickname, avatar: selectedAvatar }, (ack) => {

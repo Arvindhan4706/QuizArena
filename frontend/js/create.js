@@ -538,7 +538,6 @@
 
       const endpoint = state.id ? `/api/quizzes/${encodeURIComponent(state.id)}` : '/api/quizzes';
       const method = state.id ? 'PUT' : 'POST';
-      await ensureGuestSession();
       const res = await api(endpoint, { method, body: JSON.stringify(payload) });
 
       saveBtn.disabled = false;
