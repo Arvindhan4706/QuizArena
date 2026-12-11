@@ -73,7 +73,7 @@ export function setupSocketEngine(io) {
 
       try {
         const quizId = parsed.data.quizId || parsed.data.quiz?.id;
-        const user = resolveSessionUser(parsed.data.sessionToken, socket.handshake.headers?.cookie);
+        const user = resolveSessionUser(parsed.data.sessionToken, socket.handshake.headers?.cookie) || socket.data?._httpSessionUser || null;
 
         let authoritativeQuiz = null;
 

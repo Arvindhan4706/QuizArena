@@ -11,6 +11,8 @@ import {
   flushDirtyStoreToCloud,
   hydrateLocalStoreFromCloud,
 } from './vercelStore.mjs';
+import { localStore } from './db.mjs';
+import { COOKIE_NAME, parseCookieHeader } from './auth.mjs';
 import { logger } from './logger.mjs';
 
 const MAX_ROOM_EVENTS = 60;
@@ -654,6 +656,20 @@ export async function handleServerlessRealtimeRpc(req, res) {
           { address: clientIp, headers: { ...req.headers, cookie: req.headers?.cookie || req.headers?.Cookie || '' } },
           capturedEvents
         );
+        const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
+        const rawTok = cookieMap[COOKIE_NAME];
+        if (rawTok) {
+          const resolved = localStore.findSessionByToken(rawTok);
+          if (resolved?.user) {
+            socket.data._httpSessionUser = {
+              id: resolved.user.id,
+              email: resolved.user.email,
+              name: resolved.user.name,
+              role: resolved.user.role || 'user',
+              avatar: resolved.user.avatar || 'kaelen',
+            };
+          }
+        }
 
         let callerCtx = null;
         if (room) {
