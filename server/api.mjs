@@ -844,17 +844,33 @@ export async function handleApiRequest(req, res, urlObj) {
         const admin = createAdminSupabaseClient();
         let sbSession = null;
         let sbUser = null;
-        const { data: sbData } = await anon.auth.signInWithPassword({ email, password });
-        if (sbData?.session && sbData?.user) {
-          sbSession = sbData.session;
-          sbUser = sbData.user;
-        } else if (admin && user.passwordHash) {
+        let sbAuthError = null;
+        try {
+          const { data: sbData, error: sbErr } = await anon.auth.signInWithPassword({ email, password });
+          if (sbData?.session && sbData?.user) {
+            sbSession = sbData.session;
+            sbUser = sbData.user;
+          } else if (sbErr) {
+            sbAuthError = sbErr;
+          }
+        } catch (err) {
+          sbAuthError = err;
+        }
+        if (!sbSession && admin && user.passwordHash) {
           const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
           if (created?.user) {
             const { data: signedIn } = await anon.auth.signInWithPassword({ email, password });
             sbSession = signedIn?.session || null;
             sbUser = signedIn?.user || created.user;
           }
+        }
+        if (!sbSession && !user.passwordHash) {
+          const status = sbAuthError?.status;
+          if (status && status >= 500) {
+            return sendJson(res, 503, { ok: false, error: 'Authentication service temporarily unavailable. Please try again.' });
+          }
+          recordLoginFailure(email);
+          return sendJson(res, 401, { ok: false, error: 'Invalid email or password' });
         }
         if (sbSession && sbUser) {
           await upsertAuthIdentityMapping({
