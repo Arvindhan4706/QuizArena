@@ -13,6 +13,13 @@ import {
 } from './vercelStore.mjs';
 import { localStore } from './db.mjs';
 import { COOKIE_NAME, parseCookieHeader } from './auth.mjs';
+import {
+  isSupabaseAuthConfigured,
+  extractSupabaseTokensFromReq,
+  verifySupabaseAccessToken,
+  refreshSupabaseSession,
+  resolveAppUserIdBySupabaseId,
+} from './supabaseAuth.mjs';
 import { logger } from './logger.mjs';
 
 const MAX_ROOM_EVENTS = 60;
@@ -656,19 +663,34 @@ export async function handleServerlessRealtimeRpc(req, res) {
           { address: clientIp, headers: { ...req.headers, cookie: req.headers?.cookie || req.headers?.Cookie || '' } },
           capturedEvents
         );
-        const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
-        const rawTok = cookieMap[COOKIE_NAME];
-        if (rawTok) {
-          const resolved = localStore.findSessionByToken(rawTok);
-          if (resolved?.user) {
-            socket.data._httpSessionUser = {
-              id: resolved.user.id,
-              email: resolved.user.email,
-              name: resolved.user.name,
-              role: resolved.user.role || 'user',
-              avatar: resolved.user.avatar || 'kaelen',
-            };
+        let resolvedUser = null;
+        if (isSupabaseAuthConfigured()) {
+          const { accessToken, refreshToken } = extractSupabaseTokensFromReq(req);
+          let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken) : null;
+          if (!sbUser && refreshToken) {
+            const refreshed = await refreshSupabaseSession(refreshToken);
+            sbUser = refreshed?.user || null;
           }
+          if (sbUser) {
+            const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
+            if (appUserId) resolvedUser = localStore.findUserById(appUserId);
+          }
+        }
+        if (!resolvedUser) {
+          const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
+          const rawTok = cookieMap[COOKIE_NAME];
+          if (rawTok) {
+            resolvedUser = localStore.findSessionByToken(rawTok)?.user || null;
+          }
+        }
+        if (resolvedUser) {
+          socket.data._httpSessionUser = {
+            id: resolvedUser.id,
+            email: resolvedUser.email,
+            name: resolvedUser.name,
+            role: resolvedUser.role || 'user',
+            avatar: resolvedUser.avatar || 'kaelen',
+          };
         }
 
         let callerCtx = null;
