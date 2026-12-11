@@ -272,9 +272,13 @@
           }
         }
       })
-      .catch(function () {
+      .catch(function (err) {
+        clearTimeout(rpcTimer);
+        var msg = err && err.name === 'AbortError'
+          ? 'Room allocation timed out. Please try again.'
+          : 'Network error communicating with game server.';
         if (typeof ack === 'function') {
-          ack({ ok: false, error: 'Network error communicating with game server.' });
+          callAckOnce({ ok: false, error: msg });
         } else {
           self._fire('connect_error', new Error('Realtime RPC failed'));
         }
