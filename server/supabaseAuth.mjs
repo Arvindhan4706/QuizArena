@@ -59,6 +59,20 @@ export async function resolveAppUserIdBySupabaseId(supabaseAuthId) {
   return res.rows[0]?.app_user_id || null;
 }
 
+export async function findAppUserInPostgres(appUserId) {
+  if (!appUserId || !isPostgresConfigured()) return null;
+  const pool = getPool();
+  if (!pool) return null;
+  const res = await pool.query(
+    `SELECT elem AS user_obj
+     FROM serverless_collections, jsonb_array_elements(items) AS elem
+     WHERE collection_key = 'users' AND elem->>'id' = $1
+     LIMIT 1`,
+    [appUserId]
+  );
+  return res.rows[0]?.user_obj || null;
+}
+
 export async function upsertAuthIdentityMapping({
   appUserId,
   supabaseAuthId,

@@ -23,6 +23,7 @@ import {
   verifySupabaseAccessToken,
   refreshSupabaseSession,
   resolveAppUserIdBySupabaseId,
+  findAppUserInPostgres,
   upsertAuthIdentityMapping,
   buildSupabaseSessionCookies,
   clearSupabaseSessionCookies,
@@ -214,7 +215,14 @@ async function resolveAuthenticatedUser(req, res = null) {
         diag.failureStage = 'MAPPING_NOT_FOUND';
       }
 
-      const user = appUserId ? localStore.findUserById(appUserId) : null;
+      let user = appUserId ? localStore.findUserById(appUserId) : null;
+      if (!user && appUserId) {
+        const pgUser = await findAppUserInPostgres(appUserId).catch(() => null);
+        if (pgUser) {
+          localStore.data.users.push(pgUser);
+          user = pgUser;
+        }
+      }
       diag.appUserLookupSucceeded = true;
       diag.appUserFound = Boolean(user);
       if (appUserId && !user) {
