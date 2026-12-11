@@ -666,8 +666,10 @@ export async function handleServerlessRealtimeRpc(req, res) {
           capturedEvents
         );
         let resolvedUser = null;
+        const { accessToken, refreshToken } = isSupabaseAuthConfigured()
+          ? extractSupabaseTokensFromReq(req)
+          : { accessToken: null, refreshToken: null };
         if (isSupabaseAuthConfigured()) {
-          const { accessToken, refreshToken } = extractSupabaseTokensFromReq(req);
           let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken) : null;
           if (!sbUser && refreshToken) {
             const refreshed = await refreshSupabaseSession(refreshToken);
@@ -692,7 +694,7 @@ export async function handleServerlessRealtimeRpc(req, res) {
             }
           }
         }
-        if (!resolvedUser && !isSupabaseAuthConfigured()) {
+        if (!resolvedUser && (!isSupabaseAuthConfigured() || (!accessToken && !refreshToken))) {
           const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
           const rawTok = cookieMap[COOKIE_NAME];
           if (rawTok) {
