@@ -19,6 +19,8 @@ import {
   verifySupabaseAccessToken,
   refreshSupabaseSession,
   resolveAppUserIdBySupabaseId,
+  findAppUserInPostgres,
+  buildSupabaseSessionCookies,
 } from './supabaseAuth.mjs';
 import { logger } from './logger.mjs';
 
@@ -669,11 +671,25 @@ export async function handleServerlessRealtimeRpc(req, res) {
           let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken) : null;
           if (!sbUser && refreshToken) {
             const refreshed = await refreshSupabaseSession(refreshToken);
-            sbUser = refreshed?.user || null;
+            if (refreshed?.user && refreshed?.session) {
+              sbUser = refreshed.user;
+              const isSec = req.headers?.['x-forwarded-proto'] === 'https' || Boolean(req.socket?.encrypted);
+              const cookies = buildSupabaseSessionCookies(refreshed.session, isSec);
+              if (typeof res?.setHeader === 'function') res.setHeader('Set-Cookie', cookies);
+            }
           }
           if (sbUser) {
             const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
-            if (appUserId) resolvedUser = localStore.findUserById(appUserId);
+            if (appUserId) {
+              resolvedUser = localStore.findUserById(appUserId);
+              if (!resolvedUser) {
+                const pgUser = await findAppUserInPostgres(appUserId).catch(() => null);
+                if (pgUser) {
+                  localStore.data.users.push(pgUser);
+                  resolvedUser = pgUser;
+                }
+              }
+            }
           }
         }
         if (!resolvedUser && !isSupabaseAuthConfigured()) {

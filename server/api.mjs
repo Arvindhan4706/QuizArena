@@ -272,7 +272,7 @@ async function resolveAuthenticatedUser(req, res = null) {
       }
     }
   }
-  if (!isSupabaseAuthConfigured()) {
+  if (!isSupabaseAuthConfigured() || (!diag.hasAccessCookie && !diag.hasRefreshCookie)) {
     const legacy = getSessionContext(req);
     if (legacy) {
       diag.fallbackUsed = true;
