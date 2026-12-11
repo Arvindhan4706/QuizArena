@@ -77,7 +77,7 @@
     if (opts.body && !(opts.body instanceof FormData) && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
     }
-    const res = await fetch(url, { credentials: 'same-origin', ...opts, headers });
+    const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...opts, headers });
     let data = {};
     const ct = res.headers.get('content-type') || '';
     if (ct.includes('application/json')) {
