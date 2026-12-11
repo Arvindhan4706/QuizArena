@@ -651,7 +651,7 @@ export async function handleServerlessRealtimeRpc(req, res) {
 
         const socket = io.connectVirtualSocket(
           clientId,
-          { address: clientIp, headers: req.headers },
+          { address: clientIp, headers: { ...req.headers, cookie: req.headers?.cookie || req.headers?.Cookie || '' } },
           capturedEvents
         );
 
