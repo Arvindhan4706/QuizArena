@@ -16,6 +16,19 @@ import {
   recordLoginFailure,
   verifyPassword,
 } from './auth.mjs';
+import {
+  isSupabaseAuthConfigured,
+  createAnonSupabaseClient,
+  createAdminSupabaseClient,
+  verifySupabaseAccessToken,
+  refreshSupabaseSession,
+  resolveAppUserIdBySupabaseId,
+  upsertAuthIdentityMapping,
+  buildSupabaseSessionCookies,
+  clearSupabaseSessionCookies,
+  extractSupabaseTokensFromReq,
+  checkPgAuthRateLimit,
+} from './supabaseAuth.mjs';
 import { createDatabaseBackup, listBackups, restoreBackupFile } from './backups.mjs';
 import { escapeCsvCell, parseCsvRecords } from './csv.mjs';
 import { sendPasswordResetEmail, sendVerificationEmail } from './email.mjs';
@@ -137,6 +150,65 @@ function getSessionContext(req) {
       updatedAt: user.updatedAt,
     },
   };
+}
+
+async function resolveAuthenticatedUser(req, res = null) {
+  if (isSupabaseAuthConfigured()) {
+    const { accessToken, refreshToken } = extractSupabaseTokensFromReq(req);
+    let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken) : null;
+    let refreshedCookies = null;
+    if (!sbUser && refreshToken) {
+      const refreshed = await refreshSupabaseSession(refreshToken);
+      if (refreshed?.user && refreshed?.session) {
+        sbUser = refreshed.user;
+        refreshedCookies = buildSupabaseSessionCookies(refreshed.session, isSecureRequest(req));
+      }
+    }
+    if (sbUser) {
+      const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
+      const user = appUserId ? localStore.findUserById(appUserId) : null;
+      if (user) {
+        const profile = localStore.getUserProfile(user.id);
+        return {
+          token: accessToken || null,
+          refreshedCookies,
+          source: 'supabase',
+          user: {
+            id: user.id,
+            email: user.email || null,
+            nickname: user.nickname || user.name,
+            name: user.name,
+            role: user.role || 'user',
+            avatar: user.avatar || 'kaelen',
+            isGuest: Boolean(user.isGuest),
+            accountLinked: Boolean(user.accountLinked),
+            linkedAt: user.linkedAt || null,
+            emailVerified: Boolean(user.emailVerified),
+            onboardingCompleted: Boolean(user.onboardingCompleted),
+            analyticsOptOut: Boolean(user.analyticsOptOut),
+            locale: user.locale || 'en',
+            preferences: user.preferences || {},
+            xp: profile?.xp || 0,
+            totalPoints: profile?.totalPoints || 0,
+            level: profile?.level || 1,
+            unlockedRewards: profile?.unlockedRewards || [],
+            gamesPlayed: profile?.gamesPlayed || 0,
+            gamesWon: profile?.gamesWon || 0,
+            streak: profile?.currentStreak || 0,
+            highestStreak: profile?.highestStreak || 0,
+            modeStats: profile?.modeStats || {},
+            achievements: localStore.getUserAchievements(user.id),
+            achievementProgress: localStore.getAchievementProgress(user.id),
+            syncStatus: getUserSyncStatus(user.id),
+            createdAt: user.createdAt,
+            updatedAt: user.updatedAt,
+          },
+        };
+      }
+    }
+  }
+  const legacy = getSessionContext(req);
+  return legacy ? { ...legacy, refreshedCookies: null, source: 'legacy' } : null;
 }
 
 function isSecureRequest(req) {
@@ -505,13 +577,14 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     if (pathname === '/api/auth/me' && method === 'GET') {
-      const ctx = getSessionContext(req);
+      const ctx = await resolveAuthenticatedUser(req, res);
       if (!ctx) {
         if (urlObj.searchParams.get('optional') === '1') {
           return sendJson(res, 200, { ok: true, user: null, stats: null });
         }
         return sendJson(res, 401, { ok: false, error: 'Not signed in' });
       }
+      const extraHeaders = ctx.refreshedCookies ? { 'Set-Cookie': ctx.refreshedCookies } : {};
       return sendJson(res, 200, {
         ok: true,
         user: ctx.user,
@@ -519,7 +592,7 @@ export async function handleApiRequest(req, res, urlObj) {
           profile: localStore.getUserProfile(ctx.user.id),
           achievements: localStore.getUserAchievements(ctx.user.id),
         },
-      });
+      }, extraHeaders);
     }
 
     if (pathname === '/api/auth/google' && method === 'GET') {
@@ -649,7 +722,7 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 429, { ok: false, error: `Account locked due to repeated failures. Retry in ${lockout.retryAfterSeconds}s.`, retryAfterSeconds: lockout.retryAfterSeconds }, { 'Retry-After': String(lockout.retryAfterSeconds) });
       }
       const user = localStore.findUserByEmail(email);
-      if (!user || !user.passwordHash) {
+      if (!user || (!user.passwordHash && !isSupabaseAuthConfigured())) {
         recordLoginFailure(email);
         logger.warn('authentication_failed', { reason: 'unknown_account' });
         return sendJson(res, 401, { ok: false, error: 'Invalid email or password' });
@@ -657,7 +730,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (user.suspendedAt) {
         return sendJson(res, 403, { ok: false, error: 'This account is currently suspended.' });
       }
-      if (!await verifyPassword(password, user.passwordHash)) {
+      if (user.passwordHash && !await verifyPassword(password, user.passwordHash)) {
         const failure = recordLoginFailure(email);
         localStore.recordErrorLog({ level: 'warn', source: 'auth_login', message: 'Failed login attempt (invalid password)', correlationId, path: pathname });
         if (failure.locked) {
@@ -666,6 +739,45 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 401, { ok: false, error: 'Invalid email or password' });
       }
       clearLoginFailures(email);
+      if (isSupabaseAuthConfigured()) {
+        const anon = createAnonSupabaseClient();
+        const admin = createAdminSupabaseClient();
+        let sbSession = null;
+        let sbUser = null;
+        const { data: sbData } = await anon.auth.signInWithPassword({ email, password });
+        if (sbData?.session && sbData?.user) {
+          sbSession = sbData.session;
+          sbUser = sbData.user;
+        } else if (admin && user.passwordHash) {
+          const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+          if (created?.user) {
+            const { data: signedIn } = await anon.auth.signInWithPassword({ email, password });
+            sbSession = signedIn?.session || null;
+            sbUser = signedIn?.user || created.user;
+          }
+        }
+        if (sbSession && sbUser) {
+          await upsertAuthIdentityMapping({
+            appUserId: user.id,
+            supabaseAuthId: sbUser.id,
+            email,
+            provider: 'email',
+            migrationStatus: 'migrated',
+          });
+          if (user.passwordHash) {
+            user.passwordHash = null;
+            localStore.save();
+          }
+          if (!user.analyticsOptOut) localStore.recordAnalyticsEvent({ event: 'login', role: user.role });
+          return sendJson(
+            res,
+            200,
+            { ok: true, user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar, emailVerified: Boolean(user.emailVerified), onboardingCompleted: Boolean(user.onboardingCompleted) } },
+            { 'Set-Cookie': buildSupabaseSessionCookies(sbSession, isSecureRequest(req)) }
+          );
+        }
+      }
+
       const token = generateToken();
       const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
       localStore.createSession(user.id, token, expiresAt);
@@ -682,7 +794,8 @@ export async function handleApiRequest(req, res, urlObj) {
     if (pathname === '/api/auth/logout' && method === 'POST') {
       const ctx = getSessionContext(req);
       if (ctx) localStore.deleteSession(ctx.token);
-      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearSessionCookieHeader(req) });
+      const cookies = [clearSessionCookieHeader(req), ...clearSupabaseSessionCookies(isSecureRequest(req))];
+      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookies });
     }
 
     if (pathname === '/api/auth/forgot-password' && method === 'POST') {
