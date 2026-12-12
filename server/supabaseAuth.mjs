@@ -159,25 +159,75 @@ export async function checkPgAuthRateLimit(bucketKey, maxAttempts, windowMs) {
 }
 
 export async function resolveRequestAuth(req, res = null, { localStore, isSecure = true, legacyResolver = null } = {}) {
+  const diag = {
+    timestamp: new Date().toISOString(),
+    level: 'info',
+    event: 'AUTH_RESOLUTION_DIAGNOSTIC',
+    route: req?.url || '',
+    method: req?.method || '',
+    hasAccessCookie: false,
+    hasRefreshCookie: false,
+    accessTokenValidationSucceeded: false,
+    refreshAttempted: false,
+    refreshSucceeded: false,
+    supabaseUserResolved: false,
+    mappingQuerySucceeded: false,
+    mappingFound: false,
+    appUserLookupSucceeded: false,
+    appUserFound: false,
+    fallbackUsed: false,
+    finalAuthenticationResult: 'anonymous',
+    failureStage: 'NONE',
+  };
+
   const { accessToken, refreshToken } = isSupabaseAuthConfigured()
     ? extractSupabaseTokensFromReq(req)
     : { accessToken: null, refreshToken: null };
+  diag.hasAccessCookie = Boolean(accessToken);
+  diag.hasRefreshCookie = Boolean(refreshToken);
 
   if (isSupabaseAuthConfigured()) {
-    let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken).catch(() => null) : null;
+    let sbUser = null;
+    if (accessToken) {
+      sbUser = await verifySupabaseAccessToken(accessToken).catch(() => null);
+      diag.accessTokenValidationSucceeded = Boolean(sbUser);
+      if (!sbUser) diag.failureStage = 'TOKEN_INVALID';
+    } else {
+      diag.failureStage = 'NO_ACCESS_COOKIE';
+    }
+
     let refreshedCookies = null;
     if (!sbUser && refreshToken) {
+      diag.refreshAttempted = true;
       const refreshed = await refreshSupabaseSession(refreshToken).catch(() => null);
       if (refreshed?.user && refreshed?.session) {
         sbUser = refreshed.user;
         refreshedCookies = buildSupabaseSessionCookies(refreshed.session, isSecure);
+        diag.refreshSucceeded = true;
+        diag.failureStage = 'NONE';
         if (typeof res?.setHeader === 'function') {
           res.setHeader('Set-Cookie', refreshedCookies);
         }
+      } else {
+        diag.failureStage = 'REFRESH_FAILED';
       }
     }
+
+    diag.supabaseUserResolved = Boolean(sbUser);
     if (sbUser) {
-      const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id).catch(() => null);
+      let appUserId = null;
+      try {
+        appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
+        diag.mappingQuerySucceeded = true;
+      } catch {
+        diag.mappingQuerySucceeded = false;
+        diag.failureStage = 'DATABASE_QUERY_FAILED';
+      }
+      diag.mappingFound = Boolean(appUserId);
+      if (diag.mappingQuerySucceeded && !appUserId) {
+        diag.failureStage = 'MAPPING_NOT_FOUND';
+      }
+
       if (appUserId && localStore) {
         let user = localStore.findUserById(appUserId);
         if (!user) {
@@ -187,7 +237,13 @@ export async function resolveRequestAuth(req, res = null, { localStore, isSecure
             user = pgUser;
           }
         }
+        diag.appUserLookupSucceeded = true;
+        diag.appUserFound = Boolean(user);
+        if (!user) diag.failureStage = 'APP_USER_NOT_FOUND';
         if (user) {
+          diag.finalAuthenticationResult = 'authenticated';
+          diag.failureStage = 'NONE';
+          console.log(JSON.stringify(diag));
           return { user, token: accessToken || null, refreshedCookies, source: 'supabase' };
         }
       }
@@ -197,8 +253,12 @@ export async function resolveRequestAuth(req, res = null, { localStore, isSecure
   if ((!isSupabaseAuthConfigured() || (!accessToken && !refreshToken)) && typeof legacyResolver === 'function') {
     const legacy = legacyResolver(req);
     if (legacy?.user) {
+      diag.fallbackUsed = true;
+      diag.finalAuthenticationResult = 'authenticated';
+      console.log(JSON.stringify(diag));
       return { user: legacy.user, token: legacy.token || null, refreshedCookies: null, source: 'legacy' };
     }
   }
+  console.log(JSON.stringify(diag));
   return null;
 }
