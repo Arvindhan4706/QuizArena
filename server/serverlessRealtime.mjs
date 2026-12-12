@@ -657,17 +657,9 @@ export async function handleServerlessRealtimeRpc(req, res) {
           { address: clientIp, headers: { ...req.headers, cookie: req.headers?.cookie || req.headers?.Cookie || '' } },
           capturedEvents
         );
-        const isSec = req.headers?.['x-forwarded-proto'] === 'https' || Boolean(req.socket?.encrypted);
-        const authCtx = await resolveRequestAuth(req, res, {
-          localStore,
-          isSecure: isSec,
-          legacyResolver: (r) => {
-            const cookieMap = parseCookieHeader(r.headers?.cookie || r.headers?.Cookie || '');
-            const rawTok = cookieMap[COOKIE_NAME];
-            return rawTok ? localStore.findSessionByToken(rawTok) : null;
-          },
-        });
-        const resolvedUser = authCtx?.user || null;
+        const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
+        const rawTok = cookieMap[COOKIE_NAME];
+        const resolvedUser = rawTok ? (localStore.findSessionByToken(rawTok)?.user || null) : null;
         if (resolvedUser) {
           socket.data._httpSessionUser = {
             id: resolvedUser.id,

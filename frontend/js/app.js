@@ -732,6 +732,18 @@
         const res = await api('/api/auth/me?optional=1');
         if (gen !== STATE.authGen) return STATE;
         if (res && res.ok) {
+          if (!res.user) {
+            const guestRes = await api('/api/auth/guest', { method: 'POST', body: {} }).catch(() => null);
+            if (gen !== STATE.authGen) return STATE;
+            if (guestRes && guestRes.ok && guestRes.user) {
+              STATE.user = guestRes.user;
+              STATE.stats = guestRes.stats || null;
+              STATE.authState = 'authenticated';
+              STATE.loaded = true;
+              updateChromeUser();
+              return STATE;
+            }
+          }
           STATE.user = res.user || null;
           STATE.stats = res.stats || null;
           STATE.authState = STATE.user ? 'authenticated' : 'anonymous';

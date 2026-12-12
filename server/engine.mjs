@@ -75,23 +75,7 @@ export function setupSocketEngine(io) {
 
       try {
         const quizId = parsed.data.quizId || parsed.data.quiz?.id;
-        const authHeaders = { cookie: socket.handshake.headers?.cookie || '' };
-        if (parsed.data.sessionToken && !authHeaders.cookie.includes('qa_sb_access=')) {
-          authHeaders.authorization = `Bearer ${parsed.data.sessionToken}`;
-        }
-        const authCtx = await resolveRequestAuth(
-          { headers: authHeaders },
-          null,
-          {
-            localStore,
-            isSecure: false,
-            legacyResolver: () => {
-              const u = resolveSessionUser(parsed.data.sessionToken, socket.handshake.headers?.cookie);
-              return u ? { user: u } : null;
-            },
-          }
-        );
-        const user = authCtx?.user || socket.data?._httpSessionUser || null;
+        const user = resolveSessionUser(parsed.data.sessionToken, socket.handshake.headers?.cookie) || socket.data?._httpSessionUser || null;
 
         let authoritativeQuiz = null;
 
@@ -220,19 +204,7 @@ export function setupSocketEngine(io) {
         return fail(ack, 'Room not found. Check the room code and try again.');
       }
 
-      const joinAuthCtx = await resolveRequestAuth(
-        { headers: { cookie: socket.handshake.headers?.cookie || '' } },
-        null,
-        {
-          localStore,
-          isSecure: false,
-          legacyResolver: () => {
-            const u = resolveSessionUser(undefined, socket.handshake.headers?.cookie);
-            return u ? { user: u } : null;
-          },
-        }
-      );
-      const sessionUser = joinAuthCtx?.user || null;
+      const sessionUser = resolveSessionUser(undefined, socket.handshake.headers?.cookie);
       if (sessionUser?.id && room.kickedIds?.has(sessionUser.id)) {
         return fail(ack, 'You were removed from this room by the host.');
       }
