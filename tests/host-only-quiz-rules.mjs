@@ -108,11 +108,16 @@ async function registerTestUser(suffix = Date.now()) {
   });
   const loginData = await loginRes.json().catch(() => ({}));
   const setCookie = loginRes.headers.get('set-cookie') || '';
-  const match = setCookie.match(/(?:quizarena_session|arena_session)=([^;]+)/);
-  if (!match) throw new Error('Login did not set session cookie');
-  const cookie = `quizarena_session=${match[1]}`;
+  const sbAccess = setCookie.match(/qa_sb_access=([^;]+)/);
+  const sbRefresh = setCookie.match(/qa_sb_refresh=([^;]+)/);
+  const legacyMatch = setCookie.match(/(?:quizarena_session|arena_session)=([^;]+)/);
+  if (!sbAccess && !legacyMatch) throw new Error('Login did not set session cookie');
+  const cookie = sbAccess
+    ? [`qa_sb_access=${sbAccess[1]}`, sbRefresh ? `qa_sb_refresh=${sbRefresh[1]}` : null].filter(Boolean).join('; ')
+    : `quizarena_session=${legacyMatch[1]}`;
+  const token = sbAccess ? sbAccess[1] : legacyMatch[1];
   const userId = loginData?.user?.id || body?.user?.id;
-  return { cookie, token: match[1], userId, name };
+  return { cookie, token, userId, name };
 }
 
 /** Create a quiz for the given auth cookie and return the quizId */

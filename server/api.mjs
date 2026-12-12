@@ -24,6 +24,7 @@ import {
   refreshSupabaseSession,
   resolveAppUserIdBySupabaseId,
   findAppUserInPostgres,
+  resolveRequestAuth,
   upsertAuthIdentityMapping,
   buildSupabaseSessionCookies,
   clearSupabaseSessionCookies,
@@ -154,135 +155,49 @@ function getSessionContext(req) {
 }
 
 async function resolveAuthenticatedUser(req, res = null) {
-  const diag = {
-    event: 'AUTH_RESOLUTION_DIAGNOSTIC',
-    route: req?.url || '',
-    hasAccessCookie: false,
-    hasRefreshCookie: false,
-    accessTokenValidationSucceeded: false,
-    refreshAttempted: false,
-    refreshSucceeded: false,
-    supabaseUserResolved: false,
-    mappingQuerySucceeded: false,
-    mappingFound: false,
-    appUserLookupSucceeded: false,
-    appUserFound: false,
-    fallbackUsed: false,
-    finalAuthenticationResult: 'anonymous',
-    failureStage: 'NONE',
+  const ctx = await resolveRequestAuth(req, res, {
+    localStore,
+    isSecure: isSecureRequest(req),
+    legacyResolver: (r) => getSessionContext(r),
+  });
+  if (!ctx?.user) return null;
+  const user = ctx.user;
+  const profile = localStore.getUserProfile(user.id);
+  return {
+    token: ctx.token,
+    refreshedCookies: ctx.refreshedCookies,
+    source: ctx.source,
+    user: {
+      id: user.id,
+      email: user.email || null,
+      nickname: user.nickname || user.name,
+      name: user.name,
+      role: user.role || 'user',
+      avatar: user.avatar || 'kaelen',
+      isGuest: Boolean(user.isGuest),
+      accountLinked: Boolean(user.accountLinked),
+      linkedAt: user.linkedAt || null,
+      emailVerified: Boolean(user.emailVerified),
+      onboardingCompleted: Boolean(user.onboardingCompleted),
+      analyticsOptOut: Boolean(user.analyticsOptOut),
+      locale: user.locale || 'en',
+      preferences: user.preferences || {},
+      xp: profile?.xp || 0,
+      totalPoints: profile?.totalPoints || 0,
+      level: profile?.level || 1,
+      unlockedRewards: profile?.unlockedRewards || [],
+      gamesPlayed: profile?.gamesPlayed || 0,
+      gamesWon: profile?.gamesWon || 0,
+      streak: profile?.currentStreak || 0,
+      highestStreak: profile?.highestStreak || 0,
+      modeStats: profile?.modeStats || {},
+      achievements: localStore.getUserAchievements(user.id),
+      achievementProgress: localStore.getAchievementProgress(user.id),
+      syncStatus: getUserSyncStatus(user.id),
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
   };
-
-  if (isSupabaseAuthConfigured()) {
-    const { accessToken, refreshToken } = extractSupabaseTokensFromReq(req);
-    diag.hasAccessCookie = Boolean(accessToken);
-    diag.hasRefreshCookie = Boolean(refreshToken);
-
-    let sbUser = null;
-    if (accessToken) {
-      sbUser = await verifySupabaseAccessToken(accessToken).catch(() => null);
-      diag.accessTokenValidationSucceeded = Boolean(sbUser);
-      if (!sbUser) diag.failureStage = 'TOKEN_INVALID';
-    } else {
-      diag.failureStage = 'NO_ACCESS_COOKIE';
-    }
-
-    let refreshedCookies = null;
-    if (!sbUser && refreshToken) {
-      diag.refreshAttempted = true;
-      const refreshed = await refreshSupabaseSession(refreshToken).catch(() => null);
-      if (refreshed?.user && refreshed?.session) {
-        sbUser = refreshed.user;
-        refreshedCookies = buildSupabaseSessionCookies(refreshed.session, isSecureRequest(req));
-        diag.refreshSucceeded = true;
-        diag.failureStage = 'NONE';
-      } else {
-        diag.failureStage = 'REFRESH_FAILED';
-      }
-    }
-
-    diag.supabaseUserResolved = Boolean(sbUser);
-    if (sbUser) {
-      let appUserId = null;
-      try {
-        appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
-        diag.mappingQuerySucceeded = true;
-      } catch {
-        diag.mappingQuerySucceeded = false;
-        diag.failureStage = 'DATABASE_QUERY_FAILED';
-      }
-      diag.mappingFound = Boolean(appUserId);
-      if (diag.mappingQuerySucceeded && !appUserId) {
-        diag.failureStage = 'MAPPING_NOT_FOUND';
-      }
-
-      let user = appUserId ? localStore.findUserById(appUserId) : null;
-      if (!user && appUserId) {
-        const pgUser = await findAppUserInPostgres(appUserId).catch(() => null);
-        if (pgUser) {
-          localStore.data.users.push(pgUser);
-          user = pgUser;
-        }
-      }
-      diag.appUserLookupSucceeded = true;
-      diag.appUserFound = Boolean(user);
-      if (appUserId && !user) {
-        diag.failureStage = 'APP_USER_NOT_FOUND';
-      }
-
-      if (user) {
-        diag.finalAuthenticationResult = 'authenticated';
-        diag.failureStage = 'NONE';
-        logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
-        const profile = localStore.getUserProfile(user.id);
-        return {
-          token: accessToken || null,
-          refreshedCookies,
-          source: 'supabase',
-          user: {
-            id: user.id,
-            email: user.email || null,
-            nickname: user.nickname || user.name,
-            name: user.name,
-            role: user.role || 'user',
-            avatar: user.avatar || 'kaelen',
-            isGuest: Boolean(user.isGuest),
-            accountLinked: Boolean(user.accountLinked),
-            linkedAt: user.linkedAt || null,
-            emailVerified: Boolean(user.emailVerified),
-            onboardingCompleted: Boolean(user.onboardingCompleted),
-            analyticsOptOut: Boolean(user.analyticsOptOut),
-            locale: user.locale || 'en',
-            preferences: user.preferences || {},
-            xp: profile?.xp || 0,
-            totalPoints: profile?.totalPoints || 0,
-            level: profile?.level || 1,
-            unlockedRewards: profile?.unlockedRewards || [],
-            gamesPlayed: profile?.gamesPlayed || 0,
-            gamesWon: profile?.gamesWon || 0,
-            streak: profile?.currentStreak || 0,
-            highestStreak: profile?.highestStreak || 0,
-            modeStats: profile?.modeStats || {},
-            achievements: localStore.getUserAchievements(user.id),
-            achievementProgress: localStore.getAchievementProgress(user.id),
-            syncStatus: getUserSyncStatus(user.id),
-            createdAt: user.createdAt,
-            updatedAt: user.updatedAt,
-          },
-        };
-      }
-    }
-  }
-  if (!isSupabaseAuthConfigured() || (!diag.hasAccessCookie && !diag.hasRefreshCookie)) {
-    const legacy = getSessionContext(req);
-    if (legacy) {
-      diag.fallbackUsed = true;
-      diag.finalAuthenticationResult = 'authenticated';
-    }
-    logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
-    return legacy ? { ...legacy, refreshedCookies: null, source: 'legacy' } : null;
-  }
-  logger.info('AUTH_RESOLUTION_DIAGNOSTIC', diag);
-  return null;
 }
 
 function isSecureRequest(req) {

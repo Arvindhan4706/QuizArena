@@ -157,3 +157,48 @@ export async function checkPgAuthRateLimit(bucketKey, maxAttempts, windowMs) {
     remaining: Math.max(0, maxAttempts - attempts),
   };
 }
+
+export async function resolveRequestAuth(req, res = null, { localStore, isSecure = true, legacyResolver = null } = {}) {
+  const { accessToken, refreshToken } = isSupabaseAuthConfigured()
+    ? extractSupabaseTokensFromReq(req)
+    : { accessToken: null, refreshToken: null };
+
+  if (isSupabaseAuthConfigured()) {
+    let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken).catch(() => null) : null;
+    let refreshedCookies = null;
+    if (!sbUser && refreshToken) {
+      const refreshed = await refreshSupabaseSession(refreshToken).catch(() => null);
+      if (refreshed?.user && refreshed?.session) {
+        sbUser = refreshed.user;
+        refreshedCookies = buildSupabaseSessionCookies(refreshed.session, isSecure);
+        if (typeof res?.setHeader === 'function') {
+          res.setHeader('Set-Cookie', refreshedCookies);
+        }
+      }
+    }
+    if (sbUser) {
+      const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id).catch(() => null);
+      if (appUserId && localStore) {
+        let user = localStore.findUserById(appUserId);
+        if (!user) {
+          const pgUser = await findAppUserInPostgres(appUserId).catch(() => null);
+          if (pgUser) {
+            localStore.data.users.push(pgUser);
+            user = pgUser;
+          }
+        }
+        if (user) {
+          return { user, token: accessToken || null, refreshedCookies, source: 'supabase' };
+        }
+      }
+    }
+  }
+
+  if ((!isSupabaseAuthConfigured() || (!accessToken && !refreshToken)) && typeof legacyResolver === 'function') {
+    const legacy = legacyResolver(req);
+    if (legacy?.user) {
+      return { user: legacy.user, token: legacy.token || null, refreshedCookies: null, source: 'legacy' };
+    }
+  }
+  return null;
+}

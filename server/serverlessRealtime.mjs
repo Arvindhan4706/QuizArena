@@ -13,15 +13,7 @@ import {
 } from './vercelStore.mjs';
 import { localStore } from './db.mjs';
 import { COOKIE_NAME, parseCookieHeader } from './auth.mjs';
-import {
-  isSupabaseAuthConfigured,
-  extractSupabaseTokensFromReq,
-  verifySupabaseAccessToken,
-  refreshSupabaseSession,
-  resolveAppUserIdBySupabaseId,
-  findAppUserInPostgres,
-  buildSupabaseSessionCookies,
-} from './supabaseAuth.mjs';
+import { resolveRequestAuth } from './supabaseAuth.mjs';
 import { logger } from './logger.mjs';
 
 const MAX_ROOM_EVENTS = 60;
@@ -665,42 +657,17 @@ export async function handleServerlessRealtimeRpc(req, res) {
           { address: clientIp, headers: { ...req.headers, cookie: req.headers?.cookie || req.headers?.Cookie || '' } },
           capturedEvents
         );
-        let resolvedUser = null;
-        const { accessToken, refreshToken } = isSupabaseAuthConfigured()
-          ? extractSupabaseTokensFromReq(req)
-          : { accessToken: null, refreshToken: null };
-        if (isSupabaseAuthConfigured()) {
-          let sbUser = accessToken ? await verifySupabaseAccessToken(accessToken) : null;
-          if (!sbUser && refreshToken) {
-            const refreshed = await refreshSupabaseSession(refreshToken);
-            if (refreshed?.user && refreshed?.session) {
-              sbUser = refreshed.user;
-              const isSec = req.headers?.['x-forwarded-proto'] === 'https' || Boolean(req.socket?.encrypted);
-              const cookies = buildSupabaseSessionCookies(refreshed.session, isSec);
-              if (typeof res?.setHeader === 'function') res.setHeader('Set-Cookie', cookies);
-            }
-          }
-          if (sbUser) {
-            const appUserId = await resolveAppUserIdBySupabaseId(sbUser.id);
-            if (appUserId) {
-              resolvedUser = localStore.findUserById(appUserId);
-              if (!resolvedUser) {
-                const pgUser = await findAppUserInPostgres(appUserId).catch(() => null);
-                if (pgUser) {
-                  localStore.data.users.push(pgUser);
-                  resolvedUser = pgUser;
-                }
-              }
-            }
-          }
-        }
-        if (!resolvedUser && (!isSupabaseAuthConfigured() || (!accessToken && !refreshToken))) {
-          const cookieMap = parseCookieHeader(req.headers?.cookie || req.headers?.Cookie || '');
-          const rawTok = cookieMap[COOKIE_NAME];
-          if (rawTok) {
-            resolvedUser = localStore.findSessionByToken(rawTok)?.user || null;
-          }
-        }
+        const isSec = req.headers?.['x-forwarded-proto'] === 'https' || Boolean(req.socket?.encrypted);
+        const authCtx = await resolveRequestAuth(req, res, {
+          localStore,
+          isSecure: isSec,
+          legacyResolver: (r) => {
+            const cookieMap = parseCookieHeader(r.headers?.cookie || r.headers?.Cookie || '');
+            const rawTok = cookieMap[COOKIE_NAME];
+            return rawTok ? localStore.findSessionByToken(rawTok) : null;
+          },
+        });
+        const resolvedUser = authCtx?.user || null;
         if (resolvedUser) {
           socket.data._httpSessionUser = {
             id: resolvedUser.id,
