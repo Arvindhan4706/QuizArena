@@ -155,49 +155,7 @@ function getSessionContext(req) {
 }
 
 async function resolveAuthenticatedUser(req, res = null) {
-  const ctx = await resolveRequestAuth(req, res, {
-    localStore,
-    isSecure: isSecureRequest(req),
-    legacyResolver: (r) => getSessionContext(r),
-  });
-  if (!ctx?.user) return null;
-  const user = ctx.user;
-  const profile = localStore.getUserProfile(user.id);
-  return {
-    token: ctx.token,
-    refreshedCookies: ctx.refreshedCookies,
-    source: ctx.source,
-    user: {
-      id: user.id,
-      email: user.email || null,
-      nickname: user.nickname || user.name,
-      name: user.name,
-      role: user.role || 'user',
-      avatar: user.avatar || 'kaelen',
-      isGuest: Boolean(user.isGuest),
-      accountLinked: Boolean(user.accountLinked),
-      linkedAt: user.linkedAt || null,
-      emailVerified: Boolean(user.emailVerified),
-      onboardingCompleted: Boolean(user.onboardingCompleted),
-      analyticsOptOut: Boolean(user.analyticsOptOut),
-      locale: user.locale || 'en',
-      preferences: user.preferences || {},
-      xp: profile?.xp || 0,
-      totalPoints: profile?.totalPoints || 0,
-      level: profile?.level || 1,
-      unlockedRewards: profile?.unlockedRewards || [],
-      gamesPlayed: profile?.gamesPlayed || 0,
-      gamesWon: profile?.gamesWon || 0,
-      streak: profile?.currentStreak || 0,
-      highestStreak: profile?.highestStreak || 0,
-      modeStats: profile?.modeStats || {},
-      achievements: localStore.getUserAchievements(user.id),
-      achievementProgress: localStore.getAchievementProgress(user.id),
-      syncStatus: getUserSyncStatus(user.id),
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    },
-  };
+  return getSessionContext(req);
 }
 
 function isSecureRequest(req) {
@@ -674,35 +632,10 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 409, { ok: false, error: 'An account with that email already exists. Please log in.' });
       }
       const user = localStore.createUser({ email, passwordHash: await hashPassword(password), name, role: 'user', avatar });
-      let setCookieHeader = null;
-      if (isSupabaseAuthConfigured()) {
-        const admin = createAdminSupabaseClient();
-        const anon = createAnonSupabaseClient();
-        if (admin && anon) {
-          const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-          if (created?.user) {
-            const { data: signedIn } = await anon.auth.signInWithPassword({ email, password });
-            if (signedIn?.session) {
-              await upsertAuthIdentityMapping({
-                appUserId: user.id,
-                supabaseAuthId: created.user.id,
-                email,
-                provider: 'email',
-                migrationStatus: 'migrated',
-              });
-              user.passwordHash = null;
-              localStore.save();
-              setCookieHeader = buildSupabaseSessionCookies(signedIn.session, isSecureRequest(req));
-            }
-          }
-        }
-      }
-      if (!setCookieHeader) {
-        const token = generateToken();
-        const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-        localStore.createSession(user.id, token, expiresAt);
-        setCookieHeader = setSessionCookieHeader(token, expiresAt, req);
-      }
+      const token = generateToken();
+      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
+      localStore.createSession(user.id, token, expiresAt);
+      const setCookieHeader = setSessionCookieHeader(token, expiresAt, req);
 
       const rawVerifyToken = generateToken();
       localStore.createAuthToken({
