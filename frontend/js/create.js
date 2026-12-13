@@ -102,16 +102,7 @@
     function saveLocalDraft() {
       state.dirty = true;
       if (state.id) return;
-      try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({
-          title: state.title,
-          subject: state.subject,
-          category: state.category,
-          difficulty: state.difficulty,
-          questions: state.questions,
-          savedAt: Date.now(),
-        }));
-      } catch {}
+      /* localStorage draft disabled */
     }
 
     function syncMetaInputs() {
@@ -550,7 +541,7 @@
         return;
       }
 
-      localStorage.removeItem(DRAFT_KEY);
+      
       state.dirty = false;
       state.id = res.quiz.id;
       toast('Quiz saved to your studio library!', 'success');
@@ -591,7 +582,7 @@
 
       // Check local draft
       try {
-        const raw = localStorage.getItem(DRAFT_KEY);
+        const raw = null;
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && (parsed.title || parsed.questions?.some((q) => q.prompt))) {
@@ -607,7 +598,7 @@
               recoveryEl.classList.add('hidden');
             };
             document.getElementById('draft-discard-btn').onclick = () => {
-              localStorage.removeItem(DRAFT_KEY);
+              
               recoveryEl.classList.add('hidden');
             };
           }

@@ -11,9 +11,9 @@
     if (!code) return null;
     var upper = String(code).trim().toUpperCase();
     try {
-      var hTok = localStorage.getItem('qa_host_' + upper);
+      var hTok = null;
       if (hTok) return { roomCode: upper, role: 'host', hostToken: hTok };
-      var rawP = localStorage.getItem('qa_player_' + upper);
+      var rawP = null;
       if (rawP) {
         var parsed = JSON.parse(rawP);
         if (parsed && parsed.participantId && parsed.token) {

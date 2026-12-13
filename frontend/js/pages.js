@@ -104,8 +104,8 @@
     const errBox = document.getElementById('join-error');
 
     if (params.get('code')) codeInput.value = params.get('code').toUpperCase();
-    let selectedAvatar = localStorage.getItem('qa_avatar') || 'kaelen';
-    let selectedFrame = localStorage.getItem('qa_frame') || 'lime';
+    let selectedAvatar = null || 'kaelen';
+    let selectedFrame = null || 'lime';
 
     onAuthReady(({ user }) => {
       if (user) {
@@ -125,7 +125,7 @@
       avGrid.querySelectorAll('[data-pick-av]').forEach((b) => {
         b.onclick = () => {
           selectedAvatar = b.getAttribute('data-pick-av');
-          localStorage.setItem('qa_avatar', selectedAvatar);
+          
           renderPickers();
         };
       });
@@ -138,7 +138,7 @@
       frameGrid.querySelectorAll('[data-pick-frame]').forEach((b) => {
         b.onclick = () => {
           selectedFrame = b.getAttribute('data-pick-frame');
-          localStorage.setItem('qa_frame', selectedFrame);
+          
           renderPickers();
         };
       });
@@ -191,12 +191,7 @@
             socket.disconnect();
             return;
           }
-          localStorage.setItem(`qa_player_${code}`, JSON.stringify({
-            token: ack.token,
-            participantId: ack.participantId,
-            nickname,
-            avatar: selectedAvatar,
-          }));
+          /* room token localStorage disabled */
           socket.disconnect();
           location.href = `/room/${encodeURIComponent(code)}`;
         });
@@ -230,7 +225,7 @@
         return;
       }
       if (!user) {
-        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        let chosenAv = null || 'kaelen';
         mount.innerHTML = `
           <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
             <div class="flex items-start justify-between gap-3">
@@ -268,7 +263,7 @@
         mount.querySelectorAll('[data-prof-av]').forEach((b) => {
           b.onclick = () => {
             chosenAv = b.getAttribute('data-prof-av');
-            localStorage.setItem('qa_avatar', chosenAv);
+            
             mount.querySelectorAll('[data-prof-av]').forEach((x) => {
               const active = x.getAttribute('data-prof-av') === chosenAv;
               x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
@@ -449,7 +444,7 @@
                 socket.disconnect();
                 return;
               }
-              localStorage.setItem(`qa_host_${ack.code}`, ack.hostToken);
+              
               socket.disconnect();
               location.href = `/room/${encodeURIComponent(ack.code)}`;
             });
@@ -479,7 +474,7 @@
 
     async function loadAndRender(user) {
       if (!user) {
-        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        let chosenAv = null || 'kaelen';
         mount.innerHTML = `
           <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
             <div class="flex items-start justify-between gap-3">
@@ -517,7 +512,7 @@
         mount.querySelectorAll('[data-prof-av]').forEach((b) => {
           b.onclick = () => {
             chosenAv = b.getAttribute('data-prof-av');
-            localStorage.setItem('qa_avatar', chosenAv);
+            
             mount.querySelectorAll('[data-prof-av]').forEach((x) => {
               const active = x.getAttribute('data-prof-av') === chosenAv;
               x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
@@ -618,7 +613,7 @@
     if (!mount) return;
     onAuthReady(async ({ user, stats }) => {
       if (!user) {
-        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        let chosenAv = null || 'kaelen';
         mount.innerHTML = `
           <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
             <div class="flex items-start justify-between gap-3">
@@ -656,7 +651,7 @@
         mount.querySelectorAll('[data-prof-av]').forEach((b) => {
           b.onclick = () => {
             chosenAv = b.getAttribute('data-prof-av');
-            localStorage.setItem('qa_avatar', chosenAv);
+            
             mount.querySelectorAll('[data-prof-av]').forEach((x) => {
               const active = x.getAttribute('data-prof-av') === chosenAv;
               x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
@@ -1009,7 +1004,7 @@
         return;
       }
       if (!user) {
-        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        let chosenAv = null || 'kaelen';
         mount.innerHTML = `
           <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
             <div class="flex items-start justify-between gap-3">
@@ -1047,7 +1042,7 @@
         mount.querySelectorAll('[data-prof-av]').forEach((b) => {
           b.onclick = () => {
             chosenAv = b.getAttribute('data-prof-av');
-            localStorage.setItem('qa_avatar', chosenAv);
+            
             mount.querySelectorAll('[data-prof-av]').forEach((x) => {
               const active = x.getAttribute('data-prof-av') === chosenAv;
               x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;
@@ -1106,7 +1101,7 @@
 
     async function load(user) {
       if (!user) {
-        let chosenAv = localStorage.getItem('qa_avatar') || 'kaelen';
+        let chosenAv = null || 'kaelen';
         mount.innerHTML = `
           <div class="mx-auto max-w-2xl rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 sm:p-8 space-y-6">
             <div class="flex items-start justify-between gap-3">
@@ -1144,7 +1139,7 @@
         mount.querySelectorAll('[data-prof-av]').forEach((b) => {
           b.onclick = () => {
             chosenAv = b.getAttribute('data-prof-av');
-            localStorage.setItem('qa_avatar', chosenAv);
+            
             mount.querySelectorAll('[data-prof-av]').forEach((x) => {
               const active = x.getAttribute('data-prof-av') === chosenAv;
               x.className = `flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-electric-lime'}`;

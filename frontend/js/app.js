@@ -140,10 +140,10 @@
     let current = 'youthfest';
     let reducedMotion = false;
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      const saved = null;
       if (saved && THEMES.some((t) => t.id === saved)) current = saved;
-      localStorage.removeItem('qa_appearance');
-      reducedMotion = localStorage.getItem(REDUCED_MOTION_KEY) === 'true';
+      
+      reducedMotion = null === 'true';
     } catch {}
 
     function apply(themeId, nextReduced = reducedMotion) {
@@ -158,8 +158,8 @@
         if (meta) meta.setAttribute('content', found.bg);
       } catch {}
       try {
-        localStorage.setItem(THEME_STORAGE_KEY, current);
-        localStorage.setItem(REDUCED_MOTION_KEY, reducedMotion ? 'true' : 'false');
+        
+        
       } catch {}
       themeListeners.forEach((fn) => { try { fn({ ...found, reducedMotion }); } catch {} });
       return found;
@@ -198,7 +198,7 @@
 
     function readEnabled() {
       try {
-        const raw = localStorage.getItem(SOUND_STORAGE_ENABLED);
+        const raw = null;
         if (raw === 'false' || raw === '0') return false;
         if (raw === 'true' || raw === '1') return true;
       } catch {}
@@ -207,7 +207,7 @@
 
     function readVolume() {
       try {
-        const raw = localStorage.getItem(SOUND_STORAGE_VOLUME);
+        const raw = null;
         if (raw !== null) {
           const parsed = Number(raw);
           if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
@@ -222,8 +222,8 @@
     let musicVolume = 0.22;
     let musicTimer = null;
     try {
-      musicEnabled = localStorage.getItem(MUSIC_STORAGE_ENABLED) === 'true';
-      const mv = Number(localStorage.getItem(MUSIC_STORAGE_VOLUME));
+      musicEnabled = null === 'true';
+      const mv = Number(null);
       if (Number.isFinite(mv) && mv >= 0 && mv <= 1) musicVolume = mv;
     } catch {}
 
@@ -370,7 +370,7 @@
 
     function setEnabled(next) {
       enabled = Boolean(next);
-      try { localStorage.setItem(SOUND_STORAGE_ENABLED, enabled ? 'true' : 'false'); } catch {}
+      try {  } catch {}
       if (!enabled) {
         stopAllVoices();
         stopMusicLoop();
@@ -388,7 +388,7 @@
 
     function setMusicEnabled(next) {
       musicEnabled = Boolean(next);
-      try { localStorage.setItem(MUSIC_STORAGE_ENABLED, musicEnabled ? 'true' : 'false'); } catch {}
+      try {  } catch {}
       if (musicEnabled && enabled && musicVolume > 0) {
         unlock();
         startMusicLoop();
@@ -403,7 +403,7 @@
       const clamped = Math.max(0, Math.min(1, Number(nextVol)));
       if (!Number.isFinite(clamped)) return getSettings();
       musicVolume = Number(clamped.toFixed(2));
-      try { localStorage.setItem(MUSIC_STORAGE_VOLUME, String(musicVolume)); } catch {}
+      try { } catch {}
       if (musicVolume <= 0) stopMusicLoop();
       else if (enabled && musicEnabled) startMusicLoop();
       notifyChange();
@@ -414,7 +414,7 @@
       const clamped = Math.max(0, Math.min(1, Number(nextVol)));
       if (!Number.isFinite(clamped)) return getSettings();
       volume = Number(clamped.toFixed(2));
-      try { localStorage.setItem(SOUND_STORAGE_VOLUME, String(volume)); } catch {}
+      try { } catch {}
       if (volume <= 0) {
         stopAllVoices();
       } else if (enabled) {
@@ -702,7 +702,7 @@
     await loadUser();
     if (STATE.user && !opts.forceNew) return STATE;
     const payload = {
-      avatar: opts.avatar || localStorage.getItem('qa_avatar') || 'kaelen',
+      avatar: opts.avatar || null || 'kaelen',
     };
     if (opts.nickname && opts.nickname.trim().length >= 2) {
       payload.nickname = opts.nickname.trim().slice(0, 30);
@@ -780,7 +780,7 @@
   function openAvatarStudio(onPick) {
     let existing = document.getElementById('qa-avatar-modal');
     if (existing) existing.remove();
-    const currentId = STATE.user?.avatar || localStorage.getItem('qa_avatar') || 'kaelen';
+    const currentId = STATE.user?.avatar || null || 'kaelen';
     let selectedId = currentId;
     let selectedMood = 'default';
 
@@ -858,7 +858,7 @@
         };
       });
       modal.querySelector('#qa-av-save').onclick = async () => {
-        localStorage.setItem('qa_avatar', selectedId);
+        
         if (STATE.user) {
           const res = await api('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ avatar: selectedId }) });
           if (res.ok && res.user) {
@@ -917,7 +917,7 @@
     `;
     const finish = async () => {
       modal.remove();
-      localStorage.setItem('qa_onboarding_seen', '1');
+      
       if (STATE.user && !STATE.user.onboardingCompleted) {
         await api('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ onboardingCompleted: true }) });
         STATE.user.onboardingCompleted = true;
@@ -980,7 +980,7 @@
         await api('/api/auth/logout', { method: 'POST' });
         location.href = '/';
       };
-      if (!STATE.user.onboardingCompleted && !localStorage.getItem('qa_onboarding_seen') && location.pathname === '/') {
+      if (!STATE.user.onboardingCompleted && !null && location.pathname === '/') {
         openOnboardingModal();
       }
     } else {

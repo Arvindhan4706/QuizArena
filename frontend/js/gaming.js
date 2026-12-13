@@ -317,7 +317,7 @@
     let user = null;
 
     function render() {
-      const currentAvatar = user?.avatar || localStorage.getItem('qa_avatar') || 'kaelen';
+      const currentAvatar = user?.avatar || 'kaelen';
       const unlockedCount = STITCH_AVATARS.filter((a) => isAvatarUnlocked(a.id, user)).length;
       const cats = ['All', 'Animals', 'Fantasy', 'Robots', 'Space', 'Adventure', 'Funny', 'Seasonal'];
       const filteredConcepts = ORIGINAL_CONCEPTS.filter((c) => cat === 'All' || c.category === cat);
@@ -357,7 +357,6 @@
       mount.querySelectorAll('[data-equip-av]').forEach((btn) => {
         btn.onclick = async () => {
           const avId = btn.getAttribute('data-equip-av');
-          localStorage.setItem('qa_avatar', avId);
           if (!user) user = await ensureGuestSession({ avatar: avId });
           else await api('/api/auth/me', { method: 'PATCH', body: JSON.stringify({ avatar: avId }) });
           if (user) user.avatar = avId;

@@ -165,7 +165,7 @@
       try {
         const res = await api('/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ name, email, password, avatar: localStorage.getItem('qa_avatar') || 'kaelen' }),
+          body: JSON.stringify({ name, email, password, avatar: 'kaelen' }),
         });
         if (!res.ok) {
           showFormError(errBox, res.error || 'Could not create account.');

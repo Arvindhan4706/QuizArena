@@ -51,10 +51,10 @@
       return;
     }
 
-    const hostToken = localStorage.getItem(`qa_host_${code}`) || '';
+    const hostToken = null || '';
     let playerCreds = null;
     try {
-      const rawP = localStorage.getItem(`qa_player_${code}`);
+      const rawP = null;
       if (rawP) playerCreds = JSON.parse(rawP);
     } catch { }
 
@@ -121,7 +121,7 @@
           if (!ack?.ok) {
             // Host token expired or invalid — fallback to unjoined screen with message
             toast(ack?.error || 'Host session expired.', 'error');
-            localStorage.removeItem(`qa_host_${code}`);
+            
             role = 'unjoined';
             renderPreJoin(ack?.error);
             return;
@@ -141,7 +141,7 @@
           token: playerCreds.token,
         }, (ack) => {
           if (!ack?.ok) {
-            localStorage.removeItem(`qa_player_${code}`);
+            
             role = 'unjoined';
             renderPreJoin(ack?.error);
             return;
@@ -152,7 +152,7 @@
             participantId: ack.participantId || playerCreds.participantId,
             nickname: ack.nickname || playerCreds.nickname,
           };
-          localStorage.setItem(`qa_player_${code}`, JSON.stringify(playerCreds));
+          /* room token localStorage disabled */
           if (ack.ownAnswer !== undefined && ack.ownAnswer !== null) {
             selectedAnswerIdx = ack.ownAnswer.answerIndex;
           }
@@ -179,7 +179,7 @@
 
     function renderPreJoin(errMsg = '') {
       const stUser = window.QA?.getState?.().user;
-      let chosenAvatar = stUser?.avatar || localStorage.getItem('qa_avatar') || 'kaelen';
+      let chosenAvatar = stUser?.avatar || null || 'kaelen';
       const defaultNick = stUser?.nickname || stUser?.name || '';
       mount.innerHTML = `
         <div class="mx-auto max-w-xl rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 sm:p-8 shadow-xl">
@@ -214,7 +214,7 @@
       mount.querySelectorAll('[data-av]').forEach((b) => {
         b.onclick = () => {
           chosenAvatar = b.getAttribute('data-av');
-          localStorage.setItem('qa_avatar', chosenAvatar);
+          
           mount.querySelectorAll('[data-av]').forEach((x) => {
             const active = x.getAttribute('data-av') === chosenAvatar;
             x.className = `flex flex-col items-center gap-1 rounded-lg border p-2 transition-all ${active ? 'border-electric-lime bg-electric-lime/15' : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline'}`;
@@ -240,7 +240,7 @@
               return;
             }
             playerCreds = { token: ack.token, participantId: ack.participantId, nickname: ack.nickname || nick, avatar: chosenAvatar };
-            localStorage.setItem(`qa_player_${code}`, JSON.stringify(playerCreds));
+            /* room token localStorage disabled */
             role = 'player';
             onStateUpdate(ack.state);
           });
@@ -613,7 +613,7 @@
       if (leaveBtn) leaveBtn.onclick = () => {
         sound?.cleanupRoomAudio?.(code);
         socket.emit('player:leave', { code }, () => {
-          localStorage.removeItem(`qa_player_${code}`);
+          
           location.href = '/join';
         });
       };
@@ -627,7 +627,7 @@
             roomClosedState = false;
             return toast(a?.error || 'Could not close room.', 'error');
           }
-          localStorage.removeItem(`qa_host_${code}`);
+          
           location.href = '/host';
         });
       };
@@ -876,7 +876,7 @@
             if (!ack?.ok) return toast(ack?.error || 'Could not update display name.', 'error');
             if (role === 'player' && playerCreds) {
               playerCreds.nickname = ack.nickname || nextName;
-              localStorage.setItem(`qa_player_${code}`, JSON.stringify(playerCreds));
+              /* room token localStorage disabled */
             }
             renameOpen = false;
             soundCue('ui_confirm', { roomCode: code });
@@ -998,7 +998,7 @@
     });
     socket.on('player:kicked', (p) => {
       roomClosedState = true;
-      localStorage.removeItem(`qa_player_${code}`);
+      
       soundCue('player_leave', { roomCode: code, dedupeKey: `kicked:${code}`, cooldownMs: 5000 });
       sound?.cleanupRoomAudio?.(code);
       clearInterval(timerInterval);
@@ -1012,8 +1012,8 @@
       sound?.cleanupRoomAudio?.(code);
       clearInterval(timerInterval);
       clearInterval(pingInterval);
-      localStorage.removeItem(`qa_player_${code}`);
-      localStorage.removeItem(`qa_host_${code}`);
+      
+      
       renderRoomError(p?.reason || 'This room has been closed by the host.');
     });
     socket.on('disconnect', () => {
