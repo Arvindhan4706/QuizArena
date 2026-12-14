@@ -4402,3 +4402,111 @@ footer {
   color: #2A2420 !important;
   border-top: 1px solid #E6DDD0 !important;
 }
+
+/* === MokaTaps Warm Cream & Espresso Theme (Stitch Redesign) === */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap');
+
+:root {
+  --qa-accent-rgb: 200 122 67;
+  --qa-bg-primary: #FBF6EE;
+  --qa-surface: #FFFFFF;
+  --qa-surface-alt: #F3ECE1;
+  --qa-text-primary: #2A2420;
+  --qa-text-muted: #6E6259;
+  --qa-border-soft: #E6DDD0;
+}
+
+html, body,
+.bg-dark-surface,
+.bg-dark-background {
+  background-color: #FBF6EE !important;
+  color: #2A2420 !important;
+  font-family: 'Nunito', ui-rounded, system-ui, -apple-system, sans-serif !important;
+}
+
+.bg-dark-surface-container,
+.bg-dark-surface-container-low,
+.bg-dark-surface-container-high {
+  background-color: #FFFFFF !important;
+  color: #2A2420 !important;
+  border-color: #E6DDD0 !important;
+  box-shadow: 0 6px 24px rgba(42, 36, 32, 0.06);
+}
+
+.bg-slate-900,
+.bg-slate-800,
+.bg-dark-surface-container-highest {
+  background-color: #F3ECE1 !important;
+  color: #2A2420 !important;
+}
+
+.text-warm-white,
+.text-dark-on-surface,
+.text-white,
+.text-slate-100,
+.text-slate-200,
+.text-slate-300 {
+  color: #2A2420 !important;
+}
+
+.text-dark-on-surface-variant,
+.text-slate-400,
+.text-slate-500 {
+  color: #6E6259 !important;
+}
+
+.border-dark-outline-variant,
+.border-dark-outline {
+  border-color: #E6DDD0 !important;
+}
+
+.bg-electric-lime,
+.yf-hdr-cta-btn {
+  background-color: #C87A43 !important;
+  color: #FFFFFF !important;
+  border: none !important;
+}
+
+.bg-electric-lime *,
+.yf-hdr-cta-btn * {
+  color: #FFFFFF !important;
+}
+
+.bg-electric-lime:hover,
+.yf-hdr-cta-btn:hover {
+  background-color: #B4642E !important;
+}
+
+.text-electric-lime {
+  color: #B4642E !important;
+}
+
+.border-electric-lime {
+  border-color: #C87A43 !important;
+}
+
+.yf-topbar {
+  background: rgba(251, 246, 238, 0.92) !important;
+  border-bottom: 1px solid #E6DDD0 !important;
+  color: #2A2420 !important;
+}
+
+.yf-menu-panel,
+.yf-hdr-ghost-btn,
+.yf-hdr-menu-trigger,
+.yf-player-chip,
+input, select, textarea, .yf-auth-input {
+  background-color: #FFFFFF !important;
+  color: #2A2420 !important;
+  border-color: #E6DDD0 !important;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #9A8D83 !important;
+}
+
+footer {
+  background-color: #F3ECE1 !important;
+  color: #2A2420 !important;
+  border-top: 1px solid #E6DDD0 !important;
+}
