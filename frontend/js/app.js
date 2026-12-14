@@ -733,16 +733,12 @@
         if (gen !== STATE.authGen) return STATE;
         if (res && res.ok) {
           if (!res.user) {
-            const guestRes = await api('/api/auth/guest', { method: 'POST', body: {} }).catch(() => null);
-            if (gen !== STATE.authGen) return STATE;
-            if (guestRes && guestRes.ok && guestRes.user) {
-              STATE.user = guestRes.user;
-              STATE.stats = guestRes.stats || null;
-              STATE.authState = 'authenticated';
-              STATE.loaded = true;
-              updateChromeUser();
-              return STATE;
-            }
+            STATE.user = null;
+            STATE.stats = null;
+            STATE.authState = 'anonymous';
+            STATE.loaded = true;
+            updateChromeUser();
+            return STATE;
           }
           STATE.user = res.user || null;
           STATE.stats = res.stats || null;
@@ -945,8 +941,8 @@
       const avHtml = renderAvatarHtml(STATE.user.avatar, { size: 32, frame: 'lime' });
       const adminLink = STATE.user.role === 'admin' ? `<a href="/admin" class="rounded-md px-3 py-2 text-body-md font-medium text-electric-lime hover:bg-dark-surface-container-high">Admin Console</a>` : '';
       const modeBadge = STATE.user.accountLinked
-        ? `<span class="hidden md:inline rounded-full bg-electric-lime/15 px-2 py-0.5 text-[11px] font-bold text-electric-lime">Lvl ${STATE.user.level || 1}</span>`
-        : `<span class="hidden md:inline rounded-full border border-dark-outline-variant px-2 py-0.5 text-[11px] font-semibold text-amber">Guest · Lvl ${STATE.user.level || 1}</span>`;
+        ? `<span class="hidden md:inline rounded-full bg-electric-lime/15 px-2 py-0.5 text-[11px] font-bold text-electric-lime">Host</span>`
+        : `<span class="hidden md:inline rounded-full border border-dark-outline-variant px-2 py-0.5 text-[11px] font-semibold text-amber">Guest</span>`;
       slot.innerHTML = `
         <button type="button" id="qa-nav-avatar-btn" class="yf-player-chip" title="Customize avatar">
           ${avHtml}
@@ -1009,7 +1005,6 @@
       { id: 'create', href: '/create', label: 'Studio', icon: 'edit_square' },
     ];
     const explorePlay = [
-      { id: 'practice', href: '/practice', label: 'Solo Practice', sub: 'Offline warm-up drills', icon: 'school' },
       { id: 'library', href: '/library', label: 'My Games', sub: 'Saved custom quizzes', icon: 'folder_special' },
       { id: 'collection', href: '/collection', label: 'Collection & Shop', sub: 'Avatars & cosmetics', icon: 'auto_awesome' },
     ];
@@ -1343,7 +1338,7 @@
           <a href="/" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'home' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">home</span>Home</a>
           <a href="/join" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'join' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">sports_esports</span>Play</a>
           <a href="/discover" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'discover' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">explore</span>Discover</a>
-          <a href="/practice" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'practice' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">school</span>Practice</a>
+          <a href="/discover" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'discover' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">explore</span>Discover</a>
           <button type="button" id="qa-mob-sound-btn" aria-label="Toggle sound" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-dark-on-surface-variant"><span class="material-symbols-outlined text-[20px]">${sound.getSettings().muted ? 'volume_off' : 'volume_up'}</span>Sound</button>
           <a href="/settings" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] ${chromeOpts.active === 'settings' ? 'text-electric-lime font-bold' : 'text-dark-on-surface-variant'}"><span class="material-symbols-outlined text-[20px]">tune</span>Settings</a>
         </nav>
