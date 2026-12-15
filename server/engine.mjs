@@ -754,7 +754,7 @@ export function setupSocketEngine(io) {
     socket.on('host:reveal', (raw, ack) => {
       const room = roomManager.getRoom(raw?.code);
       if (!room || !isAuthorizedHost(socket, room)) return fail(ack, 'Only the host can reveal the answer.');
-      if (room.status !== 'question') return fail(ack, 'No active question to reveal.');
+      if (room.status !== 'active' && room.status !== 'question') return fail(ack, 'No active question to reveal.');
       roomManager.lockQuestion(room);
       if (typeof ack === 'function') ack({ ok: true });
     });
@@ -764,7 +764,7 @@ export function setupSocketEngine(io) {
       const room = roomManager.getRoom(raw?.code);
       if (!room || !isAuthorizedHost(socket, room)) return fail(ack, 'Only the host can end this quiz.');
       if (room.status === 'finished' || room.status === 'closed') return fail(ack, 'Quiz has already ended.');
-      finishMatch(room);
+      roomManager.finishMatch(room);
       if (typeof ack === 'function') ack({ ok: true });
     });
 

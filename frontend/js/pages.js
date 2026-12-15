@@ -180,7 +180,7 @@
       const btn = document.getElementById('join-submit-btn');
       btn.disabled = true;
       btn.textContent = 'Connecting to Arena...';
-      const socket = window.io({ transports: ['websocket', 'polling'] });
+      const socket = window.io({ transports: ['polling', 'websocket'] });
       socket.on('connect', () => {
         socket.emit('player:join', { code, nickname, avatar: selectedAvatar }, (ack) => {
           if (!ack?.ok) {
@@ -412,7 +412,7 @@
           errEl.classList.add('hidden');
           btn.disabled = true;
           btn.textContent = 'Allocating Server Room...';
-          const socket = window.io({ transports: ['websocket', 'polling'] });
+          const socket = window.io({ transports: ['polling', 'websocket'] });
           let settled = false;
           const launchTimer = setTimeout(() => {
             if (settled) return;

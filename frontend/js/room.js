@@ -86,7 +86,7 @@
       return;
     }
 
-    const socket = window.io({ transports: ['websocket', 'polling'], reconnectionAttempts: 12 });
+    const socket = window.io({ transports: ['polling', 'websocket'], reconnectionAttempts: 12 });
 
     function updateCountdownDisplay() {
       const el = document.getElementById('qa-timer-val');
