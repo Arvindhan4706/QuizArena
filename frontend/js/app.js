@@ -1262,7 +1262,8 @@
     }
 
     const footerTarget = document.getElementById('qa-footer');
-    if (footerTarget) {
+    const footerPages = ['/', '/about', '/faq', '/privacy', '/terms', '/modes', '/discover'];
+    if (footerTarget && footerPages.includes(location.pathname)) {
       footerTarget.innerHTML = `
         <footer class="yf-footer-root ${isStudio ? 'yf-footer-studio border-t border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant' : 'yf-footer text-dark-on-surface-variant'}">
           ${isStudio ? '' : '<div class="yf-footer-glow-1" aria-hidden="true"></div><div class="yf-footer-glow-2" aria-hidden="true"></div>'}
