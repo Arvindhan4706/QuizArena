@@ -51,10 +51,10 @@
       return;
     }
 
-    const hostToken = null || '';
+    const hostToken = (() => { try { return sessionStorage.getItem(`qa_host_${code}`) || ''; } catch { return ''; } })();
     let playerCreds = null;
     try {
-      const rawP = null;
+      const rawP = sessionStorage.getItem(`qa_player_${code}`);
       if (rawP) playerCreds = JSON.parse(rawP);
     } catch { }
 

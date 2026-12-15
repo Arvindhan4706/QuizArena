@@ -444,7 +444,7 @@
                 socket.disconnect();
                 return;
               }
-              
+              try { sessionStorage.setItem(`qa_host_${ack.code}`, ack.hostToken); } catch {}
               socket.disconnect();
               location.href = `/room/${encodeURIComponent(ack.code)}`;
             });
