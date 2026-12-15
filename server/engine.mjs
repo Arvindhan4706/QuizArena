@@ -242,6 +242,14 @@ export function setupSocketEngine(io) {
           return fail(ack, 'This room is full.');
         }
 
+        // Reclaim any disconnected player slot with the same nickname so rejoining doesn't create "Name #2"
+        const disconnectedDup = [...room.players.values()].find(
+          (p) => !p.isBot && p.disconnected && p.nickname.toLowerCase() === nickname.toLowerCase()
+        );
+        if (disconnectedDup) {
+          room.players.delete(disconnectedDup.id);
+        }
+
         // Duplicate nickname handling: auto-disambiguate cleanly for Skribbl-style instant entry
         let resolvedNickname = nickname;
         const hasNick = (candidate) => [...room.players.values()].some(
@@ -740,6 +748,24 @@ export function setupSocketEngine(io) {
       socket.data.participantId = null;
       if (typeof ack === 'function') ack({ ok: true });
       roomManager.broadcast(room);
+    });
+
+    // 10b2b. Host Reveal Answer Early
+    socket.on('host:reveal', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) return fail(ack, 'Only the host can reveal the answer.');
+      if (room.status !== 'question') return fail(ack, 'No active question to reveal.');
+      roomManager.lockQuestion(room);
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    // 10b2c. Host End Quiz Early
+    socket.on('host:end', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) return fail(ack, 'Only the host can end this quiz.');
+      if (room.status === 'finished' || room.status === 'closed') return fail(ack, 'Quiz has already ended.');
+      finishMatch(room);
+      if (typeof ack === 'function') ack({ ok: true });
     });
 
     // 10b3. Close Room (Host)

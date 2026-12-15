@@ -756,7 +756,9 @@
               <div class="flex flex-wrap gap-2">
                 ${roomState.status === 'active' ? `<button type="button" id="host-pause-btn" class="rounded-lg border border-amber/50 px-4 py-2 text-label-lg font-semibold text-amber">Pause Round</button>` : ''}
                 ${isPaused ? `<button type="button" id="host-resume-btn" class="rounded-lg bg-amber px-4 py-2 text-label-lg font-bold text-dark-on-amber">Resume Round</button>` : ''}
+                ${!isResults ? `<button type="button" id="host-reveal-btn" class="rounded-lg bg-amber px-4 py-2.5 text-label-lg font-bold text-dark-on-primary">Reveal Answer</button>` : ''}
                 ${isResults ? `<button type="button" id="host-next-btn" class="rounded-lg bg-electric-lime px-5 py-2.5 text-label-lg font-bold text-dark-on-primary">${roomState.questionIndex + 1 >= roomState.totalQuestions ? 'Reveal Final Podium' : 'Next Question'}</button>` : ''}
+                <button type="button" id="host-end-btn" class="rounded-lg border border-coral/50 px-4 py-2.5 text-label-lg font-semibold text-coral hover:bg-coral/10">End Quiz</button>
               </div>
             ` : ''}
           </div>
@@ -815,6 +817,12 @@
       if (pBtn) pBtn.onclick = () => socket.emit('game:pause', { code }, (a) => !a?.ok ? toast(a?.error, 'error') : soundCue('host_action', { roomCode: code }));
       const rBtn = mount.querySelector('#host-resume-btn');
       if (rBtn) rBtn.onclick = () => socket.emit('game:resume', { code }, (a) => !a?.ok ? toast(a?.error, 'error') : soundCue('host_action', { roomCode: code }));
+      const revealBtn = mount.querySelector('#host-reveal-btn');
+      if (revealBtn) revealBtn.onclick = () => socket.emit('host:reveal', { code, hostToken }, (a) => { if (!a?.ok) toast(a?.error || 'Could not reveal', 'error'); });
+
+      const endQuizBtn = mount.querySelector('#host-end-btn');
+      if (endQuizBtn) endQuizBtn.onclick = () => socket.emit('host:end', { code, hostToken }, (a) => { if (!a?.ok) toast(a?.error || 'Could not end quiz', 'error'); });
+
       const nBtn = mount.querySelector('#host-next-btn');
       if (nBtn) nBtn.onclick = () => socket.emit('game:next', { code }, (a) => !a?.ok && toast(a?.error, 'error'));
       const fsBtn = mount.querySelector('#qa-fullscreen-btn');
