@@ -111,10 +111,10 @@
 
         <!-- Elevated White PIN Box -->
         <div class="mt-7 w-full max-w-md bg-white rounded-2xl p-3 shadow-[0_10px_0_rgba(20,5,50,0.35),0_22px_45px_rgba(12,2,34,0.45)]">
-          <form id="pin-form" class="flex flex-col sm:flex-row gap-2.5" novalidate>
+          <form id="pin-form" class="flex items-stretch gap-2" novalidate>
             <input id="game-pin" aria-label="Game PIN" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="4821" autocomplete="off"
-              class="h-14 flex-1 rounded-md border-2 border-black/15 px-4 text-center text-2xl font-black tracking-[0.35em] text-[#333333] placeholder:text-[#777785] placeholder:tracking-normal focus:border-[#46178F] outline-none"/>
-            <button type="submit" class="btn-3d btn-3d-dark h-14 px-7 rounded-md font-display font-black text-base cursor-pointer">
+              class="h-14 min-w-0 flex-1 rounded-xl border-2 border-black/15 px-3 text-center text-2xl font-black tracking-[0.3em] text-[#333333] placeholder:text-[#777785] placeholder:tracking-[0.2em] focus:border-[#46178F] outline-none"/>
+            <button type="submit" class="btn-3d btn-3d-dark h-14 px-6 shrink-0 rounded-xl font-display font-black text-base cursor-pointer">
               Enter
             </button>
           </form>
@@ -141,7 +141,7 @@
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <a href="/host" class="cursor-pointer rounded-2xl p-4 sm:p-5 text-left text-white btn-3d btn-3d-red flex items-center gap-3.5">
           <span class="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0"><span class="material-symbols-outlined">sensors</span></span>
-          <div><span class="block font-display font-black text-base sm:text-lg leading-tight">Host a Room</span><span class="block text-[11px] font-bold text-white/85">Get a 6-char PIN</span></div>
+          <div><span class="block font-display font-black text-base sm:text-lg leading-tight">Host a Room</span><span class="block text-[11px] font-bold text-white/85">Get a 4-digit PIN</span></div>
         </a>
         <a href="/create" class="cursor-pointer rounded-2xl p-4 sm:p-5 text-left text-white btn-3d btn-3d-blue flex items-center gap-3.5">
           <span class="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0"><span class="material-symbols-outlined">add_circle</span></span>
