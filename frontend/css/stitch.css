@@ -4266,3 +4266,66 @@ main.space-y-12 > :not([hidden]) ~ :not([hidden]) {
     height: 70px;
   }
 }
+
+/* ── Kahoot-Style Vibrant Arena Theme Layer ── */
+:root {
+  --kahoot-purple: #46178f;
+  --kahoot-violet: #6c2bd9;
+  --kahoot-red: #e21b3c;
+  --kahoot-blue: #1368ce;
+  --kahoot-yellow: #d89e00;
+  --kahoot-green: #26890c;
+}
+
+body.bg-dark-surface {
+  background: radial-gradient(circle at top center, #5b21b6 0%, #3b0764 55%, #1e0538 100%) fixed !important;
+}
+
+.yf-topbar {
+  background: rgba(30, 5, 56, 0.85) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+.yf-hdr-cta-btn,
+button[type="submit"].bg-electric-lime,
+a.bg-electric-lime {
+  background: #26890c !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 0 #185a07 !important;
+}
+
+.yf-hdr-cta-btn:hover,
+button[type="submit"].bg-electric-lime:hover,
+a.bg-electric-lime:hover {
+  background: #2ea110 !important;
+}
+
+/* ── Complete Kahoot-Style Overhaul Across All Pages ── */
+.bg-dark-surface-container,
+.bg-dark-surface-container-low,
+.bg-dark-surface-container-high {
+  background-color: rgba(45, 16, 84, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 10px 28px rgba(14, 3, 30, 0.35) !important;
+}
+
+.yf-hero-band,
+.yf-section-band {
+  background: transparent !important;
+}
+
+button.bg-electric-lime,
+.bg-electric-lime {
+  background-color: #26890c !important;
+  color: #ffffff !important;
+}
+
+.text-electric-lime {
+  color: #a3e635 !important;
+}
+
+/* Kahoot 4-Color Answer Tiles in Room & Practice */
+[data-answer-idx="0"], .qa-opt-0 { background: #e21b3c !important; border-color: #b0122c !important; color: #fff !important; }
+[data-answer-idx="1"], .qa-opt-1 { background: #1368ce !important; border-color: #0d4ea0 !important; color: #fff !important; }
+[data-answer-idx="2"], .qa-opt-2 { background: #d89e00 !important; border-color: #a67900 !important; color: #fff !important; }
+[data-answer-idx="3"], .qa-opt-3 { background: #26890c !important; border-color: #185a07 !important; color: #fff !important; }
