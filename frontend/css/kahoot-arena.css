@@ -1,0 +1,254 @@
+/* ==========================================================================
+   Andzee! Official Kahoot-Inspired Design System & Animations
+   Matches https://01a27da8-95cb-7445-947b-cdb26149b8bb.arena.site/
+   ========================================================================== */
+
+:root {
+  --k-purple: #46178f;
+  --k-purple-dark: #25076b;
+  --k-purple-deep: #1d0552;
+  --k-purple-mid: #6328be;
+  --k-lilac: #f4f0fa;
+  --k-red: #e21b3c;
+  --k-red-shadow: #a50e27;
+  --k-blue: #1368ce;
+  --k-blue-shadow: #0b4a96;
+  --k-gold: #d89e00;
+  --k-gold-shadow: #9c7100;
+  --k-green: #26890c;
+  --k-green-shadow: #185e06;
+  --k-yellow: #ffd12d;
+  --k-ink: #222222;
+  --k-muted: #555566;
+  --k-border: #e4e4ea;
+  --k-bg: #f2f2f2;
+  --kahoot-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --kahoot-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html, body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: #f2f2f2;
+  color: #222222;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+}
+
+/* Backgrounds & Surfaces */
+.bg-studio-dots {
+  background-color: #f2f2f2;
+  background-image: radial-gradient(#dcdce4 1.5px, transparent 1.5px);
+  background-size: 26px 26px;
+}
+
+.bg-kahoot-stage {
+  background: radial-gradient(circle at 20% 20%, #6328be, #46178f 42%, #25076b);
+}
+
+.bg-kahoot-lobby {
+  background: radial-gradient(circle at 50% 10%, #5c22b6, #46178f, #24095c);
+}
+
+.card-raised {
+  background: #ffffff;
+  box-shadow: 0 6px rgba(0, 0, 0, 0.08), 0 14px 32px rgba(37, 7, 107, 0.08);
+}
+
+/* Exact 3D Kahoot Buttons */
+.btn-3d {
+  -webkit-user-select: none;
+  user-select: none;
+  position: relative;
+  transition: transform 80ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 80ms cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease;
+}
+.btn-3d:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+.btn-3d:active:not(:disabled) {
+  transform: translateY(4px);
+}
+.btn-3d-dark {
+  color: #ffffff;
+  background-color: #333333;
+  box-shadow: 0 5px #191919;
+}
+.btn-3d-dark:active:not(:disabled) { box-shadow: 0 1px #191919; }
+
+.btn-3d-purple {
+  color: #ffffff;
+  background-color: #46178f;
+  box-shadow: 0 5px #260a54;
+}
+.btn-3d-purple:active:not(:disabled) { box-shadow: 0 1px #260a54; }
+
+.btn-3d-red {
+  color: #ffffff;
+  background-color: #e21b3c;
+  box-shadow: 0 6px #a50e27;
+}
+.btn-3d-red:active:not(:disabled) { box-shadow: 0 1px #a50e27; }
+
+.btn-3d-blue {
+  color: #ffffff;
+  background-color: #1368ce;
+  box-shadow: 0 6px #0b4a96;
+}
+.btn-3d-blue:active:not(:disabled) { box-shadow: 0 1px #0b4a96; }
+
+.btn-3d-gold {
+  color: #ffffff;
+  background-color: #d89e00;
+  box-shadow: 0 6px #9c7100;
+}
+.btn-3d-gold:active:not(:disabled) { box-shadow: 0 1px #9c7100; }
+
+.btn-3d-green {
+  color: #ffffff;
+  background-color: #26890c;
+  box-shadow: 0 6px #185e06;
+}
+.btn-3d-green:active:not(:disabled) { box-shadow: 0 1px #185e06; }
+
+.btn-3d-white {
+  color: #222222;
+  background-color: #ffffff;
+  box-shadow: 0 5px #d4d4d8;
+}
+.btn-3d-white:active:not(:disabled) { box-shadow: 0 1px #d4d4d8; }
+
+.btn-3d-teal {
+  color: #ffffff;
+  background-color: #0d9488;
+  box-shadow: 0 5px #0f5f58;
+}
+.btn-3d-teal:active:not(:disabled) { box-shadow: 0 1px #0f5f58; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ---------- Exact Keyframes ---------- */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(var(--base-rot, 0deg)); }
+  50% { transform: translateY(-20px) rotate(calc(var(--base-rot, 0deg) + 8deg)); }
+}
+
+@keyframes float-reverse {
+  0%, 100% { transform: translateY(0) rotate(var(--base-rot, 0deg)); }
+  50% { transform: translateY(18px) rotate(calc(var(--base-rot, 0deg) - 7deg)); }
+}
+
+@keyframes pulse-ring {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+
+@keyframes pop-in {
+  0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); }
+  70% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.02); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes kahootTileSlam {
+  0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.86); }
+  65% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.03); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes kahootPlayerBounce {
+  0% { opacity: 0; transform: scale(0.5) translate3d(0, 16px, 0); }
+  60% { opacity: 1; transform: scale(1.1) translate3d(0, -4px, 0); }
+  80% { transform: scale(0.96) translate3d(0, 1px, 0); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@keyframes kahootShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  18% { transform: translate3d(-9px, 0, 0); }
+  36% { transform: translate3d(8px, 0, 0); }
+  54% { transform: translate3d(-6px, 0, 0); }
+  72% { transform: translate3d(5px, 0, 0); }
+  90% { transform: translate3d(-2px, 0, 0); }
+}
+
+@keyframes kahootCorrectCelebrate {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.05); box-shadow: 0 0 0 6px #ffd12d; }
+  100% { transform: scale(1.02); box-shadow: 0 0 0 4px #ffd12d; }
+}
+
+@keyframes rise {
+  0% { opacity: 0; transform: translate3d(0, 72px, 0) scaleY(0.65); }
+  65% { opacity: 1; transform: translate3d(0, -6px, 0) scaleY(1.03); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+}
+
+@keyframes kahootCrownBob {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50% { transform: translate3d(0, -7px, 0) rotate(4deg); }
+}
+
+@keyframes kahootConfettiFall {
+  0% { opacity: 1; transform: translate3d(var(--cx, 0px), -20px, 0) rotate(0deg); }
+  100% { opacity: 0; transform: translate3d(calc(var(--cx, 0px) * 1.4), 100vh, 0) rotate(720deg); }
+}
+
+@keyframes kahootEmoteRise {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.7); }
+  25% { opacity: 1; transform: translate3d(0, -18px, 0) scale(1.25); }
+  100% { opacity: 0; transform: translate3d(0, -64px, 0) scale(1); }
+}
+
+.animate-float-slow { animation: float-slow 9s ease-in-out infinite; will-change: transform; }
+.animate-float-reverse { animation: float-reverse 11s ease-in-out infinite; will-change: transform; }
+.animate-pulse-urgent { animation: pulse-ring 0.65s ease-in-out infinite; color: #e21b3c !important; }
+.kahoot-pop-in { animation: pop-in 0.45s var(--kahoot-spring) both; }
+.kahoot-tile-slam { animation: kahootTileSlam 0.42s var(--kahoot-spring) both; }
+.kahoot-player-chip { animation: kahootPlayerBounce 0.48s var(--kahoot-spring) both; }
+.kahoot-shake { animation: kahootShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+.kahoot-correct-pop { animation: kahootCorrectCelebrate 0.55s var(--kahoot-spring) both; }
+.kahoot-podium-3 { transform-origin: bottom; animation: rise 0.8s var(--kahoot-snappy) 0.05s both; }
+.kahoot-podium-2 { transform-origin: bottom; animation: rise 0.85s var(--kahoot-snappy) 0.35s both; }
+.kahoot-podium-1 { transform-origin: bottom; animation: rise 0.95s var(--kahoot-snappy) 0.7s both; }
+.kahoot-crown-bob { display: inline-block; animation: kahootCrownBob 2.2s ease-in-out infinite; }
+.kahoot-emote-float { animation: kahootEmoteRise 1.3s ease-out forwards; }
+
+.kahoot-confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 9999;
+}
+.kahoot-confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  animation: kahootConfettiFall var(--dur, 2.4s) linear var(--delay, 0s) forwards;
+}
+
+#timer-ring {
+  transition: stroke-dashoffset 0.25s linear, stroke 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow, .animate-float-reverse, .animate-pulse-urgent,
+  .kahoot-pop-in, .kahoot-tile-slam, .kahoot-player-chip, .kahoot-shake,
+  .kahoot-correct-pop, .kahoot-podium-1, .kahoot-podium-2, .kahoot-podium-3,
+  .kahoot-crown-bob, .kahoot-confetti-piece, .kahoot-emote-float {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

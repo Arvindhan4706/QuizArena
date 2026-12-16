@@ -2444,31 +2444,31 @@ textarea:focus-visible {
     }
 }
 
-/* ── ANDZEE MULTI-PALETTE THEME SYSTEM (Default: Youthfest 2026 Neon Glass) ── */
+/* ── ANDZEE KAHOOT-STYLE ARENA THEME SYSTEM ── */
 :root,
 [data-theme="youthfest"] {
-  --qa-bg-rgb: 0 0 0;
-  --qa-deep-rgb: 3 0 20;
-  --qa-s-low-rgb: 10 10 24;
-  --qa-s-rgb: 16 18 36;
-  --qa-s-high-rgb: 24 28 54;
-  --qa-s-highest-rgb: 34 40 74;
-  --qa-accent-rgb: 56 189 248;
-  --qa-accent-bright-rgb: 125 211 252;
-  --qa-on-accent-rgb: 3 7 18;
-  --qa-secondary-rgb: 167 139 250;
-  --qa-warm-rgb: 251 191 36;
-  --qa-danger-rgb: 251 113 133;
-  --qa-border-rgb: 38 44 76;
-  --qa-border-strong-rgb: 74 86 140;
-  --qa-ink-rgb: 248 250 252;
-  --qa-light-primary-rgb: 14 116 144;
-  --neon-cyan: #38bdf8;
-  --neon-violet: #818cf8;
+  --qa-bg-rgb: 70 23 143;
+  --qa-deep-rgb: 46 0 106;
+  --qa-s-low-rgb: 58 19 118;
+  --qa-s-rgb: 82 32 162;
+  --qa-s-high-rgb: 108 43 217;
+  --qa-s-highest-rgb: 129 63 238;
+  --qa-accent-rgb: 101 224 67;
+  --qa-accent-bright-rgb: 134 239 112;
+  --qa-on-accent-rgb: 255 255 255;
+  --qa-secondary-rgb: 19 104 206;
+  --qa-warm-rgb: 216 158 0;
+  --qa-danger-rgb: 226 27 60;
+  --qa-border-rgb: 124 77 204;
+  --qa-border-strong-rgb: 167 139 250;
+  --qa-ink-rgb: 255 255 255;
+  --qa-light-primary-rgb: 70 23 143;
+  --neon-cyan: #65e043;
+  --neon-violet: #6c2bd9;
   --neon-magenta: #a78bfa;
-  --neon-gold: #fbbf24;
-  --glass-bg: rgba(255, 255, 255, 0.04);
-  --glass-border: rgba(255, 255, 255, 0.09);
+  --neon-gold: #d89e00;
+  --glass-bg: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.18);
   --canvas: rgb(var(--qa-bg-rgb));
   --canvas-deep: rgb(var(--qa-deep-rgb));
   --surface: rgb(var(--qa-s-rgb));
@@ -4267,65 +4267,139 @@ main.space-y-12 > :not([hidden]) ~ :not([hidden]) {
   }
 }
 
-/* ── Kahoot-Style Vibrant Arena Theme Layer ── */
-:root {
-  --kahoot-purple: #46178f;
-  --kahoot-violet: #6c2bd9;
-  --kahoot-red: #e21b3c;
-  --kahoot-blue: #1368ce;
-  --kahoot-yellow: #d89e00;
-  --kahoot-green: #26890c;
-}
-
-body.bg-dark-surface {
-  background: radial-gradient(circle at top center, #5b21b6 0%, #3b0764 55%, #1e0538 100%) fixed !important;
+/* ── Kahoot-Style Tactile Arena Overhaul ── */
+body.bg-deep-charcoal {
+  background: radial-gradient(circle at top center, #6c2bd9 0%, #46178f 48%, #250059 100%) fixed !important;
+  color: #ffffff !important;
 }
 
 .yf-topbar {
-  background: rgba(30, 5, 56, 0.85) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(37, 0, 89, 0.92) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
 }
 
 .yf-hdr-cta-btn,
-button[type="submit"].bg-electric-lime,
-a.bg-electric-lime {
-  background: #26890c !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 0 #185a07 !important;
-}
-
-.yf-hdr-cta-btn:hover,
-button[type="submit"].bg-electric-lime:hover,
-a.bg-electric-lime:hover {
-  background: #2ea110 !important;
-}
-
-/* ── Complete Kahoot-Style Overhaul Across All Pages ── */
-.bg-dark-surface-container,
-.bg-dark-surface-container-low,
-.bg-dark-surface-container-high {
-  background-color: rgba(45, 16, 84, 0.92) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
-  box-shadow: 0 10px 28px rgba(14, 3, 30, 0.35) !important;
-}
-
-.yf-hero-band,
-.yf-section-band {
-  background: transparent !important;
-}
-
 button.bg-electric-lime,
+a.bg-electric-lime,
 .bg-electric-lime {
   background-color: #26890c !important;
   color: #ffffff !important;
+  border-bottom: 4px solid #185a07 !important;
+  font-weight: 700 !important;
+  transition: transform 0.1s ease, filter 0.15s ease;
 }
 
-.text-electric-lime {
-  color: #a3e635 !important;
+.yf-hdr-cta-btn:hover,
+button.bg-electric-lime:hover,
+a.bg-electric-lime:hover,
+.bg-electric-lime:hover {
+  filter: brightness(1.08);
 }
 
-/* Kahoot 4-Color Answer Tiles in Room & Practice */
-[data-answer-idx="0"], .qa-opt-0 { background: #e21b3c !important; border-color: #b0122c !important; color: #fff !important; }
-[data-answer-idx="1"], .qa-opt-1 { background: #1368ce !important; border-color: #0d4ea0 !important; color: #fff !important; }
-[data-answer-idx="2"], .qa-opt-2 { background: #d89e00 !important; border-color: #a67900 !important; color: #fff !important; }
-[data-answer-idx="3"], .qa-opt-3 { background: #26890c !important; border-color: #185a07 !important; color: #fff !important; }
+.yf-hdr-cta-btn:active,
+button.bg-electric-lime:active,
+a.bg-electric-lime:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px !important;
+}
+
+/* Kahoot 4-Color Tactile Answer Tiles (Room & Practice) */
+.qa-opt-tile[data-answer-idx="0"],
+.qa-opt-tile:nth-child(4n+1) {
+  background: #e21b3c !important;
+  border-color: #b0122c !important;
+  border-bottom: 5px solid #960e24 !important;
+  color: #ffffff !important;
+}
+.qa-opt-tile[data-answer-idx="1"],
+.qa-opt-tile:nth-child(4n+2) {
+  background: #1368ce !important;
+  border-color: #0d4ea0 !important;
+  border-bottom: 5px solid #093b7a !important;
+  color: #ffffff !important;
+}
+.qa-opt-tile[data-answer-idx="2"],
+.qa-opt-tile:nth-child(4n+3) {
+  background: #d89e00 !important;
+  border-color: #a67900 !important;
+  border-bottom: 5px solid #856100 !important;
+  color: #ffffff !important;
+}
+.qa-opt-tile[data-answer-idx="3"],
+.qa-opt-tile:nth-child(4n+4) {
+  background: #26890c !important;
+  border-color: #185a07 !important;
+  border-bottom: 5px solid #124405 !important;
+  color: #ffffff !important;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(6deg); }
+}
+@keyframes floatReverse {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(12px) rotate(-8deg); }
+}
+.animate-float-slow { animation: floatSlow 6s ease-in-out infinite; }
+.animate-float-reverse { animation: floatReverse 7s ease-in-out infinite; }
+
+/* Explicit Kahoot Component Classes (independent of Tailwind JIT) */
+.kh-hero {
+  background: linear-gradient(135deg, #46178f 0%, #6c2bd9 55%, #2e006a 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.kh-pin-bar {
+  background: #ffffff !important;
+  color: #1a1c1c !important;
+  border-radius: 14px;
+}
+.kh-card {
+  background: #ffffff !important;
+  color: #1a1c1c !important;
+  border-radius: 16px;
+}
+.kh-card p {
+  color: #4a4452 !important;
+}
+.kh-join-card {
+  background: #ffffff !important;
+  color: #1a1c1c !important;
+  border-radius: 18px;
+}
+.kh-input {
+  background: #f3f3f4 !important;
+  color: #1a1c1c !important;
+  border: 2px solid #ccc3d4 !important;
+}
+.kh-input:focus {
+  border-color: #6c2bd9 !important;
+}
+.kh-btn-green {
+  background: #26890c !important;
+  color: #ffffff !important;
+  border-bottom: 4px solid #185a07 !important;
+}
+.kh-btn-white {
+  background: #ffffff !important;
+  color: #46178f !important;
+  border-bottom: 4px solid #d1c4e9 !important;
+}
+.kh-bg-red, .kh-btn-red { background: #e21b3c !important; color: #ffffff !important; }
+.kh-btn-red { border-bottom: 4px solid #9e1028 !important; }
+.kh-bg-blue, .kh-btn-blue { background: #1368ce !important; color: #ffffff !important; }
+.kh-btn-blue { border-bottom: 4px solid #0b4791 !important; }
+.kh-bg-amber, .kh-btn-amber { background: #d89e00 !important; color: #ffffff !important; }
+.kh-btn-amber { border-bottom: 4px solid #997000 !important; }
+.kh-bg-green { background: #26890c !important; color: #ffffff !important; }
+.kh-pill {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+}
+.kh-purple-box {
+  background: #46178f !important;
+  color: #ffffff !important;
+  border-radius: 14px;
+}

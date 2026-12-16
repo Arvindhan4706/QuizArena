@@ -59,14 +59,18 @@ export class RoomManager {
   }
 
   generatePin() {
-    let pin = '';
-    for (let i = 0; i < 6; i += 1) {
-      pin += PIN_ALPHABET[randomInt(PIN_ALPHABET.length)];
+    for (let i = 0; i < 200; i += 1) {
+      const candidate = String(randomInt(0, 10000)).padStart(4, '0');
+      if (!this.rooms.has(candidate)) return candidate;
     }
-    return pin;
+    for (let n = 0; n < 10000; n += 1) {
+      const candidate = String(n).padStart(4, '0');
+      if (!this.rooms.has(candidate)) return candidate;
+    }
+    throw new Error('All 4-digit room PINs are currently active.');
   }
 
-  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions, smartBoardMode }) {
+  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions, smartBoardMode = true, displayMode = 'smartboard_only', progressionMode = 'manual', autoAdvanceDelayMs = 5000 }) {
     let code = this.generatePin();
     let attempts = 0;
     while (this.rooms.has(code) && attempts < 20) {
@@ -74,7 +78,7 @@ export class RoomManager {
       attempts += 1;
     }
     if (this.rooms.has(code)) {
-      throw new Error('Could not allocate a unique room code. Please try again.');
+      throw new Error('Could not allocate a unique 4-digit room PIN. Please try again.');
     }
 
     const hostToken = randomUUID();
@@ -99,7 +103,18 @@ export class RoomManager {
       randomizeOptions: ac.randomizeOptions,
       randomizeQuestions: ac.randomizeQuestions,
       isLocked: false,
-      smartBoardMode: Boolean(smartBoardMode),
+      smartBoardMode: smartBoardMode !== false,
+      displayMode: ['smartboard_only', 'player_and_smartboard', 'smartboard_question_private_options'].includes(displayMode) ? displayMode : 'smartboard_only',
+      progressionMode: progressionMode === 'auto' ? 'auto' : 'manual',
+      autoAdvanceDelayMs: Math.max(2000, Math.min(30000, Number(autoAdvanceDelayMs) || 5000)),
+      autoAdvanceAt: null,
+      autoAdvanceTimer: null,
+      previousRanks: new Map(),
+      podiumStage: 0,
+      podiumAuto: false,
+      podiumTimer: null,
+      cheatAlerts: [],
+      lastCheatByPlayer: new Map(),
       kickedIds: new Set(),
       securityFlagCount: 0,
       seenNonces: new Set(),
@@ -252,7 +267,10 @@ export class RoomManager {
     rawPlayers.sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
 
     const cappedPlayers = rawPlayers.length > 40 ? rawPlayers.slice(0, 30) : rawPlayers;
-    const players = cappedPlayers.map((player) => {
+    const players = cappedPlayers.map((player, idx) => {
+      const currentRank = idx + 1;
+      const prevRank = room.previousRanks instanceof Map ? room.previousRanks.get(player.id) : null;
+      const rankDelta = typeof prevRank === 'number' ? prevRank - currentRank : 0;
       let pView = {
         id: player.id,
         nickname: player.nickname,
@@ -261,10 +279,14 @@ export class RoomManager {
         isHost: false,
         isBot: Boolean(player.isBot),
         score: player.score,
+        rank: currentRank,
+        rankDelta,
         answered: Boolean(room.answers[player.id]),
         disconnected: Boolean(player.disconnected),
         connectionState: player.disconnected ? 'reconnecting' : 'online',
         ready: Boolean(player.ready),
+        violationCount: player.violationCount || 0,
+        warned: Boolean(player.warned),
         ...(room.status === 'results' ? {
           lastCorrect: room.answers[player.id]?.isCorrect ?? false,
         } : {}),
@@ -274,6 +296,14 @@ export class RoomManager {
       }
       return pView;
     });
+
+    const stage = Math.max(0, Math.min(3, Number(room.podiumStage || 0)));
+    const revealedPodium = [];
+    if (room.status === 'completed') {
+      if (stage >= 1 && rawPlayers[2]) revealedPodium.push({ rank: 3, id: rawPlayers[2].id, nickname: rawPlayers[2].nickname, avatar: rawPlayers[2].avatar, score: rawPlayers[2].score });
+      if (stage >= 2 && rawPlayers[1]) revealedPodium.push({ rank: 2, id: rawPlayers[1].id, nickname: rawPlayers[1].nickname, avatar: rawPlayers[1].avatar, score: rawPlayers[1].score });
+      if (stage >= 3 && rawPlayers[0]) revealedPodium.push({ rank: 1, id: rawPlayers[0].id, nickname: rawPlayers[0].nickname, avatar: rawPlayers[0].avatar, score: rawPlayers[0].score });
+    }
 
     const hostParticipant = {
       id: 'host',
@@ -317,6 +347,14 @@ export class RoomManager {
       },
       matchSeal: room.matchSeal || null,
       smartBoardMode: Boolean(room.smartBoardMode),
+      displayMode: room.displayMode || 'smartboard_only',
+      progressionMode: room.progressionMode || 'manual',
+      autoAdvanceDelayMs: room.autoAdvanceDelayMs || 5000,
+      autoAdvanceAt: room.autoAdvanceAt || null,
+      podiumStage: Number(room.podiumStage || 0),
+      podiumAuto: Boolean(room.podiumAuto),
+      revealedPodium,
+      cheatAlertCount: Array.isArray(room.cheatAlerts) ? room.cheatAlerts.filter((a) => !a.dismissed).length : 0,
       serverNow: Date.now(),
       lastActivityAt: room.lastActivityAt,
     };
@@ -348,16 +386,90 @@ export class RoomManager {
     }, delay);
   }
 
+  clearAutoAdvance(room) {
+    if (room?.autoAdvanceTimer) {
+      clearTimeout(room.autoAdvanceTimer);
+      room.autoAdvanceTimer = null;
+    }
+    if (room) room.autoAdvanceAt = null;
+  }
+
+  scheduleAutoAdvance(room) {
+    this.clearAutoAdvance(room);
+    if (!room || room.status !== 'results' || room.progressionMode !== 'auto') return;
+    const delay = Math.max(2000, Math.min(30000, Number(room.autoAdvanceDelayMs) || 5000));
+    room.autoAdvanceAt = Date.now() + delay;
+    room.autoAdvanceTimer = setTimeout(async () => {
+      room.autoAdvanceTimer = null;
+      room.autoAdvanceAt = null;
+      if (!this.rooms.has(room.code)) return;
+      if (room.status !== 'results' || room.progressionMode !== 'auto') return;
+      room.questionIndex += 1;
+      await this.startQuestion(room);
+    }, delay);
+  }
+
+  clearPodiumTimer(room) {
+    if (room?.podiumTimer) {
+      clearTimeout(room.podiumTimer);
+      room.podiumTimer = null;
+    }
+  }
+
+  advancePodium(room) {
+    if (!room || room.status !== 'completed') return 0;
+    const next = Math.min(3, Number(room.podiumStage || 0) + 1);
+    room.podiumStage = next;
+    if (next >= 3) {
+      room.podiumAuto = false;
+      this.clearPodiumTimer(room);
+    }
+    this.broadcast(room);
+    return next;
+  }
+
+  setPodiumAuto(room, enabled) {
+    this.clearPodiumTimer(room);
+    if (!room || room.status !== 'completed') return false;
+    room.podiumAuto = Boolean(enabled) && Number(room.podiumStage || 0) < 3;
+    if (room.podiumAuto) {
+      const step = () => {
+        if (!this.rooms.has(room.code) || room.status !== 'completed' || !room.podiumAuto) return;
+        const stage = this.advancePodium(room);
+        if (stage < 3 && room.podiumAuto) {
+          room.podiumTimer = setTimeout(step, 3200);
+        }
+      };
+      room.podiumTimer = setTimeout(step, room.podiumStage === 0 ? 800 : 3200);
+    }
+    this.broadcast(room);
+    return room.podiumAuto;
+  }
+
+  async finishMatch(room) {
+    if (!room) return;
+    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    this.clearAutoAdvance(room);
+    this.clearPodiumTimer(room);
+    room.status = 'completed';
+    room.currentQuestionStartedAt = null;
+    room.deadlineAt = null;
+    room.podiumStage = 0;
+    room.podiumAuto = false;
+    await this.persistCompletedGame(room);
+    this.broadcast(room);
+  }
+
   async startQuestion(room) {
+    this.clearAutoAdvance(room);
     const question = room.quiz.questions[room.questionIndex];
     if (!question) {
-      room.status = 'completed';
-      room.currentQuestionStartedAt = null;
-      room.deadlineAt = null;
-      await this.persistCompletedGame(room);
-      this.broadcast(room);
+      await this.finishMatch(room);
       return;
     }
+
+    const sortedBefore = [...room.players.values()].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
+    room.previousRanks = new Map(sortedBefore.map((p, idx) => [p.id, idx + 1]));
 
     room.status = 'active';
     room.answers = {};
@@ -389,6 +501,10 @@ export class RoomManager {
 
     if (room.engine && typeof room.engine.onQuestionLock === 'function') {
       room.engine.onQuestionLock();
+    }
+
+    if (room.progressionMode === 'auto') {
+      this.scheduleAutoAdvance(room);
     }
 
     this.saveCheckpoint(room);
@@ -621,6 +737,8 @@ export class RoomManager {
       clearTimeout(room.timer);
       room.timer = null;
     }
+    this.clearAutoAdvance(room);
+    this.clearPodiumTimer(room);
     room.status = 'lobby';
     room.persisted = false;
     room.matchRound = (room.matchRound || 1) + 1;
@@ -629,6 +747,10 @@ export class RoomManager {
     room.deadlineAt = null;
     room.answers = {};
     room.hintsUsed = {};
+    room.podiumStage = 0;
+    room.podiumAuto = false;
+    room.previousRanks = new Map();
+    room.cheatAlerts = [];
 
     for (const player of room.players.values()) {
       player.score = 0;
@@ -674,6 +796,8 @@ export class RoomManager {
         clearTimeout(room.timer);
         room.timer = null;
       }
+      this.clearAutoAdvance(room);
+      this.clearPodiumTimer(room);
       if (room.broadcastTimer) {
         clearTimeout(room.broadcastTimer);
         room.broadcastTimer = null;

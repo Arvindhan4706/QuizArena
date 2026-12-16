@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+export const ROOM_CODE_REGEX = /^\d{4}$/;
+
+export const DISPLAY_MODES = [
+  'smartboard_only',
+  'player_and_smartboard',
+  'smartboard_question_private_options',
+];
+
+export const PROGRESSION_MODES = ['manual', 'auto'];
+
 export const optionSchema = z.string().trim().min(1).max(220);
 
 export const questionSchema = z.object({
@@ -31,7 +41,10 @@ export const createRoomSchema = z.object({
   antiCheatMode: z.enum(['standard', 'strict', 'tournament']).optional().default('standard'),
   randomizeQuestions: z.boolean().optional(),
   randomizeOptions: z.boolean().optional(),
-  smartBoardMode: z.boolean().optional().default(false),
+  smartBoardMode: z.boolean().optional().default(true),
+  displayMode: z.enum(['smartboard_only', 'player_and_smartboard', 'smartboard_question_private_options']).optional().default('smartboard_only'),
+  progressionMode: z.enum(['manual', 'auto']).optional().default('manual'),
+  autoAdvanceDelayMs: z.number().int().min(2000).max(30000).optional().default(5000),
   modeSettings: z.object({
     initialLives: z.number().int().min(1).max(5).optional().default(3),
     teamCount: z.number().int().min(2).max(4).optional().default(2),
@@ -41,7 +54,7 @@ export const createRoomSchema = z.object({
 });
 
 export const joinRoomSchema = z.object({
-  code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/i),
+  code: z.string().trim().regex(ROOM_CODE_REGEX, 'Room PIN must be 4 numeric digits.'),
   nickname: z.string().trim().min(2).max(20),
   avatar: z.string().max(12),
   token: z.string().max(100).optional(),
@@ -49,17 +62,47 @@ export const joinRoomSchema = z.object({
 });
 
 export const answerSchema = z.object({
-  code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/i),
+  code: z.string().trim().regex(ROOM_CODE_REGEX, 'Invalid 4-digit Room PIN.'),
   answerIndex: z.number().int().min(0).max(10),
   questionId: z.string().max(80).optional(),
   submissionNonce: z.string().max(64).optional(),
 });
 
 export const hostActionSchema = z.object({
-  code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/i),
+  code: z.string().trim().regex(ROOM_CODE_REGEX, 'Invalid 4-digit Room PIN.'),
 });
 
 export const renamePlayerSchema = z.object({
-  code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/i),
+  code: z.string().trim().regex(ROOM_CODE_REGEX, 'Invalid 4-digit Room PIN.'),
   nickname: z.string().trim().min(2).max(20),
+});
+
+export const displayControlSchema = z.object({
+  code: z.string().trim().regex(ROOM_CODE_REGEX),
+  displayMode: z.enum(['smartboard_only', 'player_and_smartboard', 'smartboard_question_private_options']).optional(),
+  smartBoardMode: z.boolean().optional(),
+});
+
+export const progressionControlSchema = z.object({
+  code: z.string().trim().regex(ROOM_CODE_REGEX),
+  progressionMode: z.enum(['manual', 'auto']),
+  autoAdvanceDelayMs: z.number().int().min(2000).max(30000).optional(),
+});
+
+export const podiumControlSchema = z.object({
+  code: z.string().trim().regex(ROOM_CODE_REGEX),
+  auto: z.boolean().optional(),
+});
+
+export const playerActivitySchema = z.object({
+  code: z.string().trim().regex(ROOM_CODE_REGEX),
+  activityType: z.enum(['tab_switch', 'background', 'window_blur', 'fullscreen_exit', 'focus_repeat']),
+  timestamp: z.number().optional(),
+});
+
+export const cheatActionSchema = z.object({
+  code: z.string().trim().regex(ROOM_CODE_REGEX),
+  alertId: z.string().min(1).max(80).optional(),
+  playerId: z.string().min(1).max(80),
+  action: z.enum(['dismiss', 'warn', 'kick']),
 });

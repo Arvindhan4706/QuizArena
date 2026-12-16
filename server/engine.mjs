@@ -7,6 +7,11 @@ import {
   answerSchema,
   hostActionSchema,
   renamePlayerSchema,
+  displayControlSchema,
+  progressionControlSchema,
+  podiumControlSchema,
+  playerActivitySchema,
+  cheatActionSchema,
 } from './schemas.mjs';
 import { resolveSessionUser, verifyHostQuizOwnership } from './quizStore.mjs';
 import { resolveRequestAuth } from './supabaseAuth.mjs';
@@ -102,7 +107,10 @@ export function setupSocketEngine(io) {
           hostAvatar: user?.avatar || 'dr-evelyn',
           modeSettings: parsed.data.modeSettings,
           antiCheatMode: parsed.data.antiCheatMode,
-        smartBoardMode: Boolean(parsed.data.smartBoardMode),
+          smartBoardMode: parsed.data.smartBoardMode !== false,
+          displayMode: parsed.data.displayMode || 'smartboard_only',
+          progressionMode: parsed.data.progressionMode || 'manual',
+          autoAdvanceDelayMs: parsed.data.autoAdvanceDelayMs || 5000,
           randomizeQuestions: parsed.data.randomizeQuestions,
           randomizeOptions: parsed.data.randomizeOptions,
         };
@@ -154,7 +162,10 @@ export function setupSocketEngine(io) {
       socket.data.hostToken = room.hostToken;
 
       if (typeof ack === 'function') {
-        ack({ ok: true, state: roomManager.getSnapshot(room) });
+        ack({ ok: true, state: roomManager.getSnapshot(room), cheatAlerts: room.cheatAlerts || [] });
+      }
+      if (Array.isArray(room.cheatAlerts) && room.cheatAlerts.length > 0) {
+        socket.emit('host:cheat_history', { code, alerts: room.cheatAlerts });
       }
       roomManager.emitPersonalizedQuestions(room, socket, null);
       roomManager.broadcast(room, true);
@@ -173,7 +184,10 @@ export function setupSocketEngine(io) {
       socket.data.roomCode = code;
       socket.data.role = 'spectator';
       if (typeof ack === 'function') {
-        ack({ ok: true, state: roomManager.getSnapshot(room) });
+        ack({ ok: true, state: roomManager.getSnapshot(room), cheatAlerts: room.cheatAlerts || [] });
+      }
+      if (Array.isArray(room.cheatAlerts) && room.cheatAlerts.length > 0) {
+        socket.emit('host:cheat_history', { code, alerts: room.cheatAlerts });
       }
       roomManager.emitPersonalizedQuestions(room, socket, null);
       roomManager.broadcast(room, false);
@@ -652,6 +666,7 @@ export function setupSocketEngine(io) {
         clearTimeout(room.timer);
         room.timer = null;
       }
+      roomManager.clearAutoAdvance(room);
 
       if (typeof ack === 'function') ack({ ok: true });
       roomManager.broadcast(room);
@@ -757,6 +772,180 @@ export function setupSocketEngine(io) {
       if (room.status !== 'active' && room.status !== 'question') return fail(ack, 'No active question to reveal.');
       roomManager.lockQuestion(room);
       if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    // Host Smartboard ON/OFF Toggle (Allowed at any point without interrupting match)
+    socket.on('host:smartboard', (raw, ack) => {
+      const parsed = displayControlSchema.safeParse(raw);
+      if (!parsed.success) return fail(ack, parsed.error.issues[0]?.message || 'Invalid display request.');
+      const room = roomManager.getRoom(parsed.data.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_smartboard_toggle', socket, {}, room);
+        return fail(ack, 'Only the host can control the smartboard.');
+      }
+      if (typeof parsed.data.smartBoardMode === 'boolean') {
+        room.smartBoardMode = parsed.data.smartBoardMode;
+      }
+      if (parsed.data.displayMode && (room.status === 'lobby' || room.status === 'results' || room.status === 'paused')) {
+        room.displayMode = parsed.data.displayMode;
+      }
+      if (typeof ack === 'function') ack({ ok: true, smartBoardMode: Boolean(room.smartBoardMode), displayMode: room.displayMode });
+      roomManager.broadcast(room);
+    });
+
+    // Host Progression Mode Toggle (Automatic <-> Manual, switchable mid-quiz)
+    socket.on('host:progression', (raw, ack) => {
+      const parsed = progressionControlSchema.safeParse(raw);
+      if (!parsed.success) return fail(ack, parsed.error.issues[0]?.message || 'Invalid progression settings.');
+      const room = roomManager.getRoom(parsed.data.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_progression_change', socket, {}, room);
+        return fail(ack, 'Only the host can change progression mode.');
+      }
+      room.progressionMode = parsed.data.progressionMode;
+      if (parsed.data.autoAdvanceDelayMs) {
+        room.autoAdvanceDelayMs = parsed.data.autoAdvanceDelayMs;
+      }
+      if (room.progressionMode === 'manual') {
+        roomManager.clearAutoAdvance(room);
+      } else if (room.status === 'results') {
+        roomManager.scheduleAutoAdvance(room);
+      }
+      if (typeof ack === 'function') ack({ ok: true, progressionMode: room.progressionMode, autoAdvanceAt: room.autoAdvanceAt });
+      roomManager.broadcast(room);
+    });
+
+    // Host Sequential Top-3 Winner Reveal Controls
+    socket.on('host:podium_next', (raw, ack) => {
+      const parsed = podiumControlSchema.safeParse(raw);
+      if (!parsed.success) return fail(ack, 'Invalid room PIN.');
+      const room = roomManager.getRoom(parsed.data.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_podium_control', socket, {}, room);
+        return fail(ack, 'Only the host can advance winner reveals.');
+      }
+      if (room.status !== 'completed') return fail(ack, 'Match has not completed yet.');
+      const stage = roomManager.advancePodium(room);
+      if (typeof ack === 'function') ack({ ok: true, podiumStage: stage });
+    });
+
+    socket.on('host:podium_auto', (raw, ack) => {
+      const parsed = podiumControlSchema.safeParse(raw);
+      if (!parsed.success) return fail(ack, 'Invalid room PIN.');
+      const room = roomManager.getRoom(parsed.data.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_podium_control', socket, {}, room);
+        return fail(ack, 'Only the host can toggle automatic winner reveal.');
+      }
+      if (room.status !== 'completed') return fail(ack, 'Match has not completed yet.');
+      const active = roomManager.setPodiumAuto(room, parsed.data.auto !== false);
+      if (typeof ack === 'function') ack({ ok: true, podiumAuto: active });
+    });
+
+    // Player Browser Visibility / Focus Event -> Real-Time Host Alert
+    socket.on('player:activity', (raw, ack) => {
+      const parsed = playerActivitySchema.safeParse(raw);
+      if (!parsed.success) return fail(ack, 'Invalid activity event.');
+      const room = roomManager.getRoom(parsed.data.code);
+      const player = room && getAuthorizedPlayer(socket, room);
+      if (!room || !player) return fail(ack, 'Unauthorized activity report.');
+      if (room.status !== 'active') {
+        if (typeof ack === 'function') ack({ ok: true, ignored: true });
+        return;
+      }
+
+      const actType = parsed.data.activityType;
+      const dedupeKey = `${player.id}:${actType}`;
+      const now = Date.now();
+      if (!(room.lastCheatByPlayer instanceof Map)) room.lastCheatByPlayer = new Map();
+      const prevTs = room.lastCheatByPlayer.get(dedupeKey) || 0;
+      if (now - prevTs < 1500) {
+        if (typeof ack === 'function') ack({ ok: true, deduped: true });
+        return;
+      }
+      room.lastCheatByPlayer.set(dedupeKey, now);
+
+      const labelMap = {
+        tab_switch: 'Browser tab switched',
+        background: 'Application moved to background',
+        window_blur: 'Window lost focus',
+        fullscreen_exit: 'Exited fullscreen mode',
+        focus_repeat: 'Repeated focus changes detected',
+      };
+      const prevViolations = player.violationCount || 0;
+      player.violationCount = prevViolations + 1;
+
+      const alert = {
+        id: randomUUID(),
+        playerId: player.id,
+        playerName: player.nickname,
+        avatar: player.avatar,
+        roomCode: room.code,
+        activityType: actType,
+        activityLabel: labelMap[actType] || actType,
+        questionNumber: (room.questionIndex || 0) + 1,
+        timestamp: new Date(now).toISOString(),
+        previousViolations: prevViolations,
+        totalViolations: player.violationCount,
+        status: player.disconnected ? 'Disconnected' : 'Suspicious activity detected',
+        dismissed: false,
+        warned: false,
+      };
+      if (!Array.isArray(room.cheatAlerts)) room.cheatAlerts = [];
+      room.cheatAlerts.unshift(alert);
+      if (room.cheatAlerts.length > 100) room.cheatAlerts.length = 100;
+
+      logSuspicious(`browser_${actType}`, socket, { playerId: player.id, questionNumber: alert.questionNumber }, room);
+
+      if (room.hostSocketId) {
+        const hostSocket = io.sockets.sockets.get(room.hostSocketId);
+        if (hostSocket) hostSocket.emit('host:cheat_alert', alert);
+      }
+      if (typeof ack === 'function') ack({ ok: true, alertId: alert.id });
+      roomManager.broadcast(room, false);
+    });
+
+    // Host Anti-Cheat Action (Dismiss / Warn / Remove)
+    socket.on('host:cheat_action', (raw, ack) => {
+      const parsed = cheatActionSchema.safeParse(raw);
+      if (!parsed.success) return fail(ack, 'Invalid alert action.');
+      const room = roomManager.getRoom(parsed.data.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        logSuspicious('unauthorized_cheat_action', socket, {}, room);
+        return fail(ack, 'Only the host can moderate anti-cheat alerts.');
+      }
+      const { alertId, playerId, action } = parsed.data;
+      if (Array.isArray(room.cheatAlerts)) {
+        for (const a of room.cheatAlerts) {
+          if ((alertId && a.id === alertId) || (!alertId && a.playerId === playerId)) {
+            if (action === 'dismiss') a.dismissed = true;
+            if (action === 'warn') a.warned = true;
+          }
+        }
+      }
+      const target = room.players.get(playerId);
+      if (action === 'warn' && target) {
+        target.warned = true;
+        const ts = io.sockets.sockets.get(target.socketId);
+        if (ts) ts.emit('player:warning', { code: room.code, message: 'Host warning: please stay on the quiz tab during active questions.' });
+      } else if (action === 'kick' && target) {
+        if (target.userId) {
+          if (!room.kickedIds) room.kickedIds = new Set();
+          room.kickedIds.add(target.userId);
+        }
+        room.players.delete(playerId);
+        delete room.answers[playerId];
+        const ts = io.sockets.sockets.get(target.socketId);
+        if (ts) {
+          ts.leave(room.code);
+          ts.data.roomCode = null;
+          ts.data.role = null;
+          ts.data.participantId = null;
+          ts.emit('player:kicked', { reason: 'Removed by host due to activity alert.' });
+        }
+      }
+      if (typeof ack === 'function') ack({ ok: true, action });
+      roomManager.broadcast(room);
     });
 
     // 10b2c. Host End Quiz Early

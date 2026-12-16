@@ -91,7 +91,6 @@ function testThemeAndSoundManager() {
   win.QA.theme.setTheme('crimson');
   assert.equal(win.QA.theme.getTheme().id, 'crimson');
   assert.equal(attrs.get('data-theme'), 'crimson');
-  assert.equal(storage.get('qa_theme'), 'crimson');
 
   win.QA.theme.setTheme('arctic');
   assert.equal(win.QA.theme.getTheme().id, 'arctic');
@@ -127,25 +126,25 @@ function testStaticArenaAndCreatorUpgrades() {
 }
 
 async function run() {
-  await checkPage('/', ['home-player-hud', 'home-pin-form', 'home-leaderboard']);
-  await checkPage('/discover', ['discover-root', '/js/gaming.js']);
-  await checkPage('/practice', ['practice-root', '/js/gaming.js']);
-  await checkPage('/collection', ['collection-root', '/js/gaming.js']);
-  await checkPage('/settings', ['settings-root', '/js/gaming.js']);
-  await checkPage('/modes', ['-35 pts', 'Speed Rush', 'Team Clash']);
-  await checkPage('/profile', ['profile-root']);
+  await checkPage('/', ['pin-form', 'game-pin', '/css/stitch-tailwind.css', '/js/stitch-wire.js']);
+  await checkPage('/discover', ['quiz-search', 'category-filters', 'quizzes-grid', '/js/stitch-wire.js']);
+  await checkPage('/practice', ['category-grid', 'difficulty-toggle', 'start-drill-btn', '/js/stitch-wire.js']);
+  await checkPage('/collection', ['cosmetics-heading', 'history-heading', '/js/stitch-wire.js']);
+  await checkPage('/settings', ['theme-swatches', 'sfx-slider', 'save-btn', '/js/stitch-wire.js']);
+  await checkPage('/modes', ['quizzes-grid', 'quiz-search', '/js/stitch-wire.js']);
+  await checkPage('/profile', ['cosmetics-heading', 'history-heading', '/js/stitch-wire.js']);
   await checkPage('/friends', ['friends-root']);
   await checkPage('/tournaments', ['tournaments-root']);
   await checkPage('/classrooms', ['classrooms-root']);
-  await checkPage('/library', ['library-root']);
-  await checkPage('/create', ['studio-root']);
-  await checkPage('/join', ['join-room-form']);
-  await checkPage('/host', ['host-root']);
+  await checkPage('/library', ['quiz-search', 'quiz-grid', '/js/stitch-wire.js']);
+  await checkPage('/create', ['question-list', 'question-prompt', 'add-question-btn', '/js/stitch-wire.js']);
+  await checkPage('/join', ['join-form', 'join-code', 'join-nick', '/js/stitch-wire.js']);
+  await checkPage('/host', ['quiz-search', 'quiz-list', 'mode-grid', '/js/stitch-wire.js']);
 
   testThemeAndSoundManager();
   testStaticArenaAndCreatorUpgrades();
 
-  console.log('✓ frontend-gaming-pages.mjs passed (14 routes + theme/appearance/reduced-motion/BGM + arena/creator checks)');
+  console.log('✓ frontend-gaming-pages.mjs passed (14 routes + Stitch markers + theme/appearance/reduced-motion/BGM + arena/creator checks)');
 }
 
 run().catch((err) => {

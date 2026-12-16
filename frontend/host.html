@@ -1,36 +1,220 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html class="light" lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Host Command Center — Andzee</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#111318" />
-  <meta property="og:site_name" content="Andzee" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="Host Command Center — Andzee" />
-  <meta property="og:description" content="Andzee — Guest-first real-time multiplayer trivia arena with 4 competitive modes and anti-cheat protection." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/stitch.css?v=20261211a" />
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Host Command Center — Andzee!</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link href="/css/stitch-tailwind.css?v=20261216k" rel="stylesheet"/>
+  <link href="/css/kahoot-arena.css?v=20261216k" rel="stylesheet"/>
 </head>
-<body class="bg-deep-charcoal text-warm-white">
-  <div id="qa-header"></div>
-  <main id="main-content" class="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-6">
-    <div>
-      <h1 class="font-display text-headline-lg-mobile sm:text-headline-lg font-bold text-warm-white">Host Command Center</h1>
-      <p class="mt-1 text-body-md text-dark-on-surface-variant">Launch an open multiplayer quiz room and generate a 6-character live PIN.</p>
+<body class="bg-studio-dots text-[#222222] min-h-screen flex flex-col antialiased selection:bg-[#46178F] selection:text-white overflow-x-hidden">
+  
+  <header class="sticky top-0 z-50 bg-white border-b-2 border-[#E4E4EA] shadow-[0_3px_0_rgba(0,0,0,0.04)]">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 h-16 sm:h-[70px] flex items-center justify-between gap-4">
+      <a href="/" aria-label="Andzee Home" class="cursor-pointer shrink-0 hover:scale-[1.03] active:scale-[0.98] transition-transform">
+        
+<span class="inline-flex items-center gap-2 font-display font-black italic tracking-tight select-none text-2xl sm:text-[26px]">
+  <span class="inline-grid grid-cols-2 gap-[2px] p-1.5 rounded-lg rotate-[-6deg] shadow-sm bg-[#46178F]" aria-hidden="true">
+    <span class="w-2 h-2 bg-[#E21B3C] rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#1368CE] rotate-45 scale-75 rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#D89E00] rounded-full"></span>
+    <span class="w-2 h-2 bg-[#26890C] rounded-[1px]"></span>
+  </span>
+  <span class="text-[#46178F]">Andzee<span class="text-[#E21B3C]">!</span></span>
+</span>
+      </a>
+      <nav aria-label="Main navigation" class="hidden md:flex items-center gap-1 lg:gap-2">
+        
+          <a href="/" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors bg-[#46178F]/10 text-[#46178F]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">home</span>
+            Home
+          </a>
+          <a href="/discover" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">explore</span>
+            Discover
+          </a>
+          <a href="/modes" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">grid_view</span>
+            Modes
+          </a>
+          <a href="/library" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_special</span>
+            Library
+          </a>
+          <a href="/practice" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+            Practice
+          </a>
+      </nav>
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button id="sound-toggle-btn" title="Mute sound effects" aria-label="Mute sound effects" aria-pressed="false" type="button"
+          class="cursor-pointer w-10 h-10 rounded-xl bg-[#F2F2F7] hover:bg-[#E7E7EF] text-[#33333D] flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px] text-[#46178F]">volume_up</span>
+        </button>
+        <button aria-label="User profile" type="button"
+          class="cursor-pointer flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#F4F0FA] hover:bg-[#EAE2F8] border-2 border-[#DDD0F4] transition-colors">
+          <img alt="User profile avatar" src="/images/stitch/avatars/kaelen.jpg" class="w-7 h-7 rounded-full object-cover shadow-sm"/>
+          <span class="text-left leading-tight hidden sm:block">
+            <span class="block font-display font-extrabold text-xs text-[#2E1065] max-w-[90px] truncate" data-user-name>Sign In</span>
+            <span class="block text-[10px] font-bold text-[#6D39C4] tabular-nums" data-user-xp>0 XP</span>
+          </span>
+        </button>
+        <a href="/create" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-extrabold text-xs sm:text-sm btn-3d btn-3d-purple">
+          <span class="material-symbols-outlined text-[18px]">add</span>Create
+        </a>
+        <a href="/host" class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-extrabold text-xs sm:text-sm btn-3d btn-3d-green">
+          <span class="material-symbols-outlined text-[18px]">sensors</span><span>Host</span>
+        </a>
+      </div>
     </div>
-    <div id="host-root">
-      <div class="ds-skeleton h-64 w-full rounded-xl"></div>
-    </div>
+  </header>
+  <main class="flex-1">
+    <section class="relative overflow-hidden text-white py-10 px-4 sm:px-6">
+      
+<div class="pointer-events-none absolute inset-0 overflow-hidden bg-kahoot-stage" aria-hidden="true">
+  <div class="animate-float-slow absolute -left-24 -top-24 h-80 w-80 rounded-full bg-white/[0.06]" style="--base-rot: 0deg;"></div>
+  <div class="animate-float-reverse absolute -right-16 top-10 h-64 w-64 rounded-[36px] bg-white/[0.055]" style="--base-rot: 18deg;"></div>
+  <svg class="animate-float-slow absolute left-[8%] top-[24%] h-14 w-14 text-[#E21B3C]/25" viewBox="0 0 24 24" fill="currentColor" style="--base-rot: -14deg;"><path d="M12 2L22 20H2L12 2Z"></path></svg>
+  <div class="animate-float-reverse absolute right-[12%] bottom-[20%] h-16 w-16 rounded-2xl bg-[#26890C]/25" style="--base-rot: 22deg;"></div>
+  <div class="animate-float-slow absolute left-[18%] bottom-[16%] h-12 w-12 rounded-full bg-[#D89E00]/25" style="--base-rot: 0deg;"></div>
+  <div class="animate-float-reverse absolute right-[20%] top-[18%] h-11 w-11 bg-[#1368CE]/30" style="--base-rot: 45deg;"></div>
+  <div class="absolute left-[46%] top-[10%] h-3 w-3 rotate-45 bg-white/20"></div>
+  <div class="absolute right-[34%] bottom-[12%] h-4 w-4 rounded-full bg-white/15"></div>
+  <div class="absolute left-[31%] top-[72%] h-3.5 w-3.5 rotate-12 rounded-sm bg-white/15"></div>
+  <div class="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#1D0552]/55 to-transparent"></div>
+</div>
+      <div class="relative z-10 mx-auto max-w-6xl">
+        <span class="inline-block font-display font-black text-xs uppercase tracking-widest bg-white/15 px-3 py-1 rounded-full mb-2">Host Command Center</span>
+        <h1 class="font-display font-black text-3xl sm:text-4xl">Configure Display &amp; Launch Live Arena</h1>
+        <p class="text-white/85 font-semibold mt-1">Set Question Display Settings first, pick your quiz &amp; mode, then launch a 4-digit PIN room.</p>
+      </div>
+    </section>
+
+    <!-- STEP 1: Question Display & Progression Settings (BEFORE quiz selection & launch) -->
+    <section class="mx-auto max-w-6xl px-4 sm:px-6 -mt-6 relative z-20 mb-6">
+      <div class="card-raised rounded-3xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="inline-block font-display font-black text-[11px] uppercase tracking-widest text-[#46178F] bg-[#F4F0FA] px-2.5 py-1 rounded-full mb-1">Step 1 • Configure Before Selecting Quiz</span>
+            <h2 class="font-display font-black text-xl text-[#1A1A2E]">Question Display Settings</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="progression-mode-group" class="inline-flex rounded-xl bg-[#F2F2F7] p-1 border border-[#E4E4EA]">
+              <button type="button" data-prog="manual" class="cursor-pointer px-3 py-1.5 rounded-lg bg-[#46178F] text-white font-display font-extrabold text-xs">Manual Next</button>
+              <button type="button" data-prog="auto" class="cursor-pointer px-3 py-1.5 rounded-lg text-[#555566] font-display font-extrabold text-xs">Auto Next (5s)</button>
+            </div>
+            <button type="button" id="host-smartboard-toggle" aria-pressed="true" class="cursor-pointer px-3.5 py-2 rounded-xl bg-[#DCFCE7] text-[#26890C] border border-[#26890C]/30 font-display font-black text-xs">Smartboard: ON</button>
+          </div>
+        </div>
+        <div id="display-mode-group" class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <button type="button" data-display-mode="smartboard_only" class="cursor-pointer text-left rounded-2xl p-4 border-2 border-[#46178F] bg-[#F4F0FA] transition-all">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="font-display font-black text-xs uppercase text-[#46178F]">Mode A • Recommended</span>
+              <span class="px-2 py-0.5 rounded-full bg-[#46178F] text-white text-[10px] font-black">ACTIVE</span>
+            </div>
+            <div class="font-display font-black text-base text-[#1A1A2E]">Smartboard Question Mode</div>
+            <p class="text-xs font-semibold text-[#555566] mt-1">Question &amp; options appear on Smartboard; player phones show tap buttons only.</p>
+          </button>
+          <button type="button" data-display-mode="player_and_smartboard" class="cursor-pointer text-left rounded-2xl p-4 border-2 border-[#E4E4EA] bg-white hover:border-[#46178F]/50 transition-all">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="font-display font-black text-xs uppercase text-[#1368CE]">Mode B</span>
+            </div>
+            <div class="font-display font-black text-base text-[#1A1A2E]">Player Question Mode</div>
+            <p class="text-xs font-semibold text-[#555566] mt-1">Questions and all answer options display on both Smartboard and player devices.</p>
+          </button>
+          <button type="button" data-display-mode="smartboard_question_private_options" class="cursor-pointer text-left rounded-2xl p-4 border-2 border-[#E4E4EA] bg-white hover:border-[#46178F]/50 transition-all">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="font-display font-black text-xs uppercase text-[#26890C]">Mode C</span>
+            </div>
+            <div class="font-display font-black text-base text-[#1A1A2E]">Smartboard Q + Private Options</div>
+            <p class="text-xs font-semibold text-[#555566] mt-1">Smartboard shows Question &amp; options; player devices show options privately until reveal.</p>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-4 sm:px-6 pb-16 relative z-20 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 card-raised rounded-3xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-display font-black text-xl text-[#1A1A2E]">2. Choose Your Quiz</h2>
+          <input id="quiz-search" placeholder="Search quizzes..." type="text" class="px-4 py-2 rounded-xl bg-[#F8F8FB] border-2 border-[#DCDCE4] text-sm font-bold outline-none focus:border-[#46178F]"/>
+        </div>
+        <div id="quiz-list" class="space-y-3"></div>
+      </div>
+      <aside class="lg:col-span-5 card-raised rounded-3xl p-6 space-y-5 h-fit">
+        <div>
+          <h2 class="font-display font-black text-xl text-[#1A1A2E] mb-3">3. Arena Mode</h2>
+          <div id="mode-grid" class="grid grid-cols-2 gap-3">
+            <button type="button" data-mode-card class="mode-card cursor-pointer rounded-2xl p-4 text-left text-white btn-3d btn-3d-red ring-4 ring-[#46178F]">
+              <div class="flex justify-between items-center mb-2"><span>▲</span><span class="mode-badge w-5 h-5 rounded-full bg-white text-[#E21B3C] text-xs font-black flex items-center justify-center">✓</span></div>
+              <div class="font-display font-black text-sm">Speed Rush</div><div class="text-[11px] opacity-85">Streak 2.5×</div>
+            </button>
+            <button type="button" data-mode-card class="mode-card cursor-pointer rounded-2xl p-4 text-left text-white btn-3d btn-3d-blue opacity-95">
+              <div class="flex justify-between items-center mb-2"><span>◆</span><span class="mode-badge hidden w-5 h-5 rounded-full bg-white text-[#1368CE] text-xs font-black flex items-center justify-center">✓</span></div>
+              <div class="font-display font-black text-sm">Mystery Quest</div><div class="text-[11px] opacity-85">Clue reveals</div>
+            </button>
+            <button type="button" data-mode-card class="mode-card cursor-pointer rounded-2xl p-4 text-left text-white btn-3d btn-3d-gold opacity-95">
+              <div class="flex justify-between items-center mb-2"><span>●</span><span class="mode-badge hidden w-5 h-5 rounded-full bg-white text-[#D89E00] text-xs font-black flex items-center justify-center">✓</span></div>
+              <div class="font-display font-black text-sm">Survival Arena</div><div class="text-[11px] opacity-85">3 lives</div>
+            </button>
+            <button type="button" data-mode-card class="mode-card cursor-pointer rounded-2xl p-4 text-left text-white btn-3d btn-3d-green opacity-95">
+              <div class="flex justify-between items-center mb-2"><span>■</span><span class="mode-badge hidden w-5 h-5 rounded-full bg-white text-[#26890C] text-xs font-black flex items-center justify-center">✓</span></div>
+              <div class="font-display font-black text-sm">Team Clash</div><div class="text-[11px] opacity-85">Red vs Blue</div>
+            </button>
+          </div>
+        </div>
+        <div>
+          <h2 class="font-display font-black text-sm uppercase tracking-wider text-[#555566] mb-2">4. Room Capacity</h2>
+          <div id="max-players-group" class="grid grid-cols-4 gap-2">
+            <button type="button" class="py-2 rounded-xl bg-[#F8F8FB] font-bold text-sm">25</button>
+            <button type="button" class="py-2 rounded-xl bg-[#46178F] text-white font-bold text-sm">50</button>
+            <button type="button" class="py-2 rounded-xl bg-[#F8F8FB] font-bold text-sm">100</button>
+            <button type="button" class="py-2 rounded-xl bg-[#F8F8FB] font-bold text-sm">Unlimited</button>
+          </div>
+        </div>
+        <div id="host-review-summary" class="rounded-2xl bg-[#F8F8FB] border border-[#E4E4EA] p-3.5 text-xs font-semibold text-[#555566] space-y-1">
+          <div class="font-display font-black text-[#1A1A2E] uppercase tracking-wider text-[11px]">Pre-Launch Review</div>
+          <div>Display: <strong class="text-[#46178F]" data-rev-display>Smartboard Question Mode</strong></div>
+          <div>Progression: <strong class="text-[#1A1A2E]" data-rev-prog>Manual Next</strong> • Smartboard: <strong class="text-[#26890C]" data-rev-sb>ON</strong></div>
+        </div>
+        <button type="button" class="w-full h-14 rounded-2xl btn-3d btn-3d-green font-display font-black text-base flex items-center justify-center gap-2 cursor-pointer">
+          <span class="material-symbols-outlined">rocket_launch</span>
+          Launch Live Room PIN
+        </button>
+      </aside>
+    </section>
   </main>
-  <div id="qa-footer"></div>
+  
+<footer class="bg-[#25076B] text-white/85 py-10 px-4 sm:px-6 border-t-4 border-[#46178F] mt-auto">
+  <div class="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+      <a href="/">
+<span class="inline-flex items-center gap-2 font-display font-black italic tracking-tight select-none text-2xl sm:text-[26px]">
+  <span class="inline-grid grid-cols-2 gap-[2px] p-1.5 rounded-lg rotate-[-6deg] shadow-sm bg-white" aria-hidden="true">
+    <span class="w-2 h-2 bg-[#E21B3C] rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#1368CE] rotate-45 scale-75 rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#D89E00] rounded-full"></span>
+    <span class="w-2 h-2 bg-[#26890C] rounded-[1px]"></span>
+  </span>
+  <span class="text-white drop-shadow-[0_3px_0_rgba(24,6,56,0.55)]">Andzee<span class="text-[#FFD12D]">!</span></span>
+</span></a>
+      <span class="text-xs font-semibold text-white/65">Open-source live multiplayer trivia • Kahoot-inspired redesign</span>
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-4 text-xs font-display font-bold">
+      <a href="/modes" class="hover:text-[#FFD12D] transition-colors">Modes</a>
+      <a href="/faq" class="hover:text-[#FFD12D] transition-colors">FAQ</a>
+      <a href="/about" class="hover:text-[#FFD12D] transition-colors">About</a>
+      <a href="/settings" class="hover:text-[#FFD12D] transition-colors">Settings</a>
+      <a href="/privacy" class="hover:text-[#FFD12D] transition-colors">Privacy</a>
+      <a href="/terms" class="hover:text-[#FFD12D] transition-colors">Terms</a>
+    </div>
+  </div>
+</footer>
   <script src="/socket.io/socket.io.js" onerror="var s=document.createElement('script');s.src='/js/realtime-client.js';document.head.appendChild(s);"></script>
-  <script src="/js/app.js?v=20261213a"></script>
-  <script src="/js/pages.js?v=20261211a"></script>
-  <script>document.addEventListener('DOMContentLoaded', () => QA.mountChrome({ active: 'host' }));</script>
+  <script src="/js/stitch-wire.js?v=20261216k"></script>
 </body>
 </html>

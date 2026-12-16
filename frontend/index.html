@@ -1,171 +1,488 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html class="light" lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Andzee — Open-Source Live Multiplayer Trivia</title>
-  <meta name="description" content="Open-source multiplayer quiz platform where anyone can create custom quizzes, host live rooms with a 6-character PIN, and compete across 4 modes." />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/stitch.css?v=20261211a" />
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Andzee! — Open-Source Live Multiplayer Trivia</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <link href="/css/stitch-tailwind.css?v=20261216k" rel="stylesheet"/>
+  <link href="/css/kahoot-arena.css?v=20261216k" rel="stylesheet"/>
 </head>
-<body class="bg-deep-charcoal text-warm-white">
-  <div id="qa-header"></div>
-  <main id="main-content" class="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-14">
-    <!-- Personalized Player Gaming HUD (populated when guest/user session is ready) -->
-    <section id="home-player-hud" class="hidden"></section>
-
-    <!-- Hero Arena -->
-    <section class="relative overflow-hidden rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 sm:p-10 lg:p-12 shadow-2xl">
-      <div class="grid lg:grid-cols-[1.15fr_0.85fr] gap-8 items-center">
-        <div>
-          <span class="inline-flex items-center gap-2 rounded-full border border-electric-lime/40 bg-electric-lime/10 px-3.5 py-1 text-label-sm font-bold text-electric-lime">
-            <span class="h-2 w-2 rounded-full bg-electric-lime animate-pulse"></span> OPEN-SOURCE LIVE QUIZ PLATFORM
+<body class="bg-studio-dots text-[#222222] min-h-screen flex flex-col antialiased selection:bg-[#46178F] selection:text-white overflow-x-hidden">
+  
+  <header class="sticky top-0 z-50 bg-white border-b-2 border-[#E4E4EA] shadow-[0_3px_0_rgba(0,0,0,0.04)]">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 h-16 sm:h-[70px] flex items-center justify-between gap-4">
+      <a href="/" aria-label="Andzee Home" class="cursor-pointer shrink-0 hover:scale-[1.03] active:scale-[0.98] transition-transform">
+        
+<span class="inline-flex items-center gap-2 font-display font-black italic tracking-tight select-none text-2xl sm:text-[26px]">
+  <span class="inline-grid grid-cols-2 gap-[2px] p-1.5 rounded-lg rotate-[-6deg] shadow-sm bg-[#46178F]" aria-hidden="true">
+    <span class="w-2 h-2 bg-[#E21B3C] rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#1368CE] rotate-45 scale-75 rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#D89E00] rounded-full"></span>
+    <span class="w-2 h-2 bg-[#26890C] rounded-[1px]"></span>
+  </span>
+  <span class="text-[#46178F]">Andzee<span class="text-[#E21B3C]">!</span></span>
+</span>
+      </a>
+      <nav aria-label="Main navigation" class="hidden md:flex items-center gap-1 lg:gap-2">
+        
+          <a href="/" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors bg-[#46178F]/10 text-[#46178F]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">home</span>
+            Home
+          </a>
+          <a href="/discover" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">explore</span>
+            Discover
+          </a>
+          <a href="/modes" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">grid_view</span>
+            Modes
+          </a>
+          <a href="/library" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_special</span>
+            Library
+          </a>
+          <a href="/practice" class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold text-sm transition-colors text-[#44444F] hover:bg-[#F2F2F7] hover:text-[#222222]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+            Practice
+          </a>
+      </nav>
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button id="sound-toggle-btn" title="Mute sound effects" aria-label="Mute sound effects" aria-pressed="false" type="button"
+          class="cursor-pointer w-10 h-10 rounded-xl bg-[#F2F2F7] hover:bg-[#E7E7EF] text-[#33333D] flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px] text-[#46178F]">volume_up</span>
+        </button>
+        <button aria-label="User profile" type="button"
+          class="cursor-pointer flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#F4F0FA] hover:bg-[#EAE2F8] border-2 border-[#DDD0F4] transition-colors">
+          <img alt="User profile avatar" src="/images/stitch/avatars/kaelen.jpg" class="w-7 h-7 rounded-full object-cover shadow-sm"/>
+          <span class="text-left leading-tight hidden sm:block">
+            <span class="block font-display font-extrabold text-xs text-[#2E1065] max-w-[90px] truncate" data-user-name>Sign In</span>
+            <span class="block text-[10px] font-bold text-[#6D39C4] tabular-nums" data-user-xp>0 XP</span>
           </span>
-          <h1 class="mt-4 font-display text-display-xl-mobile sm:text-display-xl font-bold text-warm-white">
-            Create Quizzes.<br />Host <span class="text-electric-lime">Live Arenas</span>.
-          </h1>
-          <p class="mt-4 max-w-xl text-body-lg text-dark-on-surface-variant">
-            No paywalls, no institutional lock-in, and zero stock quiz clutter. Author custom quizzes in Light Studio, open a live room for friends or study groups, and play across 4 competitive modes.
-          </p>
+        </button>
+        <a href="/create" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-extrabold text-xs sm:text-sm btn-3d btn-3d-purple">
+          <span class="material-symbols-outlined text-[18px]">add</span>Create
+        </a>
+        <a href="/host" class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-extrabold text-xs sm:text-sm btn-3d btn-3d-green">
+          <span class="material-symbols-outlined text-[18px]">sensors</span><span>Host</span>
+        </a>
+      </div>
+    </div>
+  </header>
+  <main class="flex-1">
+    <section class="relative overflow-hidden text-white pt-10 pb-14 sm:pt-14 sm:pb-20 px-4 sm:px-6">
+      
+<div class="pointer-events-none absolute inset-0 overflow-hidden bg-kahoot-stage" aria-hidden="true">
+  <div class="animate-float-slow absolute -left-24 -top-24 h-80 w-80 rounded-full bg-white/[0.06]" style="--base-rot: 0deg;"></div>
+  <div class="animate-float-reverse absolute -right-16 top-10 h-64 w-64 rounded-[36px] bg-white/[0.055]" style="--base-rot: 18deg;"></div>
+  <svg class="animate-float-slow absolute left-[8%] top-[24%] h-14 w-14 text-[#E21B3C]/25" viewBox="0 0 24 24" fill="currentColor" style="--base-rot: -14deg;"><path d="M12 2L22 20H2L12 2Z"></path></svg>
+  <div class="animate-float-reverse absolute right-[12%] bottom-[20%] h-16 w-16 rounded-2xl bg-[#26890C]/25" style="--base-rot: 22deg;"></div>
+  <div class="animate-float-slow absolute left-[18%] bottom-[16%] h-12 w-12 rounded-full bg-[#D89E00]/25" style="--base-rot: 0deg;"></div>
+  <div class="animate-float-reverse absolute right-[20%] top-[18%] h-11 w-11 bg-[#1368CE]/30" style="--base-rot: 45deg;"></div>
+  <div class="absolute left-[46%] top-[10%] h-3 w-3 rotate-45 bg-white/20"></div>
+  <div class="absolute right-[34%] bottom-[12%] h-4 w-4 rounded-full bg-white/15"></div>
+  <div class="absolute left-[31%] top-[72%] h-3.5 w-3.5 rotate-12 rounded-sm bg-white/15"></div>
+  <div class="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#1D0552]/55 to-transparent"></div>
+</div>
+      <div class="relative z-10 mx-auto max-w-6xl flex flex-col items-center text-center kahoot-pop-in">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 font-display font-extrabold text-xs uppercase tracking-wider mb-5">
+          <span class="material-symbols-outlined text-[15px] text-[#FFD12D]">auto_awesome</span>
+          Open-Source Live Multiplayer Trivia • 100% Free
+        </div>
+        <div class="text-4xl sm:text-5xl mb-2">
+<span class="inline-flex items-center gap-2 font-display font-black italic tracking-tight select-none text-2xl sm:text-[26px]">
+  <span class="inline-grid grid-cols-2 gap-[2px] p-1.5 rounded-lg rotate-[-6deg] shadow-sm bg-white" aria-hidden="true">
+    <span class="w-2 h-2 bg-[#E21B3C] rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#1368CE] rotate-45 scale-75 rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#D89E00] rounded-full"></span>
+    <span class="w-2 h-2 bg-[#26890C] rounded-[1px]"></span>
+  </span>
+  <span class="text-white drop-shadow-[0_3px_0_rgba(24,6,56,0.55)]">Andzee<span class="text-[#FFD12D]">!</span></span>
+</span></div>
+        <h1 class="mt-3 font-display font-black text-3xl sm:text-5xl md:text-[54px] leading-[1.08] tracking-tight max-w-3xl drop-shadow-[0_4px_0_rgba(20,5,50,0.45)]">
+          Make trivia loud, live &amp; unforgettable.
+        </h1>
+        <p class="mt-3 text-base sm:text-lg font-semibold text-white/85 max-w-xl">
+          Enter a 4-digit numeric PIN to jump straight into a live room, or host Speed Rush, Mystery Quest, Survival, and Team Clash for free.
+        </p>
 
-          <form id="home-pin-form" class="mt-7 flex flex-col sm:flex-row gap-3 max-w-lg">
-            <input name="pin" type="text" maxlength="6" placeholder="ENTER 6-CHAR PIN" aria-label="Enter 6-character room PIN" class="flex-1 rounded-xl border border-dark-outline-variant bg-dark-surface px-4 py-3.5 font-mono text-title-md uppercase tracking-widest text-electric-lime placeholder:text-dark-outline focus:border-electric-lime" />
-            <button type="submit" class="rounded-xl bg-electric-lime px-6 py-3.5 font-display text-title-md font-bold text-dark-on-primary hover:bg-dark-on-primary-container transition-colors">
-              Join Room →
+        <!-- Elevated White PIN Box -->
+        <div class="mt-7 w-full max-w-md bg-white rounded-2xl p-3 shadow-[0_10px_0_rgba(20,5,50,0.35),0_22px_45px_rgba(12,2,34,0.45)]">
+          <form id="pin-form" class="flex flex-col sm:flex-row gap-2.5" novalidate>
+            <input id="game-pin" aria-label="Game PIN" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="4821" autocomplete="off"
+              class="h-14 flex-1 rounded-md border-2 border-black/15 px-4 text-center text-2xl font-black tracking-[0.35em] text-[#333333] placeholder:text-[#777785] placeholder:tracking-normal focus:border-[#46178F] outline-none"/>
+            <button type="submit" class="btn-3d btn-3d-dark h-14 px-7 rounded-md font-display font-black text-base cursor-pointer">
+              Enter
             </button>
           </form>
-
-          <div class="mt-5 grid grid-cols-2 gap-3 max-w-lg">
-            <a href="/host" class="inline-flex items-center justify-center gap-2 rounded-xl border border-electric-lime/50 bg-electric-lime/10 px-4 py-3 text-label-lg font-bold text-electric-lime hover:bg-electric-lime/20">
-              <span class="material-symbols-outlined text-[20px]">sensors</span> Host a Room
-            </a>
-            <a href="/create" class="inline-flex items-center justify-center gap-2 rounded-xl border border-dark-outline-variant bg-dark-surface-container px-4 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">
-              <span class="material-symbols-outlined text-[20px]">edit_note</span> Quiz Studio
-            </a>
-            <a href="/discover" class="inline-flex items-center justify-center gap-2 rounded-xl border border-dark-outline-variant bg-dark-surface-container px-4 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">
-              <span class="material-symbols-outlined text-[20px]">explore</span> Discover
-            </a>
-            <a href="/practice" class="inline-flex items-center justify-center gap-2 rounded-xl border border-dark-outline-variant bg-dark-surface-container px-4 py-3 text-label-lg font-semibold text-warm-white hover:border-electric-lime">
-              <span class="material-symbols-outlined text-[20px]">school</span> Solo Practice
-            </a>
+          <p id="pin-feedback" role="alert" class="hidden text-xs font-extrabold text-[#E21B3C] mt-2"></p>
+          <div class="mt-3 pt-2.5 border-t border-[#E4E4EA] flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold text-[#666678]">
+            <span>Jump straight into solo practice:</span>
+            <a href="/practice" class="px-2.5 py-1 rounded-lg bg-[#F4F0FA] text-[#46178F] hover:bg-[#E4D9F7] font-display font-extrabold">Speed Rush</a>
+            <a href="/practice?mode=mystery" class="px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[#1368CE] hover:bg-[#DBEAFE] font-display font-extrabold">Mystery</a>
+            <a href="/host" class="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#26890C] hover:bg-[#BBF7D0] font-display font-extrabold">Host PIN</a>
           </div>
         </div>
 
-        <div class="relative">
-          <div class="overflow-hidden rounded-xl border border-dark-outline-variant shadow-2xl">
-            <img src="/images/stitch/arena-stadium.jpg" alt="Andzee competitive multiplayer stadium" class="w-full h-64 sm:h-80 object-cover" />
-          </div>
-          <div class="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3 text-center">
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-2.5 sm:p-3">
-              <div class="font-mono text-title-md sm:text-title-lg font-bold text-electric-lime whitespace-nowrap">4 Modes</div>
-              <div class="text-label-sm text-dark-on-surface-variant">Real-time Socket.IO</div>
-            </div>
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-2.5 sm:p-3">
-              <div class="font-mono text-title-md sm:text-title-lg font-bold text-amber whitespace-nowrap">Power-Ups</div>
-              <div class="text-label-sm text-dark-on-surface-variant">50/50 &amp; 2x Boost</div>
-            </div>
-            <div class="rounded-lg border border-dark-outline-variant bg-dark-surface-container p-2.5 sm:p-3">
-              <div class="font-mono text-title-md sm:text-title-lg font-bold text-muted-blue whitespace-nowrap">100% Free</div>
-              <div class="text-label-sm text-dark-on-surface-variant">Open Source</div>
-            </div>
-          </div>
+        <div class="mt-7 flex flex-wrap items-center justify-center gap-2.5 text-xs font-display font-bold">
+          <span class="px-3.5 py-1.5 rounded-full bg-white/12 border border-white/20">4 Game Modes</span>
+          <span class="px-3.5 py-1.5 rounded-full bg-white/12 border border-white/20">50/50 &amp; 2× Power-Ups</span>
+          <span class="px-3.5 py-1.5 rounded-full bg-white/12 border border-white/20">Real-Time PIN Rooms</span>
+          <span class="px-3.5 py-1.5 rounded-full bg-white/12 border border-white/20">Zero Paywalls</span>
         </div>
       </div>
     </section>
 
-    <!-- 4 Modes Showcase -->
-    <section>
-      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <!-- Overlapping Quick Action Deck -->
+    <section class="mx-auto max-w-6xl px-4 sm:px-6 -mt-8 relative z-20">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <a href="/host" class="cursor-pointer rounded-2xl p-4 sm:p-5 text-left text-white btn-3d btn-3d-red flex items-center gap-3.5">
+          <span class="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0"><span class="material-symbols-outlined">sensors</span></span>
+          <div><span class="block font-display font-black text-base sm:text-lg leading-tight">Host a Room</span><span class="block text-[11px] font-bold text-white/85">Get a 6-char PIN</span></div>
+        </a>
+        <a href="/create" class="cursor-pointer rounded-2xl p-4 sm:p-5 text-left text-white btn-3d btn-3d-blue flex items-center gap-3.5">
+          <span class="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0"><span class="material-symbols-outlined">add_circle</span></span>
+          <div><span class="block font-display font-black text-base sm:text-lg leading-tight">Quiz Studio</span><span class="block text-[11px] font-bold text-white/85">Create or CSV import</span></div>
+        </a>
+        <a href="#discover-section" class="cursor-pointer rounded-2xl p-4 sm:p-5 text-left text-white btn-3d btn-3d-gold flex items-center gap-3.5">
+          <span class="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0"><span class="material-symbols-outlined">explore</span></span>
+          <div><span class="block font-display font-black text-base sm:text-lg leading-tight">Discover</span><span class="block text-[11px] font-bold text-white/90">6 playable decks</span></div>
+        </a>
+        <a href="/practice" class="cursor-pointer rounded-2xl p-4 sm:p-5 text-left text-white btn-3d btn-3d-green flex items-center gap-3.5">
+          <span class="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0"><span class="material-symbols-outlined">play_arrow</span></span>
+          <div><span class="block font-display font-black text-base sm:text-lg leading-tight">Solo Rush</span><span class="block text-[11px] font-bold text-white/85">Play immediately</span></div>
+        </a>
+      </div>
+    </section>
+
+    <!-- 4 Modes Section -->
+    <section id="modes-section" class="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-20">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
         <div>
-          <span class="rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">LIVE MULTIPLAYER ENGINES</span>
-          <h2 class="mt-2 font-display text-headline-lg-mobile sm:text-headline-lg font-bold text-warm-white">Four Distinct Competitive Modes</h2>
-          <p class="mt-1 text-body-md text-dark-on-surface-variant">Server-authoritative scoring, synchronized timers, and anti-cheat validation across every match.</p>
+          <span class="inline-block font-display font-black text-xs uppercase tracking-widest text-[#46178F] bg-[#46178F]/10 px-3 py-1 rounded-full mb-2">Live Multiplayer Engines</span>
+          <h2 class="font-display font-black text-3xl sm:text-4xl text-[#1A1A2E]">Four Ways to Claim the Podium</h2>
         </div>
-        <a href="/modes" class="text-label-lg font-semibold text-electric-lime hover:underline">Explore mode rules →</a>
+        <p class="text-sm sm:text-base font-semibold text-[#555566] max-w-md">Pick any mode to launch a live match right now — synchronized timers, anti-cheat scoring, and power-ups included.</p>
       </div>
-      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="material-symbols-outlined text-3xl text-electric-lime">bolt</span>
-              <span class="rounded-full bg-electric-lime/15 px-2.5 py-0.5 text-[10px] font-bold text-electric-lime">STREAK</span>
-            </div>
-            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Speed Rush</h3>
-            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Fastest correct answers stack combo multipliers up to 2.5x points.</p>
-          </div>
-          <a href="/host" class="text-label-sm font-bold text-electric-lime hover:underline">Host Speed Rush →</a>
-        </article>
-        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="material-symbols-outlined text-3xl text-muted-blue">search_insights</span>
-              <span class="rounded-full bg-muted-blue/15 px-2.5 py-0.5 text-[10px] font-bold text-muted-blue">CLUES</span>
-            </div>
-            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Mystery Quest</h3>
-            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Reveal progressive clues mid-round (-35 pts) before locking your guess.</p>
-          </div>
-          <a href="/host" class="text-label-sm font-bold text-muted-blue hover:underline">Host Mystery Quest →</a>
-        </article>
-        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="material-symbols-outlined text-3xl text-coral">shield</span>
-              <span class="rounded-full bg-coral/15 px-2.5 py-0.5 text-[10px] font-bold text-coral">SURVIVAL</span>
-            </div>
-            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Survival Arena</h3>
-            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Every player starts with 3 lives. Mistakes drain hearts until last player stands.</p>
-          </div>
-          <a href="/host" class="text-label-sm font-bold text-coral hover:underline">Host Survival →</a>
-        </article>
-        <article class="yf-card-interactive rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="material-symbols-outlined text-3xl text-amber">groups</span>
-              <span class="rounded-full bg-amber/15 px-2.5 py-0.5 text-[10px] font-bold text-amber">SQUADS</span>
-            </div>
-            <h3 class="mt-3 font-display text-title-md font-bold text-warm-white">Team Clash</h3>
-            <p class="mt-1.5 text-body-md text-dark-on-surface-variant">Auto-balanced Crimson vs Cobalt squads compete with synchronized team streaks.</p>
-          </div>
-          <a href="/host" class="text-label-sm font-bold text-amber hover:underline">Host Team Clash →</a>
-        </article>
+      
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5" id="mode-grid">
+  <article data-mode-card class="rounded-3xl overflow-hidden text-white flex flex-col justify-between p-6 sm:p-7 kahoot-pop-in" style="background-color:#E21B3C;box-shadow:0 7px 0 #A50E27,0 18px 36px rgba(0,0,0,0.12);">
+    <div>
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="inline-flex items-center gap-2 bg-black/20 px-3 py-1.5 rounded-xl font-display font-black text-xs tracking-wider uppercase">▲ STREAK</span>
+        <span class="text-xs font-bold text-white/90 bg-white/15 px-3 py-1 rounded-full">Up to 2.5× combo multiplier</span>
+      </div>
+      <h3 class="font-display font-black text-2xl sm:text-3xl mb-1.5">Speed Rush</h3>
+      <p class="font-semibold text-white/90 text-sm sm:text-base leading-relaxed">Race the clock on every question. Consecutive correct answers stack combo multipliers up to 2.5x points!</p>
+    </div>
+    <div class="mt-6 flex items-center gap-2.5">
+      <a href="/host?mode=speed" class="flex-1 py-3 px-4 rounded-xl bg-white text-[#222222] font-display font-black text-sm shadow-[0_4px_0_rgba(0,0,0,0.18)] text-center">Host Speed Rush</a>
+      <a href="/practice?mode=speed" class="py-3 px-4 rounded-xl bg-black/20 hover:bg-black/30 text-white font-display font-extrabold text-sm">Quick Play →</a>
+    </div>
+  </article>
+  <article data-mode-card class="rounded-3xl overflow-hidden text-white flex flex-col justify-between p-6 sm:p-7 kahoot-pop-in" style="background-color:#1368CE;box-shadow:0 7px 0 #0B4A96,0 18px 36px rgba(0,0,0,0.12);animation-delay:60ms;">
+    <div>
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="inline-flex items-center gap-2 bg-black/20 px-3 py-1.5 rounded-xl font-display font-black text-xs tracking-wider uppercase">◆ CLUES</span>
+        <span class="text-xs font-bold text-white/90 bg-white/15 px-3 py-1 rounded-full">Mid-round clue reveals (-35 pts)</span>
+      </div>
+      <h3 class="font-display font-black text-2xl sm:text-3xl mb-1.5">Mystery Quest</h3>
+      <p class="font-semibold text-white/90 text-sm sm:text-base leading-relaxed">Reveal progressive mid-round clues (-35 pts) to narrow down tricky questions before committing your guess.</p>
+    </div>
+    <div class="mt-6 flex items-center gap-2.5">
+      <a href="/host?mode=mystery" class="flex-1 py-3 px-4 rounded-xl bg-white text-[#222222] font-display font-black text-sm shadow-[0_4px_0_rgba(0,0,0,0.18)] text-center">Host Mystery Quest</a>
+      <a href="/practice?mode=mystery" class="py-3 px-4 rounded-xl bg-black/20 hover:bg-black/30 text-white font-display font-extrabold text-sm">Quick Play →</a>
+    </div>
+  </article>
+  <article data-mode-card class="rounded-3xl overflow-hidden text-white flex flex-col justify-between p-6 sm:p-7 kahoot-pop-in" style="background-color:#D89E00;box-shadow:0 7px 0 #9C7100,0 18px 36px rgba(0,0,0,0.12);animation-delay:120ms;">
+    <div>
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="inline-flex items-center gap-2 bg-black/20 px-3 py-1.5 rounded-xl font-display font-black text-xs tracking-wider uppercase">● SURVIVAL</span>
+        <span class="text-xs font-bold text-white/90 bg-white/15 px-3 py-1 rounded-full">3 lives • Last player standing</span>
+      </div>
+      <h3 class="font-display font-black text-2xl sm:text-3xl mb-1.5">Survival Arena</h3>
+      <p class="font-semibold text-white/90 text-sm sm:text-base leading-relaxed">Every player enters the arena with 3 lives. Mistakes drain a heart — outlast every challenger to win.</p>
+    </div>
+    <div class="mt-6 flex items-center gap-2.5">
+      <a href="/host?mode=survival" class="flex-1 py-3 px-4 rounded-xl bg-white text-[#222222] font-display font-black text-sm shadow-[0_4px_0_rgba(0,0,0,0.18)] text-center">Host Survival Arena</a>
+      <a href="/practice?mode=survival" class="py-3 px-4 rounded-xl bg-black/20 hover:bg-black/30 text-white font-display font-extrabold text-sm">Quick Play →</a>
+    </div>
+  </article>
+  <article data-mode-card class="rounded-3xl overflow-hidden text-white flex flex-col justify-between p-6 sm:p-7 kahoot-pop-in" style="background-color:#26890C;box-shadow:0 7px 0 #185E06,0 18px 36px rgba(0,0,0,0.12);animation-delay:180ms;">
+    <div>
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="inline-flex items-center gap-2 bg-black/20 px-3 py-1.5 rounded-xl font-display font-black text-xs tracking-wider uppercase">■ SQUADS</span>
+        <span class="text-xs font-bold text-white/90 bg-white/15 px-3 py-1 rounded-full">Synced Crimson vs Cobalt squads</span>
+      </div>
+      <h3 class="font-display font-black text-2xl sm:text-3xl mb-1.5">Team Clash</h3>
+      <p class="font-semibold text-white/90 text-sm sm:text-base leading-relaxed">Auto-balanced Crimson and Cobalt squads compete with synchronized team streaks on a live tug-of-war bar.</p>
+    </div>
+    <div class="mt-6 flex items-center gap-2.5">
+      <a href="/host?mode=team" class="flex-1 py-3 px-4 rounded-xl bg-white text-[#222222] font-display font-black text-sm shadow-[0_4px_0_rgba(0,0,0,0.18)] text-center">Host Team Clash</a>
+      <a href="/practice?mode=team" class="py-3 px-4 rounded-xl bg-black/20 hover:bg-black/30 text-white font-display font-extrabold text-sm">Quick Play →</a>
+    </div>
+  </article>
+</div>
+    </section>
+
+    <!-- Featured Decks / Discover -->
+    <section id="discover-section" class="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-20">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="inline-block font-display font-black text-xs uppercase tracking-widest text-[#1368CE] bg-[#1368CE]/10 px-3 py-1 rounded-full mb-2">Discover Quizzes</span>
+          <h2 class="font-display font-black text-3xl sm:text-4xl text-[#1A1A2E]">Featured Arenas Ready to Play</h2>
+        </div>
+        <div class="relative w-full md:w-72">
+          <span class="material-symbols-outlined text-[18px] text-[#777785] absolute left-3.5 top-1/2 -translate-y-1/2">search</span>
+          <input id="quiz-search" placeholder="Search quizzes..." type="text" class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border-2 border-[#DCDCE4] focus:border-[#46178F] focus:outline-none font-bold text-sm"/>
+        </div>
+      </div>
+      <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-6">
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-[#46178F] text-white shadow-[0_4px_0_#260A54]">All</button>
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-white text-[#44444F] border-2 border-[#E4E4EA]">Space</button>
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-white text-[#44444F] border-2 border-[#E4E4EA]">Tech &amp; Code</button>
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-white text-[#44444F] border-2 border-[#E4E4EA]">Science</button>
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-white text-[#44444F] border-2 border-[#E4E4EA]">History</button>
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-white text-[#44444F] border-2 border-[#E4E4EA]">Cinema</button>
+        <button type="button" class="cursor-pointer shrink-0 px-4 py-2 rounded-full font-display font-extrabold text-xs sm:text-sm bg-white text-[#44444F] border-2 border-[#E4E4EA]">Music</button>
+      </div>
+      <div id="quizzes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        
+  <article class="card-raised quiz-card rounded-3xl overflow-hidden flex flex-col border-2 border-white kahoot-pop-in" data-category="Space">
+    <div class="relative aspect-[16/11] overflow-hidden bg-[#46178F]">
+      <img alt="Cosmic Rocket Rush" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500" src="/images/quiz-space.jpg"/>
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-display font-black text-[11px] uppercase shadow" style="background-color:#E21B3C;">Speed Rush</span>
+      <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/70 text-white font-display font-extrabold text-xs">6 Qs</span>
+    </div>
+    <div class="p-5 flex-1 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-[#666678] mb-1.5">
+          <span>Space • Medium</span>
+          <span>18.4k plays</span>
+        </div>
+        <h3 class="font-display font-black text-lg text-[#1A1A2E] mb-1.5">Cosmic Rocket Rush</h3>
+        <p class="text-sm font-medium text-[#555566] leading-relaxed">Blast off across planets, black holes, Apollo milestones, and record-breaking telescopes.</p>
+      </div>
+      <div class="pt-4 mt-4 border-t border-[#E4E4EA] flex items-center gap-2.5">
+        <a href="/practice" class="flex-1 text-center py-2.5 px-3 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Play Solo</a>
+        <a href="/host" class="py-2.5 px-4 rounded-xl btn-3d btn-3d-white border-2 border-[#DCDCE4] font-display font-extrabold text-xs">Host</a>
+      </div>
+    </div>
+  </article>
+
+  <article class="card-raised quiz-card rounded-3xl overflow-hidden flex flex-col border-2 border-white kahoot-pop-in" data-category="Tech & Code">
+    <div class="relative aspect-[16/11] overflow-hidden bg-[#46178F]">
+      <img alt="Web Dev & Algorithms Arena" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500" src="/images/quiz-code.jpg"/>
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-display font-black text-[11px] uppercase shadow" style="background-color:#26890C;">Team Clash</span>
+      <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/70 text-white font-display font-extrabold text-xs">6 Qs</span>
+    </div>
+    <div class="p-5 flex-1 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-[#666678] mb-1.5">
+          <span>Tech & Code • Hard</span>
+          <span>24.9k plays</span>
+        </div>
+        <h3 class="font-display font-black text-lg text-[#1A1A2E] mb-1.5">Web Dev & Algorithms Arena</h3>
+        <p class="text-sm font-medium text-[#555566] leading-relaxed">Test your reflexes on HTTP codes, JavaScript quirks, Big-O notation, and real-time networking.</p>
+      </div>
+      <div class="pt-4 mt-4 border-t border-[#E4E4EA] flex items-center gap-2.5">
+        <a href="/practice" class="flex-1 text-center py-2.5 px-3 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Play Solo</a>
+        <a href="/host" class="py-2.5 px-4 rounded-xl btn-3d btn-3d-white border-2 border-[#DCDCE4] font-display font-extrabold text-xs">Host</a>
+      </div>
+    </div>
+  </article>
+
+  <article class="card-raised quiz-card rounded-3xl overflow-hidden flex flex-col border-2 border-white kahoot-pop-in" data-category="Science">
+    <div class="relative aspect-[16/11] overflow-hidden bg-[#46178F]">
+      <img alt="Pop Science & Lab Mystery" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500" src="/images/quiz-science.jpg"/>
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-display font-black text-[11px] uppercase shadow" style="background-color:#1368CE;">Mystery Quest</span>
+      <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/70 text-white font-display font-extrabold text-xs">6 Qs</span>
+    </div>
+    <div class="p-5 flex-1 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-[#666678] mb-1.5">
+          <span>Science • Medium</span>
+          <span>14.2k plays</span>
+        </div>
+        <h3 class="font-display font-black text-lg text-[#1A1A2E] mb-1.5">Pop Science & Lab Mystery</h3>
+        <p class="text-sm font-medium text-[#555566] leading-relaxed">Bubbling chemistry, wild physics, DNA breakthroughs, and surprising facts about human biology.</p>
+      </div>
+      <div class="pt-4 mt-4 border-t border-[#E4E4EA] flex items-center gap-2.5">
+        <a href="/practice" class="flex-1 text-center py-2.5 px-3 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Play Solo</a>
+        <a href="/host" class="py-2.5 px-4 rounded-xl btn-3d btn-3d-white border-2 border-[#DCDCE4] font-display font-extrabold text-xs">Host</a>
+      </div>
+    </div>
+  </article>
+
+  <article class="card-raised quiz-card rounded-3xl overflow-hidden flex flex-col border-2 border-white kahoot-pop-in" data-category="History">
+    <div class="relative aspect-[16/11] overflow-hidden bg-[#46178F]">
+      <img alt="World Wonders Survival" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500" src="/images/quiz-history.jpg"/>
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-display font-black text-[11px] uppercase shadow" style="background-color:#D89E00;">Survival Arena</span>
+      <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/70 text-white font-display font-extrabold text-xs">6 Qs</span>
+    </div>
+    <div class="p-5 flex-1 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-[#666678] mb-1.5">
+          <span>History • Medium</span>
+          <span>11.8k plays</span>
+        </div>
+        <h3 class="font-display font-black text-lg text-[#1A1A2E] mb-1.5">World Wonders Survival</h3>
+        <p class="text-sm font-medium text-[#555566] leading-relaxed">One mistake could cost a heart! Journey from ancient empires to printing presses and polar treks.</p>
+      </div>
+      <div class="pt-4 mt-4 border-t border-[#E4E4EA] flex items-center gap-2.5">
+        <a href="/practice" class="flex-1 text-center py-2.5 px-3 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Play Solo</a>
+        <a href="/host" class="py-2.5 px-4 rounded-xl btn-3d btn-3d-white border-2 border-[#DCDCE4] font-display font-extrabold text-xs">Host</a>
+      </div>
+    </div>
+  </article>
+
+  <article class="card-raised quiz-card rounded-3xl overflow-hidden flex flex-col border-2 border-white kahoot-pop-in" data-category="Cinema">
+    <div class="relative aspect-[16/11] overflow-hidden bg-[#46178F]">
+      <img alt="Cinema & Pop Culture Clash" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500" src="/images/quiz-cinema.jpg"/>
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-display font-black text-[11px] uppercase shadow" style="background-color:#E21B3C;">Speed Rush</span>
+      <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/70 text-white font-display font-extrabold text-xs">6 Qs</span>
+    </div>
+    <div class="p-5 flex-1 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-[#666678] mb-1.5">
+          <span>Cinema • Easy</span>
+          <span>21.6k plays</span>
+        </div>
+        <h3 class="font-display font-black text-lg text-[#1A1A2E] mb-1.5">Cinema & Pop Culture Clash</h3>
+        <p class="text-sm font-medium text-[#555566] leading-relaxed">From iconic animated studios to blockbuster directors and unforgettable Oscar moments.</p>
+      </div>
+      <div class="pt-4 mt-4 border-t border-[#E4E4EA] flex items-center gap-2.5">
+        <a href="/practice" class="flex-1 text-center py-2.5 px-3 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Play Solo</a>
+        <a href="/host" class="py-2.5 px-4 rounded-xl btn-3d btn-3d-white border-2 border-[#DCDCE4] font-display font-extrabold text-xs">Host</a>
+      </div>
+    </div>
+  </article>
+
+  <article class="card-raised quiz-card rounded-3xl overflow-hidden flex flex-col border-2 border-white kahoot-pop-in" data-category="Music">
+    <div class="relative aspect-[16/11] overflow-hidden bg-[#46178F]">
+      <img alt="Beat Drop & Rhythm Trivia" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500" src="/images/quiz-music.jpg"/>
+      <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-display font-black text-[11px] uppercase shadow" style="background-color:#26890C;">Team Clash</span>
+      <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/70 text-white font-display font-extrabold text-xs">6 Qs</span>
+    </div>
+    <div class="p-5 flex-1 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-[#666678] mb-1.5">
+          <span>Music • Easy</span>
+          <span>16.1k plays</span>
+        </div>
+        <h3 class="font-display font-black text-lg text-[#1A1A2E] mb-1.5">Beat Drop & Rhythm Trivia</h3>
+        <p class="text-sm font-medium text-[#555566] leading-relaxed">Synths, iconic albums, vinyl classics, and music theory essentials for party nights.</p>
+      </div>
+      <div class="pt-4 mt-4 border-t border-[#E4E4EA] flex items-center gap-2.5">
+        <a href="/practice" class="flex-1 text-center py-2.5 px-3 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Play Solo</a>
+        <a href="/host" class="py-2.5 px-4 rounded-xl btn-3d btn-3d-white border-2 border-[#DCDCE4] font-display font-extrabold text-xs">Host</a>
+      </div>
+    </div>
+  </article>
       </div>
     </section>
 
-    <!-- Weekly Community Standings -->
-    <section class="grid lg:grid-cols-[1.2fr_0.8fr] gap-6 items-stretch">
-      <div class="rounded-xl border border-dark-outline-variant bg-dark-surface-container-low p-6 flex flex-col justify-between">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="font-display text-title-lg font-bold text-warm-white">Weekly Community Rankings</h2>
-          <a href="/friends" class="text-label-md font-semibold text-electric-lime hover:underline">Full rankings →</a>
-        </div>
-        <div id="home-leaderboard" class="space-y-2.5">
-          <div class="ds-skeleton h-14 w-full rounded-lg"></div>
-          <div class="ds-skeleton h-14 w-full rounded-lg"></div>
-        </div>
+    <!-- Everything Included Free Ecosystem Showcase -->
+    <section id="community-section" class="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-20 pb-20">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="inline-block font-display font-black text-xs uppercase tracking-widest text-[#26890C] bg-[#26890C]/10 px-3 py-1 rounded-full mb-2">Everything Included Free</span>
+        <h2 class="font-display font-black text-3xl sm:text-4xl text-[#1A1A2E]">Built for Friends, Study Groups &amp; Classrooms</h2>
+        <p class="mt-2 font-semibold text-[#555566]">No paywalls, no institutional lock-in, and zero stock quiz clutter. Explore Andzee's ecosystem:</p>
       </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Bracket -->
+        <div class="card-raised rounded-3xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-11 h-11 rounded-2xl bg-[#FFF7ED] text-[#EA580C] flex items-center justify-center mb-4"><span class="material-symbols-outlined">emoji_events</span></div>
+            <h3 class="font-display font-black text-xl text-[#1A1A2E]">Knockout Tournaments</h3>
+            <p class="text-sm font-medium text-[#555566] mt-1">Automated bracket progression and live spectator seeding for open competitions.</p>
+            <div class="mt-5 space-y-2.5">
+              <div class="rounded-xl p-3 border-2 text-xs font-bold bg-[#F8F8FB] border-[#ECECF2]">
+                <div class="text-[10px] uppercase tracking-wider opacity-70 mb-1">Semifinal A</div>
+                <div class="flex justify-between"><span class="text-[#26890C] font-black">NovaSpark</span><span>8,420</span></div>
+                <div class="flex justify-between mt-1"><span>QuizFox</span><span>7,190</span></div>
+              </div>
+              <div class="rounded-xl p-3 border-2 text-xs font-bold bg-[#F8F8FB] border-[#ECECF2]">
+                <div class="text-[10px] uppercase tracking-wider opacity-70 mb-1">Semifinal B</div>
+                <div class="flex justify-between"><span>ByteWizard</span><span>7,940</span></div>
+                <div class="flex justify-between mt-1"><span class="text-[#26890C] font-black">EmeraldAce</span><span>8,110</span></div>
+              </div>
+              <div class="rounded-xl p-3 border-2 text-xs font-bold bg-[#46178F] text-white border-[#46178F]">
+                <div class="flex justify-between text-[10px] uppercase tracking-wider mb-1"><span>Grand Final</span><span class="bg-[#FFD12D] text-[#222222] px-1.5 py-0.5 rounded font-black">UP NEXT</span></div>
+                <div class="flex justify-between"><span>NovaSpark</span><span>—</span></div>
+                <div class="flex justify-between mt-1"><span>EmeraldAce</span><span>—</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      <div class="rounded-xl border border-electric-lime/30 bg-dark-surface-container-low p-6 space-y-4">
-        <h2 class="font-display text-title-lg font-bold text-warm-white">Everything Included Free</h2>
-        <ul class="space-y-2.5 text-body-md text-dark-on-surface-variant">
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-[18px]">check_circle</span> Custom Quiz Authoring, CSV Import &amp; Version History</li>
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-[18px]">check_circle</span> Knockout &amp; League Open Tournaments</li>
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-[18px]">check_circle</span> Study Classrooms, Assignments &amp; CSV Grade Exports</li>
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-[18px]">check_circle</span> Friends, Squad Clans, Emotes &amp; Live Spectator Mode</li>
-        </ul>
-        <div class="flex flex-wrap gap-3">
-          <a href="/join" class="inline-block rounded-lg bg-electric-lime px-5 py-2.5 font-display text-label-lg font-bold text-dark-on-primary">Play Now as Guest</a>
-          <a href="/profile" class="inline-block rounded-lg border border-dark-outline-variant px-4 py-2.5 font-display text-label-lg font-semibold text-warm-white hover:border-electric-lime">View Profile &amp; Link</a>
+        <!-- Classrooms & CSV -->
+        <div class="card-raised rounded-3xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#1368CE] flex items-center justify-center mb-4"><span class="material-symbols-outlined">school</span></div>
+            <h3 class="font-display font-black text-xl text-[#1A1A2E]">Classrooms &amp; Grade Export</h3>
+            <p class="text-sm font-medium text-[#555566] mt-1">Assign decks, track accuracy percentages, and export clean CSV gradebooks in one click.</p>
+            <div class="mt-5 space-y-2.5 text-xs font-bold">
+              <div class="flex items-center justify-between p-3 rounded-xl bg-[#F8F8FB]"><div><div class="font-black text-[#1A1A2E]">Maya Lin</div><div class="text-[#666678]">Cosmic Rocket Rush</div></div><span class="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#26890C] font-black">96%</span></div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-[#F8F8FB]"><div><div class="font-black text-[#1A1A2E]">Leo Patel</div><div class="text-[#666678]">Web Dev Arena</div></div><span class="px-2.5 py-1 rounded-lg bg-[#DBEAFE] text-[#1368CE] font-black">88%</span></div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-[#F8F8FB]"><div><div class="font-black text-[#1A1A2E]">Sofia Cruz</div><div class="text-[#666678]">Pop Science Mystery</div></div><span class="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#26890C] font-black">92%</span></div>
+            </div>
+          </div>
+          <button type="button" id="download-grades-btn" class="mt-5 w-full py-3 rounded-xl btn-3d btn-3d-blue font-display font-extrabold text-xs cursor-pointer">Download Sample Grades CSV</button>
+        </div>
+
+        <!-- Clans & Live Emotes -->
+        <div class="card-raised rounded-3xl p-6 flex flex-col justify-between relative overflow-hidden">
+          <div>
+            <div class="w-11 h-11 rounded-2xl bg-[#FFF1F2] text-[#E21B3C] flex items-center justify-center mb-4"><span class="material-symbols-outlined">local_fire_department</span></div>
+            <h3 class="font-display font-black text-xl text-[#1A1A2E]">Clans &amp; Live Emotes</h3>
+            <p class="text-sm font-medium text-[#555566] mt-1">React mid-match with synchronized emotes, squad streaks, and live spectator cheers!</p>
+            <div class="mt-5 p-4 rounded-2xl bg-[#F4F0FA] text-center relative" id="emote-stage">
+              <div class="text-xs font-extrabold text-[#46178F] mb-3">Tap to send live arena hype!</div>
+              <div class="flex items-center justify-center gap-2" id="demo-emote-bar">
+                <button type="button" class="cursor-pointer w-11 h-11 rounded-xl bg-white shadow border border-[#DDD0F4] text-xl hover:scale-110 transition-transform" aria-label="Send 🔥 emote">🔥</button>
+                <button type="button" class="cursor-pointer w-11 h-11 rounded-xl bg-white shadow border border-[#DDD0F4] text-xl hover:scale-110 transition-transform" aria-label="Send 🎉 emote">🎉</button>
+                <button type="button" class="cursor-pointer w-11 h-11 rounded-xl bg-white shadow border border-[#DDD0F4] text-xl hover:scale-110 transition-transform" aria-label="Send ⚡ emote">⚡</button>
+                <button type="button" class="cursor-pointer w-11 h-11 rounded-xl bg-white shadow border border-[#DDD0F4] text-xl hover:scale-110 transition-transform" aria-label="Send 👑 emote">👑</button>
+                <button type="button" class="cursor-pointer w-11 h-11 rounded-xl bg-white shadow border border-[#DDD0F4] text-xl hover:scale-110 transition-transform" aria-label="Send 🚀 emote">🚀</button>
+              </div>
+            </div>
+          </div>
+          <a href="/host?mode=team" class="mt-5 w-full block text-center py-3 rounded-xl btn-3d btn-3d-red font-display font-extrabold text-xs">Launch Squad Clash Lobby →</a>
         </div>
       </div>
     </section>
   </main>
-  <div id="qa-footer"></div>
-  <script src="/js/app.js?v=20261213a"></script>
-  <script src="/js/pages.js?v=20261211a"></script>
-  <script>document.addEventListener('DOMContentLoaded', () => QA.mountChrome({ active: 'home' }));</script>
+  
+<footer class="bg-[#25076B] text-white/85 py-10 px-4 sm:px-6 border-t-4 border-[#46178F] mt-auto">
+  <div class="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+      <a href="/">
+<span class="inline-flex items-center gap-2 font-display font-black italic tracking-tight select-none text-2xl sm:text-[26px]">
+  <span class="inline-grid grid-cols-2 gap-[2px] p-1.5 rounded-lg rotate-[-6deg] shadow-sm bg-white" aria-hidden="true">
+    <span class="w-2 h-2 bg-[#E21B3C] rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#1368CE] rotate-45 scale-75 rounded-[1px]"></span>
+    <span class="w-2 h-2 bg-[#D89E00] rounded-full"></span>
+    <span class="w-2 h-2 bg-[#26890C] rounded-[1px]"></span>
+  </span>
+  <span class="text-white drop-shadow-[0_3px_0_rgba(24,6,56,0.55)]">Andzee<span class="text-[#FFD12D]">!</span></span>
+</span></a>
+      <span class="text-xs font-semibold text-white/65">Open-source live multiplayer trivia • Kahoot-inspired redesign</span>
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-4 text-xs font-display font-bold">
+      <a href="/modes" class="hover:text-[#FFD12D] transition-colors">Modes</a>
+      <a href="/faq" class="hover:text-[#FFD12D] transition-colors">FAQ</a>
+      <a href="/about" class="hover:text-[#FFD12D] transition-colors">About</a>
+      <a href="/settings" class="hover:text-[#FFD12D] transition-colors">Settings</a>
+      <a href="/privacy" class="hover:text-[#FFD12D] transition-colors">Privacy</a>
+      <a href="/terms" class="hover:text-[#FFD12D] transition-colors">Terms</a>
+    </div>
+  </div>
+</footer>
+  <script src="/socket.io/socket.io.js" onerror="var s=document.createElement('script');s.src='/js/realtime-client.js';document.head.appendChild(s);"></script>
+  <script src="/js/stitch-wire.js?v=20261216k"></script>
 </body>
 </html>
