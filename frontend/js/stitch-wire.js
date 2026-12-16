@@ -934,15 +934,23 @@
         const file = fileInp.files?.[0];
         if (!file) return;
         const text = await file.text();
+        const importTitle = (titleInput?.value || state.title || file.name.replace(/\.csv$/i, '') || 'Imported Quiz').trim();
         const { data } = await apiJson('/api/quizzes/import', {
           method: 'POST',
-          body: JSON.stringify({ csv: text }),
+          body: JSON.stringify({
+            title: importTitle.length >= 2 ? importTitle : 'Imported Quiz',
+            subject: state.subject || 'General Knowledge',
+            difficulty: state.difficulty || 'Medium',
+            csvText: text,
+          }),
         });
-        if (data?.ok && Array.isArray(data.questions) && data.questions.length > 0) {
-          state.questions = data.questions;
+        const importedQuestions = Array.isArray(data?.questions) ? data.questions : data?.quiz?.questions;
+        if (data?.ok && Array.isArray(importedQuestions) && importedQuestions.length > 0) {
+          state.questions = importedQuestions;
+          if (data?.quiz?.id) state.id = data.quiz.id;
           state.activeIdx = 0;
           syncInputsFromQuestion();
-          setStatus(`Imported ${data.questions.length} questions from CSV.`);
+          setStatus(`Imported ${importedQuestions.length} questions from CSV.`);
         } else {
           setStatus(data?.error || 'Could not parse CSV file.', true);
         }
