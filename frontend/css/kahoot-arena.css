@@ -201,6 +201,27 @@ html, body {
   100% { opacity: 0; transform: translate3d(0, -64px, 0) scale(1); }
 }
 
+@keyframes kahootSparkleTwinkle {
+  0%, 100% { opacity: 0.75; transform: scale(0.92) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.16) rotate(12deg); }
+}
+
+@keyframes kahootMascotBob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+
+@keyframes kahootRowSlide {
+  0% { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.97); }
+  70% { opacity: 1; transform: translate3d(3px, 0, 0) scale(1.01); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes kahootAlertPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(226, 27, 60, 0.35); }
+  50% { box-shadow: 0 0 0 8px rgba(226, 27, 60, 0); }
+}
+
 .animate-float-slow { animation: float-slow 9s ease-in-out infinite; will-change: transform; }
 .animate-float-reverse { animation: float-reverse 11s ease-in-out infinite; will-change: transform; }
 .animate-pulse-urgent { animation: pulse-ring 0.65s ease-in-out infinite; color: #e21b3c !important; }
@@ -214,6 +235,30 @@ html, body {
 .kahoot-podium-1 { transform-origin: bottom; animation: rise 0.95s var(--kahoot-snappy) 0.7s both; }
 .kahoot-crown-bob { display: inline-block; animation: kahootCrownBob 2.2s ease-in-out infinite; }
 .kahoot-emote-float { animation: kahootEmoteRise 1.3s ease-out forwards; }
+.kahoot-sparkle { transform-box: fill-box; transform-origin: center; animation: kahootSparkleTwinkle 2.4s ease-in-out infinite; }
+.kahoot-mascot-bob { animation: kahootMascotBob 3.2s ease-in-out infinite; }
+.kahoot-mascot-bob-delay { animation: kahootMascotBob 3.2s ease-in-out 0.7s infinite; }
+.kahoot-mascot-bob-delay-2 { animation: kahootMascotBob 3.2s ease-in-out 1.4s infinite; }
+.kahoot-row-slide { animation: kahootRowSlide 0.42s var(--kahoot-spring) both; }
+.kahoot-alert-pulse { animation: kahootAlertPulse 1.8s ease-in-out infinite; }
+
+.card-raised {
+  transition: transform 0.22s var(--kahoot-spring), box-shadow 0.22s ease;
+}
+a .card-raised:hover,
+a.card-raised:hover {
+  transform: translateY(-4px);
+}
+.btn-3d {
+  transition: transform 0.16s var(--kahoot-spring), filter 0.16s ease, box-shadow 0.16s ease;
+}
+.btn-3d:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+}
+.btn-3d:not(:disabled):active {
+  transform: translateY(2px);
+}
 
 .kahoot-confetti-layer {
   position: fixed;
@@ -235,20 +280,58 @@ html, body {
   transition: stroke-dashoffset 0.25s linear, stroke 0.25s ease;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0) scale(0.985);
+  transition: opacity 0.6s var(--kahoot-snappy), transform 0.6s var(--kahoot-spring);
+  will-change: opacity, transform;
+}
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.scroll-reveal-delay-1 { transition-delay: 70ms; }
+.scroll-reveal-delay-2 { transition-delay: 140ms; }
+.scroll-reveal-delay-3 { transition-delay: 210ms; }
+
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
   .animate-float-slow, .animate-float-reverse, .animate-pulse-urgent,
   .kahoot-pop-in, .kahoot-tile-slam, .kahoot-player-chip, .kahoot-shake,
   .kahoot-correct-pop, .kahoot-podium-1, .kahoot-podium-2, .kahoot-podium-3,
-  .kahoot-crown-bob, .kahoot-confetti-piece, .kahoot-emote-float {
+  .kahoot-crown-bob, .kahoot-confetti-piece, .kahoot-emote-float,
+  .kahoot-sparkle, .kahoot-mascot-bob, .kahoot-mascot-bob-delay,
+  .kahoot-mascot-bob-delay-2, .kahoot-row-slide, .kahoot-alert-pulse {
     animation: none !important;
     transition: none !important;
   }
 }
 
+html.reduced-motion { scroll-behavior: auto; }
+html.reduced-motion .scroll-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
 html.reduced-motion *,
 html.reduced-motion *::before,
 html.reduced-motion *::after {
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
+}
+
+@media (min-width: 1024px) {
+  .lg\:text-left { text-align: left; }
+  .lg\:items-start { align-items: flex-start; }
+  .lg\:justify-start { justify-content: flex-start; }
 }

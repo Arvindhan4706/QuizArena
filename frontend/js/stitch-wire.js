@@ -1362,7 +1362,7 @@
                   ? `<span class="px-2 py-0.5 rounded-full bg-[#FFF1F2] text-[#E21B3C] font-black text-xs">▼ ${Math.abs(p.rankDelta)}</span>`
                   : '<span class="px-2 py-0.5 rounded-full bg-[#F2F2F7] text-[#777785] font-bold text-xs">—</span>';
               return `
-                <div class="kahoot-pop-in rounded-2xl p-4 sm:p-5 bg-[#F8F8FB] border-2 ${idx === 0 ? 'border-[#FFC00A] bg-[#FFFDF2]' : 'border-[#E4E4EA]'} flex items-center justify-between gap-4" style="animation-delay:${idx * 65}ms">
+                <div class="kahoot-row-slide rounded-2xl p-4 sm:p-5 bg-[#F8F8FB] border-2 ${idx === 0 ? 'border-[#FFC00A] bg-[#FFFDF2]' : 'border-[#E4E4EA]'} flex items-center justify-between gap-4" style="animation-delay:${idx * 75}ms">
                   <div class="flex items-center gap-4 min-w-0">
                     <span class="w-11 h-11 rounded-2xl ${medallion} font-display font-black text-xl flex items-center justify-center shrink-0">${idx + 1}</span>
                     <img src="${escHtml(getAvatarUrl(p.avatar))}" alt="" class="w-12 h-12 rounded-full object-cover ring-2 ring-white shadow shrink-0"/>
@@ -2139,6 +2139,39 @@
     }
   }
 
+  function initScrollReveal(page) {
+    if (page === 'room') return;
+    if (typeof window.IntersectionObserver !== 'function') return;
+    const reduce = document.documentElement.classList.contains('reduced-motion')
+      || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+
+    const targets = qsa('main section:not(:first-child), main .card-raised, main article');
+    if (targets.length === 0) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -36px 0px' });
+
+    const vh = window.innerHeight || 800;
+    targets.forEach((el, idx) => {
+      if (el.classList.contains('scroll-reveal')) return;
+      el.classList.add('scroll-reveal');
+      const stagger = idx % 4;
+      if (stagger > 0) el.classList.add(`scroll-reveal-delay-${stagger}`);
+      const rect = el.getBoundingClientRect();
+      if (rect.top < vh * 0.94) {
+        el.classList.add('is-visible');
+      } else {
+        observer.observe(el);
+      }
+    });
+  }
+
   /* ==================== BOOT ==================== */
   document.addEventListener('DOMContentLoaded', async () => {
     applySavedSettings();
@@ -2188,5 +2221,6 @@
     else if (page === 'register') { initAuth(true); animateEntrance('main', 0); }
     else if (page === 'faq' || page === 'about') { initFaq(); animateEntrance('main section', 50); }
     else if (page === 'settings') { initSettings(); animateEntrance('main section', 50); }
+    initScrollReveal(page);
   });
 })();
