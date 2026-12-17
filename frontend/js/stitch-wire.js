@@ -1546,7 +1546,9 @@
       }
 
       // 3. ACTIVE / PAUSED / RESULTS
-      const q = personalizedQuestion || state.currentQuestion;
+      const q = personalizedQuestion
+        ? { ...(state.currentQuestion || {}), ...personalizedQuestion }
+        : state.currentQuestion;
       if (!q) return;
 
       const stageKey = `${state.status}:${state.questionIndex}`;
@@ -1557,8 +1559,9 @@
       updateCountdown(q.deadlineAt || q.endsAt, totalSecs, state.status === 'paused');
 
       const dm = state.displayMode || 'smartboard_only';
-      const hideQuestionOnPlayer = !isHost && !isSmartboard && (dm === 'smartboard_only' || dm === 'smartboard_question_private_options');
-      const hideOptionTextOnPlayer = !isHost && !isSmartboard && dm === 'smartboard_only';
+      const smartboardActive = state.smartBoardMode !== false;
+      const hideQuestionOnPlayer = !isHost && !isSmartboard && smartboardActive && (dm === 'smartboard_only' || dm === 'smartboard_question_private_options');
+      const hideOptionTextOnPlayer = !isHost && !isSmartboard && smartboardActive && dm === 'smartboard_only';
 
       if (questionCard) {
         questionCard.innerHTML = `
