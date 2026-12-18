@@ -39,6 +39,7 @@ import { flushPendingPostgresSync, getDatabaseResourceTelemetry, getUserSyncStat
 import { getServerCapacityTelemetry } from './telemetry.mjs';
 import { getAntiCheatTelemetry } from './antiCheat.mjs';
 import { handleServerlessRealtimePoll, handleServerlessRealtimeRpc } from './serverlessRealtime.mjs';
+import { reportPlayerActivityBeacon } from './engine.mjs';
 import { logger } from './logger.mjs';
 
 const pendingSyncTimer = setInterval(() => {
@@ -110,16 +111,12 @@ async function readJson(req) {
   return JSON.parse(raw);
 }
 
-function getSessionContext(req) {
-  const cookies = parseCookieHeader(req.headers.cookie);
-  const token = cookies[COOKIE_NAME];
-  if (!token) return null;
-  const resolved = localStore.findSessionByToken(token);
-  if (!resolved) return null;
-  const { user } = resolved;
+function formatUserSessionContext(user, token, refreshedCookies = null) {
+  if (!user) return null;
   const profile = localStore.getUserProfile(user.id);
   return {
     token,
+    ...(refreshedCookies ? { refreshedCookies } : {}),
     user: {
       id: user.id,
       email: user.email || null,
@@ -154,8 +151,41 @@ function getSessionContext(req) {
   };
 }
 
+function getSessionContext(req) {
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const token = cookies[COOKIE_NAME];
+  if (!token) return null;
+  const resolved = localStore.findSessionByToken(token);
+  if (!resolved) return null;
+  return formatUserSessionContext(resolved.user, token);
+}
+
 async function resolveAuthenticatedUser(req, res = null) {
-  return getSessionContext(req);
+  const resolved = await resolveRequestAuth(req, res, {
+    localStore,
+    isSecure: isSecureRequest(req),
+    legacyResolver: getSessionContext,
+  });
+  if (!resolved?.user) return null;
+  if (resolved.source === 'legacy') return getSessionContext(req);
+  return formatUserSessionContext(resolved.user, resolved.token, resolved.refreshedCookies || null);
+}
+
+/** Verify an account password locally or via Supabase Auth when no local hash is stored. */
+async function verifyUserPassword(user, plainPassword) {
+  if (!user || !plainPassword) return false;
+  if (user.passwordHash) {
+    return verifyPassword(String(plainPassword), user.passwordHash);
+  }
+  if (!user.isGuest && user.email && isSupabaseAuthConfigured()) {
+    const anon = createAnonSupabaseClient();
+    if (!anon) return false;
+    const { data, error } = await anon.auth
+      .signInWithPassword({ email: user.email, password: String(plainPassword) })
+      .catch(() => ({ data: null, error: new Error('auth_failed') }));
+    return Boolean(!error && data?.user);
+  }
+  return false;
 }
 
 function isSecureRequest(req) {
@@ -278,6 +308,19 @@ export async function handleApiRequest(req, res, urlObj) {
     }
     if (pathname === '/api/realtime/poll' && method === 'GET') {
       return await handleServerlessRealtimePoll(req, res, urlObj);
+    }
+    if (pathname === '/api/realtime/activity' && method === 'POST') {
+      const body = await readJson(req);
+      const localRes = reportPlayerActivityBeacon({
+        code: body?.code,
+        playerToken: body?.playerToken,
+        participantId: body?.participantId,
+        activityType: body?.activityType,
+      });
+      if (localRes && !localRes.ignored && localRes.error !== 'Room not found.') {
+        return sendJson(res, localRes.ok ? 200 : 400, localRes);
+      }
+      return sendJson(res, 200, { ok: true, queued: true });
     }
 
     // Health & Resource Telemetry
@@ -439,7 +482,7 @@ export async function handleApiRequest(req, res, urlObj) {
       if (lockout.locked) {
         return sendJson(res, 429, { ok: false, error: `Destination account locked. Retry in ${lockout.retryAfterSeconds}s.` }, { 'Retry-After': String(lockout.retryAfterSeconds) });
       }
-      if (!existingTarget.passwordHash || !await verifyPassword(password, existingTarget.passwordHash)) {
+      if (!await verifyUserPassword(existingTarget, password)) {
         recordLoginFailure(email);
         return sendJson(res, 401, { ok: false, error: 'Password does not match the existing destination account.' });
       }
@@ -481,11 +524,11 @@ export async function handleApiRequest(req, res, urlObj) {
       const ctx = (await resolveAuthenticatedUser(req, res));
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const fullUser = localStore.findUserById(ctx.user.id);
-      if (!fullUser || !fullUser.accountLinked || !fullUser.passwordHash) {
+      if (!fullUser || !fullUser.accountLinked || (!fullUser.passwordHash && !fullUser.email)) {
         return sendJson(res, 400, { ok: false, error: 'Profile is already operating in unlinked guest mode.' });
       }
       const body = await readJson(req);
-      if (!await verifyPassword(String(body?.password || ''), fullUser.passwordHash)) {
+      if (!await verifyUserPassword(fullUser, body?.password || '')) {
         return sendJson(res, 401, { ok: false, error: 'Current password verification required to unlink.' });
       }
       const rawRecovery = generateGuestRecoveryCode();
@@ -728,16 +771,15 @@ export async function handleApiRequest(req, res, urlObj) {
             provider: 'email',
             migrationStatus: 'migrated',
           });
-          if (user.passwordHash) {
-            user.passwordHash = null;
-            localStore.save();
-          }
           if (!user.analyticsOptOut) localStore.recordAnalyticsEvent({ event: 'login', role: user.role });
+          const legacyTok = generateToken();
+          const legacyExp = new Date(Date.now() + SESSION_DURATION_MS);
+          localStore.createSession(user.id, legacyTok, legacyExp);
           return sendJson(
             res,
             200,
             { ok: true, user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar, emailVerified: Boolean(user.emailVerified), onboardingCompleted: Boolean(user.onboardingCompleted) } },
-            { 'Set-Cookie': buildSupabaseSessionCookies(sbSession, isSecureRequest(req)) }
+            { 'Set-Cookie': [...buildSupabaseSessionCookies(sbSession, isSecureRequest(req)), setSessionCookieHeader(legacyTok, legacyExp, req)] }
           );
         }
       }
@@ -877,7 +919,7 @@ export async function handleApiRequest(req, res, urlObj) {
       const parsed = schema.safeParse(body);
       if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid password input.' });
       const fullUser = localStore.findUserById(ctx.user.id);
-      if (!fullUser || !await verifyPassword(parsed.data.currentPassword, fullUser.passwordHash)) {
+      if (!fullUser || !await verifyUserPassword(fullUser, parsed.data.currentPassword)) {
         return sendJson(res, 401, { ok: false, error: 'Current password is incorrect.' });
       }
       localStore.updateUserPassword(ctx.user.id, await hashPassword(parsed.data.newPassword));
@@ -903,15 +945,20 @@ export async function handleApiRequest(req, res, urlObj) {
       if (body?.confirmation !== 'DELETE') {
         return sendJson(res, 400, { ok: false, error: 'Type DELETE to confirm.' });
       }
-      if (fullUser.passwordHash) {
-        if (!body?.password || !await verifyPassword(String(body.password), fullUser.passwordHash)) {
+      if (fullUser.passwordHash || (!fullUser.isGuest && isSupabaseAuthConfigured() && fullUser.email)) {
+        if (!await verifyUserPassword(fullUser, body?.password || '')) {
           return sendJson(res, 401, { ok: false, error: 'Incorrect password.' });
         }
       }
       localStore.deleteAllUserSessions(ctx.user.id);
       localStore.deleteUser(ctx.user.id);
       localStore.logAudit(null, 'account_deleted', 'user', ctx.user.id);
-      return sendJson(res, 200, { ok: true, message: 'Account permanently deleted.' }, { 'Set-Cookie': clearSessionCookieHeader(req) });
+      return sendJson(
+        res,
+        200,
+        { ok: true, message: 'Account permanently deleted.' },
+        { 'Set-Cookie': [clearSessionCookieHeader(req), ...clearSupabaseSessionCookies(isSecureRequest(req))] }
+      );
     }
 
     // --- QUIZZES ---
@@ -945,7 +992,11 @@ export async function handleApiRequest(req, res, urlObj) {
         const parsed = quizSaveSchema.safeParse(body);
         if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid quiz payload.' });
         const data = parsed.data;
-        if (data.questions.some((q) => q.correctIndex >= q.options.length)) {
+        if (data.questions.some((q) => {
+          if (q.correctIndex >= q.options.length) return true;
+          if (Array.isArray(q.correctIndices) && q.correctIndices.some((i) => i < 0 || i >= q.options.length)) return true;
+          return false;
+        })) {
           return sendJson(res, 400, { ok: false, error: 'Each correct answer must reference an existing option.' });
         }
         if (data.id) {
@@ -979,10 +1030,33 @@ export async function handleApiRequest(req, res, urlObj) {
       const questions = records.slice(1).map((cells) => {
         const idx = (k) => headers.indexOf(k);
         const options = ['option1', 'option2', 'option3', 'option4'].map((k) => (idx(k) >= 0 ? cells[idx(k)] : '')).filter(Boolean);
-        const correctIndex = Number(cells[idx('correctindex')]);
+        const rawMulti = idx('correctindices') >= 0 ? String(cells[idx('correctindices')] || '').trim() : '';
+        const parsedMulti = rawMulti
+          ? [...new Set(rawMulti.split(/[;|, ]+/).map((n) => Number(n.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n < options.length))]
+          : [];
+        const rawSingle = Number(cells[idx('correctindex')]);
+        const correctIndices = parsedMulti.length > 0
+          ? parsedMulti.sort((a, b) => a - b)
+          : (Number.isInteger(rawSingle) && rawSingle >= 0 && rawSingle < options.length ? [rawSingle] : []);
+        const correctIndex = correctIndices[0];
         const prompt = cells[idx('prompt')] || '';
-        if (!prompt || options.length < 2 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) return null;
-        return { prompt, options, correctIndex, explanation: idx('explanation') >= 0 ? cells[idx('explanation')] || '' : '', timeLimit: 20 };
+        const imageIdx = idx('mediaurl') >= 0 ? idx('mediaurl') : idx('image');
+        const mediaUrl = imageIdx >= 0 ? String(cells[imageIdx] || '').trim() : '';
+        if (!prompt || options.length < 2 || !Number.isInteger(correctIndex)) return null;
+        const rawTl = idx('timelimit') >= 0 ? Number(cells[idx('timelimit')]) : 20;
+        const timeLimit = Number.isFinite(rawTl) ? Math.max(5, Math.min(120, Math.round(rawTl))) : 20;
+        const rawHints = idx('hints') >= 0 ? String(cells[idx('hints')] || '').trim() : '';
+        const hints = rawHints ? rawHints.split(/\s*\|\s*|\s*;\s*/).filter(Boolean).slice(0, 3) : [];
+        return {
+          prompt,
+          options,
+          correctIndex,
+          correctIndices,
+          explanation: idx('explanation') >= 0 ? cells[idx('explanation')] || '' : '',
+          hints,
+          timeLimit,
+          ...(mediaUrl ? { mediaType: 'image', mediaUrl } : {}),
+        };
       }).filter(Boolean);
       if (questions.length === 0) return sendJson(res, 400, { ok: false, error: 'No valid questions found in CSV.' });
       const quiz = localStore.saveQuiz({ ...parsed.data, creatorId: ctx.user.id, creatorName: ctx.user.name, questions });
@@ -1000,7 +1074,7 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 403, { ok: false, error: 'Unauthorized: You can only export quizzes you created.' });
       }
       const rows = [
-        ['prompt', 'option1', 'option2', 'option3', 'option4', 'correctIndex', 'explanation', 'hints', 'timeLimit'],
+        ['prompt', 'option1', 'option2', 'option3', 'option4', 'correctIndex', 'correctIndices', 'mediaUrl', 'explanation', 'hints', 'timeLimit'],
         ...(quiz.questions || []).map((q) => [
           q.prompt,
           q.options[0] || '',
@@ -1008,6 +1082,8 @@ export async function handleApiRequest(req, res, urlObj) {
           q.options[2] || '',
           q.options[3] || '',
           q.correctIndex,
+          (Array.isArray(q.correctIndices) && q.correctIndices.length ? q.correctIndices : [q.correctIndex]).join(';'),
+          q.mediaUrl || '',
           q.explanation || '',
           (q.hints || []).join('|'),
           q.timeLimit || 20,

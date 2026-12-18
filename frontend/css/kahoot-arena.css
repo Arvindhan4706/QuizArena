@@ -1,337 +1,256 @@
 /* ==========================================================================
-   Andzee! Official Kahoot-Inspired Design System & Animations
-   Matches https://01a27da8-95cb-7445-947b-cdb26149b8bb.arena.site/
+   Andzee! Kahoot-Style Design System (aligned with redesign-frontend-like-kahoot)
+   Optimized for 60fps mobile performance & reduced-motion accessibility.
    ========================================================================== */
 
 :root {
-  --k-purple: #46178f;
-  --k-purple-dark: #25076b;
-  --k-purple-deep: #1d0552;
-  --k-purple-mid: #6328be;
-  --k-lilac: #f4f0fa;
-  --k-red: #e21b3c;
-  --k-red-shadow: #a50e27;
-  --k-blue: #1368ce;
-  --k-blue-shadow: #0b4a96;
-  --k-gold: #d89e00;
-  --k-gold-shadow: #9c7100;
-  --k-green: #26890c;
-  --k-green-shadow: #185e06;
-  --k-yellow: #ffd12d;
-  --k-ink: #222222;
-  --k-muted: #555566;
-  --k-border: #e4e4ea;
-  --k-bg: #f2f2f2;
+  --color-k-purple: #46178f;
+  --color-k-purple-dark: #25076b;
+  --color-k-purple-deep: #1a0548;
+  --color-k-purple-mid: #381272;
+  --color-k-purple-light: #864cbf;
+  --color-k-lilac: #e9dff7;
+  --color-k-red: #e21b3c;
+  --color-k-blue: #1368ce;
+  --color-k-yellow: #d89e00;
+  --color-k-green: #26890c;
+  --color-k-correct: #66bf39;
+  --color-k-wrong: #ff3355;
+  --color-k-ink: #333333;
+  --color-k-gray: #f2f2f2;
+  --color-k-teal: #0aa3a3;
+  --color-k-orange: #ff8a00;
+  --color-k-gold: #ffc00a;
+  --color-k-silver: #c9ced6;
+  --color-k-bronze: #d6833a;
+
   --kahoot-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --kahoot-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html { scroll-behavior: smooth; }
 html, body {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  background-color: #f2f2f2;
-  color: #222222;
+  min-height: 100%;
+  font-family: 'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: var(--color-k-gray);
+  color: var(--color-k-ink);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
+::selection { background: #864cbf; color: #fff; }
+.font-display { font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif; }
 
-.font-display {
-  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+/* Exact Kahoot color utilities */
+.bg-k-purple { background-color: #46178f; }
+.bg-k-purple-dark { background-color: #25076b; }
+.bg-k-purple-deep { background-color: #1a0548; }
+.bg-k-purple-light { background-color: #864cbf; }
+.bg-k-lilac { background-color: #e9dff7; }
+.bg-k-red { background-color: #e21b3c; }
+.bg-k-blue { background-color: #1368ce; }
+.bg-k-yellow { background-color: #d89e00; }
+.bg-k-green { background-color: #26890c; }
+.bg-k-correct { background-color: #66bf39; }
+.bg-k-gray { background-color: #f2f2f2; }
+.bg-k-ink { background-color: #333333; }
+.bg-k-gold { background-color: #ffc00a; }
+.bg-k-silver { background-color: #c9ced6; }
+.bg-k-bronze { background-color: #d6833a; }
+.bg-k-orange { background-color: #ff8a00; }
+
+.text-k-purple { color: #46178f; }
+.text-k-red { color: #e21b3c; }
+.text-k-blue { color: #1368ce; }
+.text-k-yellow { color: #d89e00; }
+.text-k-green { color: #26890c; }
+.text-k-correct { color: #66bf39; }
+.text-k-gold { color: #ffc00a; }
+.text-k-ink { color: #333333; }
+.text-k-orange { color: #ff8a00; }
+.border-k-purple { border-color: #46178f; }
+.border-k-blue { border-color: #1368ce; }
+
+/* Surfaces matching zip */
+.card-shadow { box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.14); }
+.card-raised {
+  background-color: #ffffff;
+  box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.12);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
+a .card-raised:hover, a.card-raised:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,0.14); }
 
-/* Backgrounds & Surfaces */
+.studio-canvas {
+  background-color: #f2f2f2;
+  background-image: radial-gradient(rgba(70, 23, 143, 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
 .bg-studio-dots {
   background-color: #f2f2f2;
-  background-image: radial-gradient(#dcdce4 1.5px, transparent 1.5px);
-  background-size: 26px 26px;
+  background-image: radial-gradient(rgba(70, 23, 143, 0.11) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
+.bg-kahoot-stage { background-color: #46178f; }
+.bg-kahoot-lobby { background-color: #46178f; }
 
-.bg-kahoot-stage {
-  background: radial-gradient(circle at 20% 20%, #6328be, #46178f 42%, #25076b);
-}
-
-.bg-kahoot-lobby {
-  background: radial-gradient(circle at 50% 10%, #5c22b6, #46178f, #24095c);
-}
-
-.card-raised {
-  background: #ffffff;
-  box-shadow: 0 6px rgba(0, 0, 0, 0.08), 0 14px 32px rgba(37, 7, 107, 0.08);
-}
-
-/* Exact 3D Kahoot Buttons */
-.btn-3d {
-  -webkit-user-select: none;
-  user-select: none;
-  position: relative;
-  transition: transform 80ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 80ms cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease;
-}
-.btn-3d:hover:not(:disabled) {
-  filter: brightness(1.04);
-}
-.btn-3d:active:not(:disabled) {
-  transform: translateY(4px);
-}
-.btn-3d-dark {
-  color: #ffffff;
-  background-color: #333333;
-  box-shadow: 0 5px #191919;
-}
-.btn-3d-dark:active:not(:disabled) { box-shadow: 0 1px #191919; }
-
-.btn-3d-purple {
-  color: #ffffff;
-  background-color: #46178f;
-  box-shadow: 0 5px #260a54;
-}
-.btn-3d-purple:active:not(:disabled) { box-shadow: 0 1px #260a54; }
-
-.btn-3d-red {
-  color: #ffffff;
-  background-color: #e21b3c;
-  box-shadow: 0 6px #a50e27;
-}
-.btn-3d-red:active:not(:disabled) { box-shadow: 0 1px #a50e27; }
-
-.btn-3d-blue {
-  color: #ffffff;
-  background-color: #1368ce;
-  box-shadow: 0 6px #0b4a96;
-}
-.btn-3d-blue:active:not(:disabled) { box-shadow: 0 1px #0b4a96; }
-
-.btn-3d-gold {
-  color: #ffffff;
-  background-color: #d89e00;
-  box-shadow: 0 6px #9c7100;
-}
-.btn-3d-gold:active:not(:disabled) { box-shadow: 0 1px #9c7100; }
-
-.btn-3d-green {
-  color: #ffffff;
-  background-color: #26890c;
-  box-shadow: 0 6px #185e06;
-}
-.btn-3d-green:active:not(:disabled) { box-shadow: 0 1px #185e06; }
-
-.btn-3d-white {
-  color: #222222;
-  background-color: #ffffff;
-  box-shadow: 0 5px #d4d4d8;
-}
-.btn-3d-white:active:not(:disabled) { box-shadow: 0 1px #d4d4d8; }
-
-.btn-3d-teal {
-  color: #ffffff;
-  background-color: #0d9488;
-  box-shadow: 0 5px #0f5f58;
-}
-.btn-3d-teal:active:not(:disabled) { box-shadow: 0 1px #0f5f58; }
-
+.no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* ---------- Exact Keyframes ---------- */
-@keyframes float-slow {
-  0%, 100% { transform: translateY(0) rotate(var(--base-rot, 0deg)); }
-  50% { transform: translateY(-20px) rotate(calc(var(--base-rot, 0deg) + 8deg)); }
+/* Chunky pressable Kahoot 3D buttons & answer tiles */
+.btn-3d {
+  box-shadow: inset 0 -4px 0 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+}
+.btn-3d:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-3d:active:not(:disabled) {
+  box-shadow: inset 0 -1px 0 0 rgba(0, 0, 0, 0.25);
+  transform: translateY(2px);
+}
+.btn-3d-dark { background: #333333; color: #ffffff; }
+.btn-3d-white { background: #ffffff; color: #333333; }
+.btn-3d-purple { background: #46178f; color: #ffffff; }
+.btn-3d-green { background: #26890c; color: #ffffff; }
+.btn-3d-blue { background: #1368ce; color: #ffffff; }
+.btn-3d-red { background: #e21b3c; color: #ffffff; }
+.btn-3d-gold { background: #d89e00; color: #ffffff; }
+.btn-3d-lilac { background: #e9dff7; color: #46178f; }
+
+.tile-3d {
+  box-shadow: inset 0 -6px 0 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease, opacity 0.25s ease;
+}
+.tile-3d:active:not(:disabled) {
+  box-shadow: inset 0 -2px 0 0 rgba(0, 0, 0, 0.2);
+  transform: translateY(3px);
 }
 
-@keyframes float-reverse {
-  0%, 100% { transform: translateY(0) rotate(var(--base-rot, 0deg)); }
-  50% { transform: translateY(18px) rotate(calc(var(--base-rot, 0deg) - 7deg)); }
-}
+/* Lightweight GPU-only keyframes */
+@keyframes pop-in { 0% { opacity: 0; transform: scale(0.86); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes fade-up { 0% { opacity: 0; transform: translate3d(0, 14px, 0); } 100% { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes float { 0%, 100% { transform: translate3d(0,0,0) rotate(0deg); } 50% { transform: translate3d(14px,-20px,0) rotate(10deg); } }
+@keyframes float-rev { 0%, 100% { transform: translate3d(0,0,0) rotate(45deg); } 50% { transform: translate3d(-16px,16px,0) rotate(32deg); } }
+@keyframes rise { 0% { opacity: 0; transform: translate3d(0, 64px, 0) scaleY(0.7); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); } }
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+@keyframes bob { 0%,100%{transform:translate3d(0,0,0)} 50%{transform:translate3d(0,-7px,0)} }
+@keyframes zoom-in { 0%{opacity:0;transform:scale(0.85)} 100%{opacity:1;transform:scale(1)} }
+@keyframes slide-down { 0%{opacity:0;transform:translate3d(0,-10px,0)} 100%{opacity:1;transform:translate3d(0,0,0)} }
+@keyframes tick { 0%,100%{transform:scale(1)} 18%{transform:scale(1.1)} }
+@keyframes kahootTileSlam { 0%{opacity:0;transform:translate3d(0,16px,0) scale(0.96)} 100%{opacity:1;transform:translate3d(0,0,0) scale(1)} }
+@keyframes kahootPlayerBounce { 0%{opacity:0;transform:scale(0.7)} 100%{opacity:1;transform:scale(1)} }
+@keyframes kahootCorrectCelebrate { 0%{transform:scale(1)} 40%{transform:scale(1.04)} 100%{transform:scale(1.02)} }
+@keyframes kahootCrownBob { 0%,100%{transform:translate3d(0,0,0) rotate(-3deg)} 50%{transform:translate3d(0,-6px,0) rotate(3deg)} }
+@keyframes kahootRowSlide { 0%{opacity:0;transform:translate3d(-14px,0,0)} 100%{opacity:1;transform:translate3d(0,0,0)} }
+@keyframes kahootSparkleTwinkle { 0%,100%{opacity:0.75;transform:scale(0.92) rotate(0deg)} 50%{opacity:1;transform:scale(1.16) rotate(12deg)} }
+@keyframes kahootMascotBob { 0%,100%{transform:translate3d(0,0,0)} 50%{transform:translate3d(0,-8px,0)} }
+@keyframes kahootConfettiFall { 0%{opacity:1;transform:translate3d(var(--cx,0px),-20px,0) rotate(0deg)} 100%{opacity:0;transform:translate3d(calc(var(--cx,0px)*1.3),100vh,0) rotate(540deg)} }
 
-@keyframes pulse-ring {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.09); }
-}
-
-@keyframes pop-in {
-  0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); }
-  70% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.02); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-@keyframes kahootTileSlam {
-  0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.86); }
-  65% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.03); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-@keyframes kahootPlayerBounce {
-  0% { opacity: 0; transform: scale(0.5) translate3d(0, 16px, 0); }
-  60% { opacity: 1; transform: scale(1.1) translate3d(0, -4px, 0); }
-  80% { transform: scale(0.96) translate3d(0, 1px, 0); }
-  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
-}
-
-@keyframes kahootShake {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  18% { transform: translate3d(-9px, 0, 0); }
-  36% { transform: translate3d(8px, 0, 0); }
-  54% { transform: translate3d(-6px, 0, 0); }
-  72% { transform: translate3d(5px, 0, 0); }
-  90% { transform: translate3d(-2px, 0, 0); }
-}
-
-@keyframes kahootCorrectCelebrate {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.05); box-shadow: 0 0 0 6px #ffd12d; }
-  100% { transform: scale(1.02); box-shadow: 0 0 0 4px #ffd12d; }
-}
-
-@keyframes rise {
-  0% { opacity: 0; transform: translate3d(0, 72px, 0) scaleY(0.65); }
-  65% { opacity: 1; transform: translate3d(0, -6px, 0) scaleY(1.03); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
-}
-
-@keyframes kahootCrownBob {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
-  50% { transform: translate3d(0, -7px, 0) rotate(4deg); }
-}
-
-@keyframes kahootConfettiFall {
-  0% { opacity: 1; transform: translate3d(var(--cx, 0px), -20px, 0) rotate(0deg); }
-  100% { opacity: 0; transform: translate3d(calc(var(--cx, 0px) * 1.4), 100vh, 0) rotate(720deg); }
-}
-
-@keyframes kahootEmoteRise {
-  0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.7); }
-  25% { opacity: 1; transform: translate3d(0, -18px, 0) scale(1.25); }
-  100% { opacity: 0; transform: translate3d(0, -64px, 0) scale(1); }
-}
-
-@keyframes kahootSparkleTwinkle {
-  0%, 100% { opacity: 0.75; transform: scale(0.92) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1.16) rotate(12deg); }
-}
-
-@keyframes kahootMascotBob {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -8px, 0); }
-}
-
-@keyframes kahootRowSlide {
-  0% { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.97); }
-  70% { opacity: 1; transform: translate3d(3px, 0, 0) scale(1.01); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-@keyframes kahootAlertPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(226, 27, 60, 0.35); }
-  50% { box-shadow: 0 0 0 8px rgba(226, 27, 60, 0); }
-}
-
-.animate-float-slow { animation: float-slow 9s ease-in-out infinite; will-change: transform; }
-.animate-float-reverse { animation: float-reverse 11s ease-in-out infinite; will-change: transform; }
-.animate-pulse-urgent { animation: pulse-ring 0.65s ease-in-out infinite; color: #e21b3c !important; }
-.kahoot-pop-in { animation: pop-in 0.45s var(--kahoot-spring) both; }
-.kahoot-tile-slam { animation: kahootTileSlam 0.42s var(--kahoot-spring) both; }
-.kahoot-player-chip { animation: kahootPlayerBounce 0.48s var(--kahoot-spring) both; }
-.kahoot-shake { animation: kahootShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
-.kahoot-correct-pop { animation: kahootCorrectCelebrate 0.55s var(--kahoot-spring) both; }
-.kahoot-podium-3 { transform-origin: bottom; animation: rise 0.8s var(--kahoot-snappy) 0.05s both; }
-.kahoot-podium-2 { transform-origin: bottom; animation: rise 0.85s var(--kahoot-snappy) 0.35s both; }
-.kahoot-podium-1 { transform-origin: bottom; animation: rise 0.95s var(--kahoot-snappy) 0.7s both; }
+.animate-fade-up { animation: fade-up 0.42s ease-out both; }
+.animate-bob { animation: bob 2.4s ease-in-out infinite; }
+.animate-zoom-in { animation: zoom-in 0.25s ease-out both; }
+.animate-slide-down { animation: slide-down 0.22s ease-out both; }
+.animate-tick { animation: tick 1s ease-in-out infinite; }
+.animate-float { animation: float 16s ease-in-out infinite; }
+.animate-float-rev { animation: float-rev 20s ease-in-out infinite; }
+.animate-pulse-urgent { color: #e21b3c !important; }
+.kahoot-pop-in { animation: pop-in 0.35s var(--kahoot-spring) both; }
+.kahoot-tile-slam { animation: kahootTileSlam 0.32s ease-out both; }
+.kahoot-player-chip { animation: kahootPlayerBounce 0.35s var(--kahoot-spring) both; }
+.kahoot-shake { animation: shake 0.4s ease-in-out both; }
+.kahoot-correct-pop { animation: kahootCorrectCelebrate 0.45s ease-out both; }
+.kahoot-row-slide { animation: kahootRowSlide 0.32s ease-out both; }
+.kahoot-podium-3 { transform-origin: bottom; animation: rise 0.7s var(--kahoot-snappy) 0.05s both; }
+.kahoot-podium-2 { transform-origin: bottom; animation: rise 0.75s var(--kahoot-snappy) 0.25s both; }
+.kahoot-podium-1 { transform-origin: bottom; animation: rise 0.85s var(--kahoot-snappy) 0.5s both; }
 .kahoot-crown-bob { display: inline-block; animation: kahootCrownBob 2.2s ease-in-out infinite; }
-.kahoot-emote-float { animation: kahootEmoteRise 1.3s ease-out forwards; }
 .kahoot-sparkle { transform-box: fill-box; transform-origin: center; animation: kahootSparkleTwinkle 2.4s ease-in-out infinite; }
 .kahoot-mascot-bob { animation: kahootMascotBob 3.2s ease-in-out infinite; }
 .kahoot-mascot-bob-delay { animation: kahootMascotBob 3.2s ease-in-out 0.7s infinite; }
 .kahoot-mascot-bob-delay-2 { animation: kahootMascotBob 3.2s ease-in-out 1.4s infinite; }
-.kahoot-row-slide { animation: kahootRowSlide 0.42s var(--kahoot-spring) both; }
-.kahoot-alert-pulse { animation: kahootAlertPulse 1.8s ease-in-out infinite; }
 
-.card-raised {
-  transition: transform 0.22s var(--kahoot-spring), box-shadow 0.22s ease;
-}
-a .card-raised:hover,
-a.card-raised:hover {
-  transform: translateY(-4px);
-}
-.btn-3d {
-  transition: transform 0.16s var(--kahoot-spring), filter 0.16s ease, box-shadow 0.16s ease;
-}
-.btn-3d:not(:disabled):hover {
-  transform: translateY(-2px);
-  filter: brightness(1.04);
-}
-.btn-3d:not(:disabled):active {
-  transform: translateY(2px);
-}
-
-.kahoot-confetti-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 9999;
-}
+.kahoot-confetti-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9999; }
 .kahoot-confetti-piece {
-  position: absolute;
-  top: -12px;
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
-  animation: kahootConfettiFall var(--dur, 2.4s) linear var(--delay, 0s) forwards;
+  position: absolute; top: -12px; width: 10px; height: 10px; border-radius: 2px;
+  animation: kahootConfettiFall var(--dur, 2.2s) linear var(--delay, 0s) forwards;
 }
 
-#timer-ring {
-  transition: stroke-dashoffset 0.25s linear, stroke 0.25s ease;
-}
+#timer-ring { transition: stroke-dashoffset 0.25s linear, stroke 0.25s ease; }
 
-html {
-  scroll-behavior: smooth;
+/* Mobile performance guard: eliminate off-screen background animations on phones */
+@media (max-width: 767px) {
+  .animate-float, .animate-float-rev { animation: none !important; }
+  .mobile-hide-shapes { display: none !important; }
 }
-
-.scroll-reveal {
-  opacity: 0;
-  transform: translate3d(0, 26px, 0) scale(0.985);
-  transition: opacity 0.6s var(--kahoot-snappy), transform 0.6s var(--kahoot-spring);
-  will-change: opacity, transform;
-}
-.scroll-reveal.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-.scroll-reveal-delay-1 { transition-delay: 70ms; }
-.scroll-reveal-delay-2 { transition-delay: 140ms; }
-.scroll-reveal-delay-3 { transition-delay: 210ms; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .scroll-reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-  .animate-float-slow, .animate-float-reverse, .animate-pulse-urgent,
-  .kahoot-pop-in, .kahoot-tile-slam, .kahoot-player-chip, .kahoot-shake,
-  .kahoot-correct-pop, .kahoot-podium-1, .kahoot-podium-2, .kahoot-podium-3,
-  .kahoot-crown-bob, .kahoot-confetti-piece, .kahoot-emote-float,
-  .kahoot-sparkle, .kahoot-mascot-bob, .kahoot-mascot-bob-delay,
-  .kahoot-mascot-bob-delay-2, .kahoot-row-slide, .kahoot-alert-pulse {
+  .animate-fade-up, .animate-bob, .animate-zoom-in, .animate-slide-down,
+  .animate-tick, .animate-float, .animate-float-rev, .kahoot-pop-in,
+  .kahoot-tile-slam, .kahoot-player-chip, .kahoot-shake, .kahoot-correct-pop,
+  .kahoot-row-slide, .kahoot-podium-1, .kahoot-podium-2, .kahoot-podium-3,
+  .kahoot-crown-bob, .kahoot-sparkle, .kahoot-mascot-bob,
+  .kahoot-mascot-bob-delay, .kahoot-mascot-bob-delay-2, .kahoot-confetti-piece {
     animation: none !important;
     transition: none !important;
   }
 }
 
 html.reduced-motion { scroll-behavior: auto; }
-html.reduced-motion .scroll-reveal {
-  opacity: 1 !important;
-  transform: none !important;
-  transition: none !important;
-}
-html.reduced-motion *,
-html.reduced-motion *::before,
-html.reduced-motion *::after {
+html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after {
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
 
+/* Arbitrary & responsive layout utilities used by redesigned Kahoot pages */
+.max-w-7xl { max-width: 80rem; }
+.-bottom-px { bottom: -1px; }
+.ring-offset-2 { --tw-ring-offset-width: 2px; }
+.min-h-\[72px\] { min-height: 72px; }
+.bg-black\/15 { background-color: rgba(0, 0, 0, 0.15); }
+.bg-white\/12 { background-color: rgba(255, 255, 255, 0.12); }
+.bg-white\/15 { background-color: rgba(255, 255, 255, 0.15); }
+.bg-white\/20 { background-color: rgba(255, 255, 255, 0.2); }
+.bg-white\/85 { background-color: rgba(255, 255, 255, 0.85); }
+.bg-k-lilac\/50 { background-color: rgba(233, 223, 247, 0.5); }
+.bg-k-lilac\/60 { background-color: rgba(233, 223, 247, 0.6); }
+.text-k-ink\/40 { color: rgba(51, 51, 51, 0.4); }
+.text-k-ink\/50 { color: rgba(51, 51, 51, 0.5); }
+.text-k-ink\/55 { color: rgba(51, 51, 51, 0.55); }
+.text-k-ink\/60 { color: rgba(51, 51, 51, 0.6); }
+.text-k-ink\/65 { color: rgba(51, 51, 51, 0.65); }
+.text-k-ink\/70 { color: rgba(51, 51, 51, 0.7); }
+.text-k-ink\/75 { color: rgba(51, 51, 51, 0.75); }
+.text-k-ink\/80 { color: rgba(51, 51, 51, 0.8); }
+.border-black\/5 { border-color: rgba(0, 0, 0, 0.05); }
+.border-black\/10 { border-color: rgba(0, 0, 0, 0.1); }
+.border-black\/15 { border-color: rgba(0, 0, 0, 0.15); }
+.border-black\/20 { border-color: rgba(0, 0, 0, 0.2); }
+.ring-\[\#66bf39\] { --tw-ring-color: #66bf39; }
+.border-k-correct { border-color: #66bf39; }
+
+@media (min-width: 768px) {
+  .md\:flex-row { flex-direction: row; }
+  .md\:flex-col { flex-direction: column; }
+  .md\:w-64 { width: 16rem; }
+  .md\:w-72 { width: 18rem; }
+  .md\:w-full { width: 100%; }
+  .md\:border-r { border-right-width: 1px; }
+  .md\:border-l { border-left-width: 1px; }
+  .md\:border-b-0 { border-bottom-width: 0px; }
+  .md\:border-t-0 { border-top-width: 0px; }
+  .md\:overflow-y-auto { overflow-y: auto; }
+  .md\:grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+}
+
 @media (min-width: 1024px) {
-  .lg\:text-left { text-align: left; }
-  .lg\:items-start { align-items: flex-start; }
-  .lg\:justify-start { justify-content: flex-start; }
+  .lg\:grid-cols-\[1\.05fr_0\.95fr\] { display: grid; grid-template-columns: 1.05fr 0.95fr; }
+  .lg\:grid-cols-\[1fr_380px\] { display: grid; grid-template-columns: 1fr 380px; }
+  .lg\:grid-cols-\[360px_1fr\] { display: grid; grid-template-columns: 360px 1fr; }
+  .lg\:grid { display: grid; }
+  .lg\:order-last { order: 9999; }
+  .lg\:col-span-4 { grid-column: span 4 / span 4; }
+  .lg\:col-span-8 { grid-column: span 8 / span 8; }
+  .lg\:col-span-12 { grid-column: span 12 / span 12; }
+  .lg\:sticky { position: sticky; }
+  .lg\:top-20 { top: 5rem; }
 }

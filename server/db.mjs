@@ -549,6 +549,7 @@ class LocalStore {
         prompt: q.prompt,
         options: q.options,
         correctIndex: q.correctIndex,
+        correctIndices: Array.isArray(q.correctIndices) && q.correctIndices.length > 0 ? q.correctIndices : [q.correctIndex],
         explanation: q.explanation || '',
         hints: q.hints || [],
         timeLimit: q.timeLimit || 20,
@@ -889,9 +890,10 @@ class LocalStore {
     let correctCount = 0;
     const review = quiz.questions.map((q, idx) => {
       const chosen = Number(submitted[idx]);
-      const isCorrect = Number.isInteger(chosen) && chosen === q.correctIndex;
+      const allowed = Array.isArray(q.correctIndices) && q.correctIndices.length > 0 ? q.correctIndices : [q.correctIndex];
+      const isCorrect = Number.isInteger(chosen) && allowed.includes(chosen);
       if (isCorrect) correctCount += 1;
-      return { questionId: q.id, chosen: Number.isInteger(chosen) ? chosen : null, correctIndex: q.correctIndex, isCorrect };
+      return { questionId: q.id, chosen: Number.isInteger(chosen) ? chosen : null, correctIndex: q.correctIndex, correctIndices: allowed, isCorrect };
     });
     const totalQuestions = quiz.questions.length;
     const score = Math.round((correctCount / totalQuestions) * 100);

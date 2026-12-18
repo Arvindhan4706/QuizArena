@@ -6,6 +6,8 @@
  * Eliminated players cannot answer further questions.
  * Last surviving player or top score among survivors wins!
  */
+import { isCorrectAnswer } from '../schemas.mjs';
+
 export class SurvivalArenaEngine {
   constructor(room) {
     this.room = room;
@@ -39,7 +41,7 @@ export class SurvivalArenaEngine {
       };
     }
 
-    const isCorrect = answerIndex === question.correctIndex;
+    const isCorrect = isCorrectAnswer(question, answerIndex);
     if (!isCorrect) {
       player.lives = Math.max(0, player.lives - 1);
       if (player.lives === 0) {

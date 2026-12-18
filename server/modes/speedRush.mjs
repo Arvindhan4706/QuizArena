@@ -4,6 +4,8 @@
  * Correct answers earn 100 base points + up to 50 speed bonus.
  * Hints deduct 25 points.
  */
+import { isCorrectAnswer } from '../schemas.mjs';
+
 export class SpeedRushEngine {
   constructor(room) {
     this.room = room;
@@ -21,7 +23,7 @@ export class SpeedRushEngine {
   }
 
   scoreAnswer(player, answerIndex, question, elapsedRatio) {
-    const isCorrect = answerIndex === question.correctIndex;
+    const isCorrect = isCorrectAnswer(question, answerIndex);
     if (!isCorrect) {
       return {
         isCorrect: false,

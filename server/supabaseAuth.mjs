@@ -228,6 +228,11 @@ export async function resolveRequestAuth(req, res = null, { localStore, isSecure
         diag.failureStage = 'MAPPING_NOT_FOUND';
       }
 
+      if (!appUserId && sbUser.email && localStore?.findUserByEmail) {
+        const byEmail = localStore.findUserByEmail(sbUser.email);
+        if (byEmail) appUserId = byEmail.id;
+      }
+
       if (appUserId && localStore) {
         let user = localStore.findUserById(appUserId);
         if (!user) {
@@ -243,22 +248,19 @@ export async function resolveRequestAuth(req, res = null, { localStore, isSecure
         if (user) {
           diag.finalAuthenticationResult = 'authenticated';
           diag.failureStage = 'NONE';
-          console.log(JSON.stringify(diag));
           return { user, token: accessToken || null, refreshedCookies, source: 'supabase' };
         }
       }
     }
   }
 
-  if ((!isSupabaseAuthConfigured() || (!accessToken && !refreshToken)) && typeof legacyResolver === 'function') {
+  if (typeof legacyResolver === 'function') {
     const legacy = legacyResolver(req);
     if (legacy?.user) {
       diag.fallbackUsed = true;
       diag.finalAuthenticationResult = 'authenticated';
-      console.log(JSON.stringify(diag));
       return { user: legacy.user, token: legacy.token || null, refreshedCookies: null, source: 'legacy' };
     }
   }
-  console.log(JSON.stringify(diag));
   return null;
 }

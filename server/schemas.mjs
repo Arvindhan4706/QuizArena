@@ -23,9 +23,29 @@ export const questionSchema = z.object({
   timeLimit: z.number().int().min(5).max(120),
   mediaType: z.enum(['none', 'image', 'audio', 'video']).optional().default('none'),
   mediaUrl: z.string().max(1500000).optional(),
-}).refine((q) => q.correctIndex < q.options.length, {
-  message: 'The correct choice must be one of the available options.',
+}).refine((q) => {
+  if (q.correctIndex >= q.options.length) return false;
+  if (Array.isArray(q.correctIndices) && q.correctIndices.some((i) => i < 0 || i >= q.options.length)) return false;
+  return true;
+}, {
+  message: 'All correct choices must reference available options.',
 });
+
+export function getCorrectIndices(question) {
+  const len = Array.isArray(question?.options) ? question.options.length : 10;
+  if (Array.isArray(question?.correctIndices) && question.correctIndices.length > 0) {
+    const valid = [...new Set(question.correctIndices.filter((i) => Number.isInteger(i) && i >= 0 && i < len))];
+    if (valid.length > 0) return valid.sort((a, b) => a - b);
+  }
+  const idx = Number.isInteger(question?.correctIndex) && question.correctIndex >= 0 && question.correctIndex < len
+    ? question.correctIndex
+    : 0;
+  return [idx];
+}
+
+export function isCorrectAnswer(question, answerIndex) {
+  return Number.isInteger(answerIndex) && getCorrectIndices(question).includes(answerIndex);
+}
 
 export const createRoomSchema = z.object({
   quizId: z.string().min(1).optional(),

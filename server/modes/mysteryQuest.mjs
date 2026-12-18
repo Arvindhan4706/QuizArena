@@ -5,6 +5,8 @@
  * Each progressive clue requested deducts 35 points from the available pool.
  * Quick solves without clues earn maximum bounty.
  */
+import { isCorrectAnswer } from '../schemas.mjs';
+
 export class MysteryQuestEngine {
   constructor(room) {
     this.room = room;
@@ -44,7 +46,7 @@ export class MysteryQuestEngine {
   }
 
   scoreAnswer(player, answerIndex, question, elapsedRatio) {
-    const isCorrect = answerIndex === question.correctIndex;
+    const isCorrect = isCorrectAnswer(question, answerIndex);
     if (!isCorrect) {
       return {
         isCorrect: false,

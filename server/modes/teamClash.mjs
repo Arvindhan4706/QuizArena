@@ -4,6 +4,8 @@
  * Individual answers add points to their team's aggregate score.
  * Live scoreboard displays both Team standings and Individual MVP rankings.
  */
+import { isCorrectAnswer } from '../schemas.mjs';
+
 export class TeamClashEngine {
   constructor(room) {
     this.room = room;
@@ -32,7 +34,7 @@ export class TeamClashEngine {
   }
 
   scoreAnswer(player, answerIndex, question, elapsedRatio) {
-    const isCorrect = answerIndex === question.correctIndex;
+    const isCorrect = isCorrectAnswer(question, answerIndex);
     if (!isCorrect) {
       return {
         isCorrect: false,

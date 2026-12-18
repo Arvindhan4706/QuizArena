@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { getCorrectIndices } from './schemas.mjs';
 import { SpeedRushEngine } from './modes/speedRush.mjs';
 import { MysteryQuestEngine } from './modes/mysteryQuest.mjs';
 import { SurvivalArenaEngine } from './modes/survivalArena.mjs';
@@ -191,7 +192,8 @@ export class RoomManager {
         : {}),
       // Answers and explanations are strictly withheld until revealed in results
       ...(revealed ? {
-        correctIndex: question.correctIndex,
+        correctIndex: getCorrectIndices(question)[0],
+        correctIndices: getCorrectIndices(question),
         explanation: question.explanation || '',
       } : {}),
     };
@@ -218,7 +220,8 @@ export class RoomManager {
         text: question.options[canonicalIdx],
       })),
       ...(revealed ? {
-        correctIndex: order.indexOf(question.correctIndex),
+        correctIndex: order.indexOf(getCorrectIndices(question)[0]),
+        correctIndices: getCorrectIndices(question).map((ci) => order.indexOf(ci)).filter((idx) => idx >= 0),
         explanation: question.explanation || '',
       } : {}),
       ...(own ? {

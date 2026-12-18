@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getCorrectIndices, isCorrectAnswer } from './schemas.mjs';
 import { setupSocketEngine } from './engine.mjs';
 import { SpeedRushEngine } from './modes/speedRush.mjs';
 import { MysteryQuestEngine } from './modes/mysteryQuest.mjs';
@@ -328,7 +329,7 @@ function scheduleServerlessBotsIfNeeded(room) {
       const delayMs = Math.floor(1500 + Math.random() * 3500);
       const isSmart = Math.random() < 0.8;
       const answerIndex = isSmart
-        ? question.correctIndex
+        ? getCorrectIndices(question)[0]
         : Math.floor(Math.random() * question.options.length);
       nextScheduled.push({
         botId: bot.id,
@@ -359,11 +360,11 @@ function advanceRoomClock(room, roomManager) {
       const remainingMs = Math.max(0, (room.deadlineAt || sched.fireAt) - sched.fireAt);
       const elapsedRatio = Math.max(0, Math.min(1, remainingMs / totalDuration));
 
-      let scoreResult = { isCorrect: sched.answerIndex === question.correctIndex, points: 0 };
+      let scoreResult = { isCorrect: isCorrectAnswer(question, sched.answerIndex), points: 0 };
       if (room.engine && typeof room.engine.scoreAnswer === 'function') {
         scoreResult = room.engine.scoreAnswer(bot, sched.answerIndex, question, elapsedRatio);
       } else {
-        const isCorrect = sched.answerIndex === question.correctIndex;
+        const isCorrect = isCorrectAnswer(question, sched.answerIndex);
         const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
         bot.score += pts;
         scoreResult = { isCorrect, points: pts };

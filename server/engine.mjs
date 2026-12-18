@@ -12,6 +12,8 @@ import {
   podiumControlSchema,
   playerActivitySchema,
   cheatActionSchema,
+  getCorrectIndices,
+  isCorrectAnswer,
 } from './schemas.mjs';
 import { resolveSessionUser, verifyHostQuizOwnership } from './quizStore.mjs';
 import { resolveRequestAuth } from './supabaseAuth.mjs';
@@ -26,8 +28,85 @@ import {
 } from './antiCheat.mjs';
 import { logger } from './logger.mjs';
 
+let sharedRoomManager = null;
+
+function recordCheatAlertInternal(roomManager, room, player, actType, sourceSocket = null) {
+  if (!room || !player || room.status !== 'active') {
+    return { ok: true, ignored: true };
+  }
+  const dedupeKey = `${player.id}:${actType}`;
+  const now = Date.now();
+  if (!(room.lastCheatByPlayer instanceof Map)) room.lastCheatByPlayer = new Map();
+  const prevTs = room.lastCheatByPlayer.get(dedupeKey) || 0;
+  if (now - prevTs < 1500) {
+    return { ok: true, deduped: true };
+  }
+  room.lastCheatByPlayer.set(dedupeKey, now);
+
+  const labelMap = {
+    tab_switch: 'Browser tab switched',
+    background: 'Application moved to background',
+    window_blur: 'Window lost focus',
+    fullscreen_exit: 'Exited fullscreen mode',
+    focus_repeat: 'Repeated focus changes detected',
+  };
+  const prevViolations = player.violationCount || 0;
+  player.violationCount = prevViolations + 1;
+
+  const alert = {
+    id: randomUUID(),
+    playerId: player.id,
+    playerName: player.nickname,
+    avatar: player.avatar,
+    roomCode: room.code,
+    activityType: actType,
+    activityLabel: labelMap[actType] || actType,
+    questionNumber: (room.questionIndex || 0) + 1,
+    timestamp: new Date(now).toISOString(),
+    previousViolations: prevViolations,
+    totalViolations: player.violationCount,
+    status: player.disconnected ? 'Disconnected' : 'Suspicious activity detected',
+    dismissed: false,
+    warned: false,
+  };
+  if (!Array.isArray(room.cheatAlerts)) room.cheatAlerts = [];
+  room.cheatAlerts.unshift(alert);
+  if (room.cheatAlerts.length > 100) room.cheatAlerts.length = 100;
+
+  recordSecurityEvent(room, `browser_${actType}`, {
+    roomCode: room.code,
+    mode: room.mode,
+    actorId: player.id,
+    socketId: sourceSocket?.id || null,
+    questionNumber: alert.questionNumber,
+  });
+
+  if (room.hostSocketId && roomManager.io?.sockets?.sockets) {
+    const hostSocket = roomManager.io.sockets.sockets.get(room.hostSocketId);
+    if (hostSocket) hostSocket.emit('host:cheat_alert', alert);
+  }
+  roomManager.broadcast(room, false);
+  return { ok: true, alertId: alert.id };
+}
+
+export function reportPlayerActivityBeacon({ code, playerToken, participantId, activityType }) {
+  if (!sharedRoomManager) return { ok: false, ignored: true };
+  const parsed = playerActivitySchema.safeParse({ code, activityType });
+  if (!parsed.success) return { ok: false, error: 'Invalid activity event.' };
+  const room = sharedRoomManager.getRoom(parsed.data.code);
+  if (!room) return { ok: false, error: 'Room not found.' };
+  let player = null;
+  for (const p of room.players.values()) {
+    if (playerToken && p.token === playerToken) { player = p; break; }
+    if (!playerToken && participantId && p.id === participantId) { player = p; break; }
+  }
+  if (!player) return { ok: false, error: 'Unauthorized activity report.' };
+  return recordCheatAlertInternal(sharedRoomManager, room, player, parsed.data.activityType, null);
+}
+
 export function setupSocketEngine(io) {
   const roomManager = new RoomManager(io);
+  sharedRoomManager = roomManager;
   roomManager.restoreCheckpoints();
   const connJoinLimiter = new RateLimiter(60000, process.env.NODE_ENV === 'production' ? 600 : 12000);
   const socketActionLimiter = new RateLimiter(60000, process.env.NODE_ENV === 'production' ? 120 : 2000);
@@ -63,6 +142,35 @@ export function setupSocketEngine(io) {
     return player && player.socketId === socket.id ? player : null;
   }
 
+  async function resolveSocketAuthUser(socket, sessionToken = null) {
+    const legacy = resolveSessionUser(sessionToken, socket.handshake.headers?.cookie);
+    if (legacy) return legacy;
+    if (!sessionToken && socket.data?._httpSessionUser) return socket.data._httpSessionUser;
+    try {
+      const hdrs = { ...(socket.handshake?.headers || {}) };
+      if (sessionToken && typeof sessionToken === 'string' && sessionToken.includes('.')) {
+        hdrs.authorization = `Bearer ${sessionToken.trim()}`;
+      }
+      const resolved = await resolveRequestAuth(
+        { headers: hdrs },
+        null,
+        { localStore, isSecure: false }
+      );
+      if (resolved?.user) {
+        const mapped = {
+          id: resolved.user.id,
+          email: resolved.user.email,
+          name: resolved.user.name,
+          role: resolved.user.role || 'user',
+          avatar: resolved.user.avatar || 'kaelen',
+        };
+        socket.data._httpSessionUser = mapped;
+        return mapped;
+      }
+    } catch {}
+    return null;
+  }
+
   io.on('connection', (socket) => {
     const socketIp = socket.handshake.address || socket.id;
 
@@ -80,7 +188,7 @@ export function setupSocketEngine(io) {
 
       try {
         const quizId = parsed.data.quizId || parsed.data.quiz?.id;
-        const user = resolveSessionUser(parsed.data.sessionToken, socket.handshake.headers?.cookie) || socket.data?._httpSessionUser || null;
+        const user = await resolveSocketAuthUser(socket, parsed.data.sessionToken);
 
         let authoritativeQuiz = null;
 
@@ -145,12 +253,15 @@ export function setupSocketEngine(io) {
     });
 
     // 2. Host Reconnect
-    socket.on('host:reconnect', (raw, ack) => {
+    socket.on('host:reconnect', async (raw, ack) => {
       const code = String(raw?.code || '').trim().toUpperCase();
       const token = String(raw?.token || '');
       const room = roomManager.getRoom(code);
+      const user = await resolveSocketAuthUser(socket, raw?.sessionToken);
+      const tokenMatch = Boolean(room && token && token === room.hostToken);
+      const ownerMatch = Boolean(room && room.hostUserId && user?.id && room.hostUserId === user.id);
 
-      if (!room || !token || token !== room.hostToken) {
+      if (!room || (!tokenMatch && !ownerMatch)) {
         return fail(ack, 'This host session has expired or is invalid.');
       }
 
@@ -218,7 +329,7 @@ export function setupSocketEngine(io) {
         return fail(ack, 'Room not found. Check the room code and try again.');
       }
 
-      const sessionUser = resolveSessionUser(undefined, socket.handshake.headers?.cookie);
+      const sessionUser = await resolveSocketAuthUser(socket, null);
       if (sessionUser?.id && room.kickedIds?.has(sessionUser.id)) {
         return fail(ack, 'You were removed from this room by the host.');
       }
@@ -520,11 +631,11 @@ export function setupSocketEngine(io) {
       const elapsedRatio = Math.max(0, remainingMs / totalDuration);
 
       // Score via mode engine (canonical question index)
-      let scoreResult = { isCorrect: index === question.correctIndex, points: 0 };
+      let scoreResult = { isCorrect: isCorrectAnswer(question, index), points: 0 };
       if (room.engine && typeof room.engine.scoreAnswer === 'function') {
         scoreResult = room.engine.scoreAnswer(player, index, question, elapsedRatio);
       } else {
-        const isCorrect = index === question.correctIndex;
+        const isCorrect = isCorrectAnswer(question, index);
         const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
         player.score += pts;
         scoreResult = { isCorrect, points: pts };
@@ -769,7 +880,13 @@ export function setupSocketEngine(io) {
     socket.on('host:reveal', (raw, ack) => {
       const room = roomManager.getRoom(raw?.code);
       if (!room || !isAuthorizedHost(socket, room)) return fail(ack, 'Only the host can reveal the answer.');
-      if (room.status !== 'active' && room.status !== 'question') return fail(ack, 'No active question to reveal.');
+      if (room.status === 'results') {
+        if (typeof ack === 'function') ack({ ok: true, alreadyRevealed: true });
+        return;
+      }
+      if (room.status !== 'active' && room.status !== 'question' && room.status !== 'paused') {
+        return fail(ack, 'No active question to reveal.');
+      }
       roomManager.lockQuestion(room);
       if (typeof ack === 'function') ack({ ok: true });
     });
@@ -849,60 +966,8 @@ export function setupSocketEngine(io) {
       const room = roomManager.getRoom(parsed.data.code);
       const player = room && getAuthorizedPlayer(socket, room);
       if (!room || !player) return fail(ack, 'Unauthorized activity report.');
-      if (room.status !== 'active') {
-        if (typeof ack === 'function') ack({ ok: true, ignored: true });
-        return;
-      }
-
-      const actType = parsed.data.activityType;
-      const dedupeKey = `${player.id}:${actType}`;
-      const now = Date.now();
-      if (!(room.lastCheatByPlayer instanceof Map)) room.lastCheatByPlayer = new Map();
-      const prevTs = room.lastCheatByPlayer.get(dedupeKey) || 0;
-      if (now - prevTs < 1500) {
-        if (typeof ack === 'function') ack({ ok: true, deduped: true });
-        return;
-      }
-      room.lastCheatByPlayer.set(dedupeKey, now);
-
-      const labelMap = {
-        tab_switch: 'Browser tab switched',
-        background: 'Application moved to background',
-        window_blur: 'Window lost focus',
-        fullscreen_exit: 'Exited fullscreen mode',
-        focus_repeat: 'Repeated focus changes detected',
-      };
-      const prevViolations = player.violationCount || 0;
-      player.violationCount = prevViolations + 1;
-
-      const alert = {
-        id: randomUUID(),
-        playerId: player.id,
-        playerName: player.nickname,
-        avatar: player.avatar,
-        roomCode: room.code,
-        activityType: actType,
-        activityLabel: labelMap[actType] || actType,
-        questionNumber: (room.questionIndex || 0) + 1,
-        timestamp: new Date(now).toISOString(),
-        previousViolations: prevViolations,
-        totalViolations: player.violationCount,
-        status: player.disconnected ? 'Disconnected' : 'Suspicious activity detected',
-        dismissed: false,
-        warned: false,
-      };
-      if (!Array.isArray(room.cheatAlerts)) room.cheatAlerts = [];
-      room.cheatAlerts.unshift(alert);
-      if (room.cheatAlerts.length > 100) room.cheatAlerts.length = 100;
-
-      logSuspicious(`browser_${actType}`, socket, { playerId: player.id, questionNumber: alert.questionNumber }, room);
-
-      if (room.hostSocketId) {
-        const hostSocket = io.sockets.sockets.get(room.hostSocketId);
-        if (hostSocket) hostSocket.emit('host:cheat_alert', alert);
-      }
-      if (typeof ack === 'function') ack({ ok: true, alertId: alert.id });
-      roomManager.broadcast(room, false);
+      const res = recordCheatAlertInternal(roomManager, room, player, parsed.data.activityType, socket);
+      if (typeof ack === 'function') ack(res);
     });
 
     // Host Anti-Cheat Action (Dismiss / Warn / Remove)
@@ -1209,7 +1274,7 @@ export function setupSocketEngine(io) {
       if (type === 'fifty_fifty') {
         const wrongIndices = question.options
           .map((_, idx) => idx)
-          .filter((idx) => idx !== question.correctIndex);
+          .filter((idx) => !getCorrectIndices(question).includes(idx));
         if (wrongIndices.length < 2) {
           return fail(ack, 'Not enough options for 50/50 on this question.');
         }
@@ -1301,21 +1366,21 @@ function simulateBotAnswers(room, io, roomManager) {
       // Check room still exists, is active, and on same question
       if (!roomManager.getRoom(room.code) || room.status !== 'active' || room.questionIndex !== questionIdx || room.answers[bot.id]) return;
 
-      // Realistic accuracy: 80% chance of picking correctIndex, 20% random choice
+      // Realistic accuracy: 80% chance of picking a correct answer, 20% random choice
       const isSmart = Math.random() < 0.8;
       const answerIndex = isSmart
-        ? question.correctIndex
+        ? getCorrectIndices(question)[0]
         : Math.floor(Math.random() * question.options.length);
 
       const totalDuration = question.timeLimit * 1000;
       const remainingMs = Math.max(0, (room.deadlineAt || 0) - Date.now());
       const elapsedRatio = Math.max(0, remainingMs / totalDuration);
 
-      let scoreResult = { isCorrect: answerIndex === question.correctIndex, points: 0 };
+      let scoreResult = { isCorrect: isCorrectAnswer(question, answerIndex), points: 0 };
       if (room.engine && typeof room.engine.scoreAnswer === 'function') {
         scoreResult = room.engine.scoreAnswer(bot, answerIndex, question, elapsedRatio);
       } else {
-        const isCorrect = answerIndex === question.correctIndex;
+        const isCorrect = isCorrectAnswer(question, answerIndex);
         const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
         bot.score += pts;
         scoreResult = { isCorrect, points: pts };

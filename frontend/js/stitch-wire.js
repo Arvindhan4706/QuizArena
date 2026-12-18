@@ -6,15 +6,47 @@
 (function () {
   'use strict';
 
+  const AVATAR_GALLERY = [
+    { id: 'kaelen', label: 'Kaelen', src: '/images/stitch/avatars/kaelen.jpg' },
+    { id: 'ananya', label: 'Ananya', src: '/images/stitch/avatars/ananya.jpg' },
+    { id: 'dev', label: 'Dev', src: '/images/stitch/avatars/dev.jpg' },
+    { id: 'freya', label: 'Freya', src: '/images/stitch/avatars/freya.jpg' },
+    { id: 'mateo', label: 'Mateo', src: '/images/stitch/avatars/mateo.jpg' },
+    { id: 'sora', label: 'Sora', src: '/images/stitch/avatars/sora.jpg' },
+    { id: 'jules', label: 'Jules', src: '/images/stitch/avatars/jules.jpg' },
+    { id: 'ren', label: 'Ren', src: '/images/stitch/avatars/ren.jpg' },
+    { id: 'valeria', label: 'Valeria', src: '/images/stitch/avatars/valeria.jpg' },
+    { id: 'aurelius', label: 'Aurelius', src: '/images/stitch/avatars/aurelius.jpg' },
+    { id: 'dr-evelyn', label: 'Dr. Evelyn', src: '/images/stitch/avatars/dr-evelyn.jpg' },
+    { id: 'tariq', label: 'Tariq', src: '/images/stitch/avatars/tariq.svg' },
+  ];
+
   const AVATAR_FILE_MAP = {
     kaelen: '/images/stitch/avatars/kaelen.jpg',
-    fox: '/images/stitch/avatars/fox.jpg',
-    astro: '/images/stitch/avatars/astro.jpg',
-    robot: '/images/stitch/avatars/robot.jpg',
-    cat: '/images/stitch/avatars/cat.jpg',
-    dino: '/images/stitch/avatars/panda.jpg',
-    crown: '/images/stitch/avatars/owl.jpg',
+    ananya: '/images/stitch/avatars/ananya.jpg',
+    dev: '/images/stitch/avatars/dev.jpg',
+    freya: '/images/stitch/avatars/freya.jpg',
+    mateo: '/images/stitch/avatars/mateo.jpg',
+    sora: '/images/stitch/avatars/sora.jpg',
+    jules: '/images/stitch/avatars/jules.jpg',
+    ren: '/images/stitch/avatars/ren.jpg',
+    valeria: '/images/stitch/avatars/valeria.jpg',
+    aurelius: '/images/stitch/avatars/aurelius.jpg',
     'dr-evelyn': '/images/stitch/avatars/dr-evelyn.jpg',
+    tariq: '/images/stitch/avatars/tariq.svg',
+    fox: '/images/stitch/avatars/kaelen.jpg',
+    panda: '/images/stitch/avatars/ananya.jpg',
+    frog: '/images/stitch/avatars/dev.jpg',
+    lion: '/images/stitch/avatars/aurelius.jpg',
+    tiger: '/images/stitch/avatars/mateo.jpg',
+    octo: '/images/stitch/avatars/sora.jpg',
+    uni: '/images/stitch/avatars/freya.jpg',
+    peng: '/images/stitch/avatars/jules.jpg',
+    astro: '/images/stitch/avatars/ren.jpg',
+    robot: '/images/stitch/avatars/valeria.jpg',
+    cat: '/images/stitch/avatars/sora.jpg',
+    dino: '/images/stitch/avatars/dev.jpg',
+    crown: '/images/stitch/avatars/aurelius.jpg',
   };
 
   const MODE_META = {
@@ -40,7 +72,12 @@
   }
 
   function getAvatarUrl(key) {
-    return AVATAR_FILE_MAP[key] || '/images/stitch/avatars/kaelen.jpg';
+    if (!key) return '/images/stitch/avatars/kaelen.jpg';
+    const clean = String(key).trim();
+    if (/^(\/|https?:\/\/|data:image\/)/i.test(clean)) return clean;
+    if (AVATAR_FILE_MAP[clean]) return AVATAR_FILE_MAP[clean];
+    const hash = Array.from(clean).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    return AVATAR_GALLERY[hash % AVATAR_GALLERY.length].src;
   }
 
   async function apiJson(url, opts = {}) {
@@ -115,9 +152,15 @@
     }, 3800);
   }
 
-  function waitForSocketIo(timeoutMs = 5000) {
+  function waitForSocketIo(timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
       if (typeof window.io === 'function') return resolve(window.io);
+      if (!document.querySelector('script[src*="/socket.io/socket.io.js"]')) {
+        const s = document.createElement('script');
+        s.src = '/socket.io/socket.io.js';
+        s.async = true;
+        document.head.appendChild(s);
+      }
       const start = Date.now();
       const iv = setInterval(() => {
         if (typeof window.io === 'function') {
@@ -125,17 +168,18 @@
           resolve(window.io);
         } else if (Date.now() - start > timeoutMs) {
           clearInterval(iv);
-          reject(new Error('Realtime connection client failed to load.'));
+          reject(new Error('Realtime connection failed to load. Please refresh and try again.'));
         }
-      }, 60);
+      }, 50);
     });
   }
 
   async function connectSocket() {
     const ioFn = await waitForSocketIo();
-    if (window.__andzeeSocket && window.__andzeeSocket.connected) {
+    if (window.__andzeeSocket?.connected) {
       return window.__andzeeSocket;
     }
+    try { window.__andzeeSocket?.disconnect?.(); } catch {}
     const socket = ioFn({
       withCredentials: true,
       transports: ['websocket', 'polling'],
@@ -144,13 +188,17 @@
     window.__andzeeSocket = socket;
     return await new Promise((resolve, reject) => {
       if (socket.connected) return resolve(socket);
-      const timer = setTimeout(() => reject(new Error('Timed out connecting to game server.')), 8000);
+      const timer = setTimeout(() => {
+        try { socket.disconnect(); } catch {}
+        reject(new Error('Timed out connecting to game server.'));
+      }, 8000);
       socket.once('connect', () => {
         clearTimeout(timer);
         resolve(socket);
       });
       socket.once('connect_error', (err) => {
         clearTimeout(timer);
+        try { socket.disconnect(); } catch {}
         reject(new Error(err?.message || 'Could not connect to game server.'));
       });
     });
@@ -230,35 +278,78 @@
   }
 
   let audioCtx = null;
-  function playTone(kind) {
+  let masterGain = null;
+  let lobbyTimer = null;
+  let lobbyStep = 0;
+  let questionTimer = null;
+  let questionStep = 0;
+
+  function ensureAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) {
+      audioCtx = new Ctx();
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12;
+      comp.ratio.value = 6;
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.98;
+      masterGain.connect(comp);
+      comp.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function getAudioPrefs() {
     try {
       const raw = sessionStorage.getItem('andzee_settings');
-      const prefs = raw ? JSON.parse(raw) : { sfx: 80 };
+      const parsed = raw ? JSON.parse(raw) : {};
+      return { sfx: parsed.sfx ?? 100, music: parsed.music ?? 85 };
+    } catch {
+      return { sfx: 100, music: 85 };
+    }
+  }
+
+  function toneAt(freq, start, dur, type = 'triangle', vol = 0.24, glideTo = null) {
+    const ctx = ensureAudio();
+    if (!ctx || !masterGain || !freq) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, start + dur);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(vol, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+  }
+
+  function playTone(kind) {
+    try {
+      const prefs = getAudioPrefs();
       if (prefs.sfx === 0) return;
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      const vol = Math.min(0.14, ((prefs.sfx ?? 80) / 100) * 0.12);
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const mult = Math.max(0.3, (prefs.sfx ?? 100) / 100);
       const seq = {
-        pop: [[520, 0.06]],
-        lock: [[440, 0.06], [660, 0.08]],
-        correct: [[523, 0.07], [659, 0.08], [784, 0.14]],
-        wrong: [[300, 0.09], [220, 0.16]],
-        podium: [[523, 0.08], [659, 0.08], [784, 0.09], [1046, 0.22]],
-      }[kind] || [[480, 0.06]];
-      let t = audioCtx.currentTime;
-      seq.forEach(([freq, dur]) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(vol, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(t);
-        osc.stop(t + dur);
+        pop: [[540, 0.07, 0.24, 'triangle']],
+        join: [[523.25, 0.08, 0.28, 'triangle'], [783.99, 0.09, 0.3, 'triangle'], [1046.5, 0.14, 0.28, 'triangle']],
+        leave: [[587.33, 0.08, 0.24, 'triangle'], [440, 0.09, 0.24, 'triangle'], [329.63, 0.16, 0.22, 'triangle']],
+        next: [[523.25, 0.08, 0.26, 'square'], [659.25, 0.08, 0.26, 'square'], [783.99, 0.14, 0.28, 'triangle']],
+        tick: [[1050, 0.04, 0.16, 'square']],
+        urgentTick: [[1320, 0.045, 0.24, 'square'], [980, 0.045, 0.2, 'square']],
+        lock: [[440, 0.07, 0.26, 'triangle'], [659.25, 0.1, 0.3, 'triangle']],
+        correct: [[523.25, 0.08, 0.3, 'triangle'], [659.25, 0.09, 0.3, 'triangle'], [783.99, 0.1, 0.32, 'triangle'], [1046.5, 0.22, 0.34, 'triangle']],
+        wrong: [[340, 0.14, 0.26, 'sawtooth'], [220, 0.26, 0.28, 'sawtooth']],
+        podium: [[392, 0.1, 0.28, 'triangle'], [523.25, 0.1, 0.3, 'triangle'], [659.25, 0.12, 0.32, 'triangle'], [783.99, 0.14, 0.34, 'triangle'], [1046.5, 0.32, 0.36, 'triangle']],
+      }[kind] || [[480, 0.07, 0.22, 'triangle']];
+      let t = ctx.currentTime + 0.01;
+      seq.forEach(([freq, dur, v, wave]) => {
+        toneAt(freq, t, dur, wave || 'triangle', v * mult);
         t += dur * 0.85;
       });
     } catch {
@@ -266,61 +357,106 @@
     }
   }
 
-  async function hydrateTopbar() {
-    const profileBtn = qs('header button[aria-label="User profile"], header button:has(img[alt*="User profile"])');
-    const me = await getMe(false).catch(() => ({ user: null }));
-    const user = me?.user;
+  const NOTES = {
+    C3: 130.81, F3: 174.61, G3: 196.0, A3: 220.0,
+    C4: 261.63, D4: 293.66, E4: 329.63, G4: 392.0, A4: 440.0,
+    C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0,
+  };
+  const LOBBY_MELODY = [
+    'E5', null, 'G5', 'E5', 'D5', null, 'C5', null, 'D5', 'E5', null, 'G4', 'A4', null, 'C5', null,
+    'E5', null, 'G5', 'A5', 'G5', null, 'E5', null, 'D5', 'C5', null, 'D5', 'E5', null, null, null,
+  ];
+  const LOBBY_BASS = ['C3', 'C3', 'A3', 'A3', 'F3', 'F3', 'G3', 'G3'];
+  const Q_GROOVE = ['C4', 'G4', 'A4', 'G4', 'C4', 'E4', 'G4', 'E4'];
 
-    if (profileBtn) {
-      const nameEl = qs('[data-user-name]', profileBtn) || qs('span', profileBtn);
-      const xpEl = qs('[data-user-xp]', profileBtn);
-      const img = qs('img', profileBtn);
-      if (user) {
-        if (nameEl) nameEl.textContent = user.name || user.nickname || 'Player';
-        if (xpEl) xpEl.textContent = `${Number(user.totalPoints || user.xp || 0).toLocaleString()} XP`;
-        if (img && user.avatar) img.src = getAvatarUrl(user.avatar);
-        profileBtn.title = `Signed in as ${user.name || 'Player'}`;
-        profileBtn.addEventListener('click', () => {
-          window.location.href = '/profile';
-        });
-      } else {
-        if (nameEl) nameEl.textContent = 'Sign In';
-        if (xpEl) xpEl.textContent = '0 XP';
-        profileBtn.title = 'Sign in to Andzee';
-        profileBtn.addEventListener('click', () => {
-          window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-        });
+  const lobbyMusic = {
+    isPlaying() { return lobbyTimer !== null; },
+    start() {
+      const prefs = getAudioPrefs();
+      if (lobbyTimer !== null || prefs.sfx === 0 || prefs.music === 0) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const gainScale = Math.max(0.35, (prefs.music ?? 85) / 100);
+      lobbyStep = 0;
+      const stepDur = 0.16;
+      let nextTime = ctx.currentTime + 0.04;
+      lobbyTimer = window.setInterval(() => {
+        const p = getAudioPrefs();
+        if (p.sfx === 0 || p.music === 0) { lobbyMusic.stop(); return; }
+        const c = ensureAudio();
+        if (!c || c.state !== 'running') return;
+        while (nextTime < c.currentTime + 0.28) {
+          const m = LOBBY_MELODY[lobbyStep % LOBBY_MELODY.length];
+          if (m) toneAt(NOTES[m], nextTime, 0.14, 'triangle', 0.18 * gainScale);
+          if (lobbyStep % 4 === 0) {
+            const b = LOBBY_BASS[Math.floor(lobbyStep / 4) % LOBBY_BASS.length];
+            toneAt(NOTES[b], nextTime, 0.26, 'sine', 0.24 * gainScale);
+          }
+          lobbyStep += 1;
+          nextTime += stepDur;
+        }
+      }, 90);
+    },
+    stop() {
+      if (lobbyTimer !== null) {
+        window.clearInterval(lobbyTimer);
+        lobbyTimer = null;
       }
-    }
+    },
+  };
 
-    // Upgrade any leftover "#" anchor or quick button links in nav/footer
-    const routeByText = {
-      play: '/join',
-      host: '/host',
-      discover: '/discover',
-      modes: '/modes',
-      studio: '/create',
-      library: '/library',
-      practice: '/practice',
-      settings: '/settings',
-      profile: '/profile',
-      about: '/about',
-      faq: '/faq',
-      privacy: '/privacy',
-      terms: '/terms',
-      'explore quizzes': '/discover',
-      'play as guest': '/join',
-      'sign up': '/register',
-      'sign in': '/login',
-    };
-    qsa('a[href="#"]').forEach((a) => {
-      const t = a.textContent.trim().toLowerCase();
-      if (routeByText[t]) a.href = routeByText[t];
-    });
+  const questionMusic = {
+    isPlaying() { return questionTimer !== null; },
+    start() {
+      const prefs = getAudioPrefs();
+      if (questionTimer !== null || prefs.sfx === 0 || prefs.music === 0) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const gainScale = Math.max(0.35, (prefs.music ?? 85) / 100);
+      questionStep = 0;
+      const stepDur = 0.34;
+      let nextTime = ctx.currentTime + 0.04;
+      questionTimer = window.setInterval(() => {
+        const p = getAudioPrefs();
+        if (p.sfx === 0 || p.music === 0) { questionMusic.stop(); return; }
+        const c = ensureAudio();
+        if (!c || c.state !== 'running') return;
+        while (nextTime < c.currentTime + 0.4) {
+          const n = Q_GROOVE[questionStep % Q_GROOVE.length];
+          if (n) toneAt(NOTES[n], nextTime, 0.22, 'triangle', 0.14 * gainScale);
+          if (questionStep % 2 === 0) toneAt(NOTES.C3, nextTime, 0.24, 'sine', 0.18 * gainScale);
+          questionStep += 1;
+          nextTime += stepDur;
+        }
+      }, 120);
+    },
+    stop() {
+      if (questionTimer !== null) {
+        window.clearInterval(questionTimer);
+        questionTimer = null;
+      }
+    },
+  };
+
+  // Unlock browser AudioContext smoothly on first tap/click
+  document.addEventListener('pointerdown', () => { ensureAudio(); }, { passive: true });
+
+  async function hydrateTopbar() {
+    const mobileBtn = qs('#mobile-nav-btn');
+    const mobileDrawer = qs('#mobile-drawer');
+    if (mobileBtn && mobileDrawer && !mobileBtn.dataset.qaBound) {
+      mobileBtn.dataset.qaBound = '1';
+      mobileBtn.addEventListener('click', () => {
+        const open = !mobileDrawer.classList.contains('hidden');
+        mobileDrawer.classList.toggle('hidden', open);
+        mobileBtn.setAttribute('aria-expanded', String(!open));
+      });
+    }
 
     const exploreBtn = qs('#explore-menu-btn');
     const exploreMenu = qs('#explore-menu');
-    if (exploreBtn && exploreMenu) {
+    if (exploreBtn && exploreMenu && !exploreBtn.dataset.qaBound) {
+      exploreBtn.dataset.qaBound = '1';
       exploreBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const open = !exploreMenu.classList.contains('hidden');
@@ -333,31 +469,51 @@
       });
     }
 
-    const soundBtn = qs('#sound-toggle-btn');
+    const me = await getMe(false).catch(() => ({ user: null }));
+    const user = me?.user;
+
+    const navAuth = qs('#nav-auth-slot');
+    const mobAuth = qs('#mobile-auth-link');
+    if (navAuth) {
+      if (user) {
+        navAuth.href = '/profile';
+        navAuth.innerHTML = `<img src="${escHtml(getAvatarUrl(user.avatar))}" alt="" class="h-7 w-7 rounded-full object-cover ring-2 ring-k-purple/30 shrink-0"/><span class="max-w-[110px] truncate">${escHtml(user.name || user.nickname || 'Player')}</span>`;
+      } else {
+        navAuth.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        navAuth.innerHTML = '<span class="text-k-purple font-extrabold">Sign in</span>';
+      }
+    }
+    if (mobAuth) {
+      if (user) {
+        mobAuth.href = '/profile';
+        mobAuth.textContent = `${user.name || 'Player'} (Profile)`;
+      } else {
+        mobAuth.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        mobAuth.textContent = 'Sign in / Register';
+      }
+    }
+
+    const soundBtn = qs('#audio-toggle-btn') || qs('#sound-toggle-btn');
     if (soundBtn) {
-      const getMuted = () => {
-        try {
-          const s = JSON.parse(sessionStorage.getItem('andzee_settings') || '{}');
-          return s.sfx === 0;
-        } catch {
-          return false;
-        }
-      };
+      const getMuted = () => getAudioPrefs().sfx === 0;
       const syncSoundUi = (muted) => {
         soundBtn.setAttribute('aria-pressed', String(muted));
-        const ic = qs('.material-symbols-outlined', soundBtn);
-        if (ic) ic.textContent = muted ? 'volume_off' : 'volume_up';
+        soundBtn.style.opacity = muted ? '0.45' : '1';
+        soundBtn.title = muted ? 'Unmute audio' : 'Mute audio';
       };
       syncSoundUi(getMuted());
-      soundBtn.addEventListener('click', () => {
-        let s = {};
-        try { s = JSON.parse(sessionStorage.getItem('andzee_settings') || '{}'); } catch {}
-        const nextMuted = s.sfx !== 0;
-        s.sfx = nextMuted ? 0 : 80;
-        sessionStorage.setItem('andzee_settings', JSON.stringify(s));
-        syncSoundUi(nextMuted);
-        if (!nextMuted) playTone('pop');
-      });
+      if (!soundBtn.dataset.qaBound) {
+        soundBtn.dataset.qaBound = '1';
+        soundBtn.addEventListener('click', () => {
+          const s = getAudioPrefs();
+          const nextMuted = s.sfx !== 0;
+          s.sfx = nextMuted ? 0 : 100;
+          sessionStorage.setItem('andzee_settings', JSON.stringify(s));
+          syncSoundUi(nextMuted);
+          if (nextMuted) lobbyMusic.stop();
+          else playTone('pop');
+        });
+      }
     }
   }
 
@@ -441,24 +597,35 @@
     const form = qs('#join-form');
     const codeInput = qs('#join-code') || qs('#game-pin');
     const nickInput = qs('#join-nick') || qs('#nickname');
-    const statusEl = qs('#status-msg');
-    const enterBtn = qs('#enter-btn');
-    const avatarBtns = qsa('#avatar-selector .avatar-pill');
+    const statusEl = qs('#join-error') || qs('#status-msg');
+    const enterBtn = qs('#join-submit-btn') || qs('#enter-btn');
+    const avatarsWrap = qs('#join-avatars');
+    if (avatarsWrap && avatarsWrap.children.length === 0) {
+      avatarsWrap.innerHTML = AVATAR_GALLERY.map((av, i) => `
+        <button type="button" data-avatar="${av.id}" aria-pressed="${i === 0 ? 'true' : 'false'}" title="${escHtml(av.label)}"
+          class="avatar-pill relative h-11 w-11 rounded-full overflow-hidden border-2 cursor-pointer transition ${i === 0 ? 'border-k-purple ring-4 ring-k-purple/30 scale-105' : 'border-black/15 hover:border-k-purple'}">
+          <img src="${escHtml(av.src)}" alt="${escHtml(av.label)}" class="h-full w-full object-cover"/>
+        </button>`).join('');
+    }
+    const avatarBtns = qsa('.avatar-pill', avatarsWrap || document);
     const params = new URLSearchParams(window.location.search);
 
-    let selectedAvatar = 'fox';
+    let selectedAvatar = 'kaelen';
+    const markAvatar = (btn) => {
+      if (!btn) return;
+      avatarBtns.forEach((b) => {
+        b.classList.remove('ring-4', 'ring-k-purple/30', 'border-k-purple', 'scale-105');
+        b.classList.add('border-black/15');
+        b.setAttribute('aria-pressed', 'false');
+      });
+      btn.classList.remove('border-black/15');
+      btn.classList.add('ring-4', 'ring-k-purple/30', 'border-k-purple', 'scale-105');
+      btn.setAttribute('aria-pressed', 'true');
+      selectedAvatar = (btn.dataset.avatar || 'kaelen').slice(0, 20);
+    };
     if (avatarBtns.length > 0) {
-      const markAvatar = (btn) => {
-        avatarBtns.forEach((b) => {
-          b.classList.remove('ring-4', 'ring-secondary', 'bg-secondary-fixed', 'scale-105');
-          b.setAttribute('aria-pressed', 'false');
-        });
-        btn.classList.add('ring-4', 'ring-secondary', 'bg-secondary-fixed', 'scale-105');
-        btn.setAttribute('aria-pressed', 'true');
-        selectedAvatar = (btn.dataset.avatar || 'fox').slice(0, 12);
-      };
       markAvatar(avatarBtns[0]);
-      avatarBtns.forEach((btn) => btn.addEventListener('click', () => markAvatar(btn)));
+      avatarBtns.forEach((btn) => btn.addEventListener('click', () => { playTone('pop'); markAvatar(btn); }));
     }
 
     if (codeInput) {
@@ -471,8 +638,12 @@
     }
 
     const me = await getMe(false).catch(() => ({ user: null }));
-    if (nickInput && !nickInput.value && me?.user) {
-      nickInput.value = (me.user.name || me.user.nickname || '').slice(0, 20);
+    if (me?.user) {
+      if (nickInput && !nickInput.value) nickInput.value = (me.user.name || me.user.nickname || '').slice(0, 20);
+      if (me.user.avatar) {
+        const matchBtn = avatarBtns.find((b) => b.dataset.avatar === me.user.avatar);
+        if (matchBtn) markAvatar(matchBtn);
+      }
     }
 
     const setStatus = (msg, isError = false) => {
@@ -495,7 +666,7 @@
         return;
       }
       if (nickname.length < 2 || nickname.length > 20) {
-        setStatus('Nickname must be 2 to 20 characters.', true);
+        setStatus('Name must be 2 to 20 characters.', true);
         nickInput?.focus();
         return;
       }
@@ -507,7 +678,10 @@
       }
 
       try {
-        await ensureGuestOrUser(nickname, selectedAvatar);
+        const activeUser = await ensureGuestOrUser(nickname, selectedAvatar);
+        if (activeUser && activeUser.avatar !== selectedAvatar) {
+          apiJson('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name: nickname, nickname, avatar: selectedAvatar }) }).catch(() => {});
+        }
         const socket = await connectSocket();
         const res = await emitAck(socket, 'player:join', {
           code,
@@ -517,18 +691,19 @@
         if (!res?.ok) {
           throw new Error(res?.error || 'Could not join room.');
         }
-        sessionStorage.setItem(
-          `qa_player_${code}`,
-          JSON.stringify({
-            code,
-            playerId: res.playerId,
-            token: res.token || res.playerToken,
-            nickname: res.nickname || nickname,
-            avatar: selectedAvatar,
-          })
-        );
-        setStatus('Joined! Entering live arena...');
-        window.location.href = `/room/${code}?role=player`;
+          sessionStorage.setItem(
+            `qa_player_${code}`,
+            JSON.stringify({
+              code,
+              playerId: res.playerId || res.participantId,
+              token: res.token || res.playerToken,
+              nickname: res.nickname || nickname,
+              avatar: selectedAvatar,
+            })
+          );
+          playTone('join');
+          setStatus('Joined! Entering live arena...');
+          window.location.href = `/room/${code}?role=player`;
       } catch (err) {
         setStatus(err.message || 'Could not join room.', true);
         if (enterBtn) {
@@ -544,12 +719,12 @@
     const params = new URLSearchParams(window.location.search);
     const quizListEl = qs('#quiz-list');
     const searchInput = qs('#quiz-search');
-    const modeCards = qsa('#mode-grid [data-mode-card]');
+    const modeCards = qsa('#mode-grid [data-mode], #mode-grid [data-mode-card]');
     const maxPlayerBtns = qsa('#max-players-group button');
-    const launchBtn = qsa('button').find((b) => b.textContent.includes('Launch Live Room PIN'));
+    const launchBtn = qs('#launch-room-btn') || qsa('button').find((b) => /launch live room/i.test(b.textContent));
 
     let quizzes = [];
-    let selectedQuizId = params.get('quizId') || null;
+    let selectedQuizId = params.get('quiz') || params.get('quizId') || null;
     const modeMap = ['speed', 'mystery', 'survival', 'team'];
     let selectedMode = modeMap.includes(params.get('mode')) ? params.get('mode') : 'speed';
     let selectedMaxPlayers = 50;
@@ -564,26 +739,32 @@
     };
 
     function syncHostReview() {
-      const revDisp = qs('[data-rev-display]');
-      const revProg = qs('[data-rev-prog]');
-      const revSb = qs('[data-rev-sb]');
+      const revDisp = qs('#review-display') || qs('[data-rev-display]');
+      const revProg = qs('#review-progression') || qs('[data-rev-prog]');
+      const revSb = qs('#review-smartboard') || qs('[data-rev-sb]');
+      const revQuiz = qs('#launch-quiz-title');
       if (revDisp) revDisp.textContent = DISPLAY_LABELS[selectedDisplayMode] || selectedDisplayMode;
       if (revProg) revProg.textContent = selectedProgMode === 'auto' ? 'Auto Next (5s)' : 'Manual Next';
       if (revSb) {
         revSb.textContent = selectedSmartBoard ? 'ON' : 'OFF';
-        revSb.style.color = selectedSmartBoard ? '#26890C' : '#E21B3C';
+        revSb.style.color = selectedSmartBoard ? '#66bf39' : '#e21b3c';
+      }
+      if (revQuiz && selectedQuizId) {
+        const found = quizzes.find((q) => q.id === selectedQuizId);
+        if (found) revQuiz.textContent = found.title;
       }
     }
 
-    const displayBtns = qsa('#display-mode-group [data-display-mode]');
+    const displayBtns = qsa('[data-display-mode]');
     displayBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedDisplayMode = btn.dataset.displayMode || 'smartboard_only';
         displayBtns.forEach((b) => {
           const on = b === btn;
-          b.classList.toggle('border-[#46178F]', on);
-          b.classList.toggle('bg-[#F4F0FA]', on);
-          b.classList.toggle('border-[#E4E4EA]', !on);
+          b.setAttribute('aria-pressed', String(on));
+          b.classList.toggle('border-k-purple', on);
+          b.classList.toggle('bg-k-lilac/60', on);
+          b.classList.toggle('border-black/10', !on);
           b.classList.toggle('bg-white', !on);
         });
         playTone('pop');
@@ -591,30 +772,36 @@
       });
     });
 
-    const progBtns = qsa('#progression-mode-group [data-prog]');
+    const progBtns = qsa('[data-progression], #progression-mode-group [data-prog]');
     progBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedProgMode = btn.dataset.prog === 'auto' ? 'auto' : 'manual';
+        selectedProgMode = (btn.dataset.progression || btn.dataset.prog) === 'auto' ? 'auto' : 'manual';
         progBtns.forEach((b) => {
           const on = b === btn;
-          b.classList.toggle('bg-[#46178F]', on);
+          b.classList.toggle('bg-k-purple', on);
           b.classList.toggle('text-white', on);
-          b.classList.toggle('text-[#555566]', !on);
+          b.classList.toggle('text-k-ink/60', !on);
         });
         playTone('pop');
         syncHostReview();
       });
     });
 
+    const sbChk = qs('#host-smartboard-chk');
+    if (sbChk) {
+      selectedSmartBoard = Boolean(sbChk.checked);
+      sbChk.addEventListener('change', () => {
+        selectedSmartBoard = Boolean(sbChk.checked);
+        playTone('pop');
+        syncHostReview();
+      });
+    }
     const sbToggleBtn = qs('#host-smartboard-toggle');
     if (sbToggleBtn) {
       sbToggleBtn.addEventListener('click', () => {
         selectedSmartBoard = !selectedSmartBoard;
         sbToggleBtn.setAttribute('aria-pressed', String(selectedSmartBoard));
         sbToggleBtn.textContent = `Smartboard: ${selectedSmartBoard ? 'ON' : 'OFF'}`;
-        sbToggleBtn.className = `cursor-pointer px-3.5 py-2 rounded-xl font-display font-black text-xs border ${
-          selectedSmartBoard ? 'bg-[#DCFCE7] text-[#26890C] border-[#26890C]/30' : 'bg-[#FFF1F2] text-[#E21B3C] border-[#E21B3C]/30'
-        }`;
         playTone('pop');
         syncHostReview();
       });
@@ -624,18 +811,21 @@
     function highlightMode(mode) {
       selectedMode = mode;
       modeCards.forEach((card, idx) => {
-        const cardMode = modeMap[idx] || 'speed';
+        const cardMode = card.dataset.mode || modeMap[idx] || 'speed';
         const active = cardMode === mode;
-        const badge = qs('.mode-badge', card);
+        card.setAttribute('aria-pressed', String(active));
         card.classList.toggle('ring-4', active);
-        card.classList.toggle('ring-[#46178F]', active);
-        card.classList.toggle('opacity-95', !active);
-        if (badge) badge.classList.toggle('hidden', !active);
+        card.classList.toggle('ring-k-purple', active);
+        card.classList.toggle('ring-offset-2', active);
+        card.classList.toggle('opacity-80', !active);
       });
     }
     highlightMode(selectedMode);
     modeCards.forEach((card, idx) => {
-      card.addEventListener('click', () => highlightMode(modeMap[idx] || 'speed'));
+      card.addEventListener('click', () => {
+        playTone('pop');
+        highlightMode(card.dataset.mode || modeMap[idx] || 'speed');
+      });
     });
 
     if (maxPlayerBtns.length > 0) {
@@ -662,12 +852,12 @@
       );
       if (quizzes.length === 0) {
         quizListEl.innerHTML = `
-          <div class="p-6 rounded-xl bg-surface-container-low border border-outline-variant/50 text-center space-y-3">
-            <p class="font-title-lg text-title-lg text-on-surface">No quizzes in your library yet</p>
-            <p class="font-body-sm text-body-sm text-on-surface-variant">Sign in and create a quiz in Quiz Studio to host a live game room.</p>
+          <div class="col-span-full p-6 rounded-xl bg-k-gray border border-black/10 text-center space-y-3">
+            <p class="text-lg font-black text-k-ink">No quizzes in your library yet</p>
+            <p class="text-sm font-semibold text-k-ink/65">Sign in and create a quiz in Quiz Studio to host a live game room.</p>
             <div class="flex flex-wrap justify-center gap-3 pt-1">
-              <a href="/create" class="px-4 py-2 rounded-lg bg-secondary text-on-secondary font-label-md">Create a Quiz</a>
-              <a href="/login?next=/host" class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md">Sign In</a>
+              <a href="/create" class="btn-3d btn-3d-green h-10 px-4 rounded-md text-sm font-extrabold inline-flex items-center">Create a Quiz</a>
+              <a href="/login?next=/host" class="btn-3d btn-3d-purple h-10 px-4 rounded-md text-sm font-extrabold inline-flex items-center">Sign In</a>
             </div>
           </div>`;
         return;
@@ -683,25 +873,21 @@
           const qCount = Array.isArray(q.questions) ? q.questions.length : q.questionCount || 0;
           return `
             <button type="button" data-quiz-id="${escHtml(q.id)}"
-              class="w-full text-left p-4 rounded-xl border-2 transition-all flex items-center justify-between gap-4 ${
-                active
-                  ? 'border-secondary bg-primary-fixed/40 shadow-sm'
-                  : 'border-outline-variant/40 bg-surface-container-lowest hover:border-secondary/60'
+              class="w-full text-left p-3 rounded-md border-2 transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                active ? 'border-k-purple bg-k-lilac/50 ring-2 ring-k-purple/20' : 'border-black/10 bg-white hover:border-k-purple/40'
               }">
-              <div class="flex items-center gap-3.5 min-w-0">
-                <div class="w-11 h-11 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined">quiz</span>
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded bg-k-purple text-white flex items-center justify-center shrink-0 font-black text-sm">
+                  Q${qCount}
                 </div>
                 <div class="min-w-0">
-                  <div class="font-title-lg text-title-lg text-on-surface truncate">${escHtml(q.title)}</div>
-                  <div class="font-body-sm text-body-sm text-on-surface-variant">${qCount} Questions • ${escHtml(q.subject || 'General')} • ${escHtml(q.difficulty || 'Medium')}</div>
+                  <div class="font-extrabold text-sm text-k-ink truncate">${escHtml(q.title)}</div>
+                  <div class="text-xs font-bold text-k-ink/55">${qCount} Qs • ${escHtml(q.subject || 'General')} • ${escHtml(q.difficulty || 'Medium')}</div>
                 </div>
               </div>
               <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                active ? 'bg-secondary text-on-secondary' : 'border-2 border-outline-variant'
-              }">
-                ${active ? '<span class="material-symbols-outlined text-[16px]">check</span>' : ''}
-              </span>
+                active ? 'bg-k-purple text-white' : 'border-2 border-black/15'
+              }">${active ? '✓' : ''}</span>
             </button>`;
         })
         .join('');
@@ -710,8 +896,10 @@
         btn.addEventListener('click', () => {
           selectedQuizId = btn.dataset.quizId;
           renderQuizzes(searchInput?.value || '');
+          syncHostReview();
         });
       });
+      syncHostReview();
     }
 
     if (searchInput) {
@@ -749,6 +937,9 @@
             displayMode: selectedDisplayMode,
             progressionMode: selectedProgMode,
             smartBoardMode: selectedSmartBoard,
+            antiCheatMode: qs('#anti-cheat-mode')?.value || 'standard',
+            randomizeOptions: Boolean(qs('#opt-rand-options')?.checked),
+            randomizeQuestions: Boolean(qs('#opt-rand-questions')?.checked),
           });
           if (!res?.ok) {
             throw new Error(res?.error || 'Failed to launch game room.');
@@ -775,37 +966,76 @@
   /* ==================== PAGE: CREATE STUDIO ==================== */
   async function initCreate() {
     const params = new URLSearchParams(window.location.search);
-    const titleInput = qs('input[aria-label="Quiz Title"]');
+    const titleInput = qs('#quiz-title') || qs('input[aria-label="Quiz title"], input[aria-label="Quiz Title"]');
+    const subjectSel = qs('#quiz-subject');
+    const difficultySel = qs('#quiz-difficulty');
     const promptInput = qs('#question-prompt');
     const qListEl = qs('#question-list');
+    const qCounterEl = qs('#studio-q-counter');
     const addBtn = qs('#add-question-btn');
-    const timerBtns = qsa('#timer-group button');
-    const correctToggles = qsa('.correct-toggle');
-    const answerInputs = qsa('main input[placeholder^="Add answer"]');
-    const importBtn = qsa('main button').find((b) => b.textContent.includes('Import CSV'));
-    const saveBtn = qsa('main button').find((b) => b.textContent.trim() === 'Save Quiz');
-    const hostBtn = qsa('main button').find((b) => b.textContent.includes('Save & Host Live'));
+    const addTfBtn = qs('#add-tf-btn');
+    const dupBtn = qs('#dup-question-btn');
+    const delBtn = qs('#del-question-btn');
+    const timeLimitSel = qs('#question-time-limit');
+    const hintInput = qs('#question-hint');
+    const explInput = qs('#question-explanation');
+    const mediaEmptyEl = qs('#media-empty-state');
+    const mediaPreviewWrap = qs('#media-preview-wrap');
+    const mediaPreviewImg = qs('#media-preview-img');
+    const mediaClearBtn = qs('#media-clear-btn');
+    const imageFileInput = qs('#question-image-file');
+    const mediaUrlInput = qs('#question-media-url');
+    const correctBtns = qsa('[data-correct-btn], .correct-toggle');
+    const answerInputs = [0, 1, 2, 3].map((i) => qs(`#opt-${i}`)).filter(Boolean);
+    const answerCards = [0, 1, 2, 3].map((i) => qs(`[data-opt-card="${i}"]`));
+    const importBtn = qs('#import-csv-btn') || qsa('main button').find((b) => b.textContent.includes('Import CSV'));
+    const dlTplBtn = qs('#download-csv-tpl-btn');
+    const saveBtn = qs('#save-quiz-btn') || qsa('main button').find((b) => b.textContent.trim() === 'Save Quiz');
+    const hostBtn = qs('#save-host-btn') || qsa('main button').find((b) => b.textContent.includes('Save & Host Live'));
     const statusEl = qs('#create-status');
+
+    let isDirty = false;
+    window.addEventListener('beforeunload', (e) => {
+      if (isDirty) e.preventDefault();
+    });
+
+    const normalizeIndices = (q) => {
+      const opts = Array.isArray(q.options) ? q.options : ['', '', '', ''];
+      const raw = Array.isArray(q.correctIndices) && q.correctIndices.length > 0
+        ? q.correctIndices
+        : [Number.isInteger(q.correctIndex) ? q.correctIndex : 0];
+      const valid = [...new Set(raw.filter((i) => Number.isInteger(i) && i >= 0 && i < Math.max(2, opts.length)))].sort((a, b) => a - b);
+      return valid.length > 0 ? valid : [0];
+    };
 
     const state = {
       id: params.get('id') || undefined,
-      title: titleInput?.value || 'Untitled Andzee Quiz',
-      subject: 'General Knowledge',
-      difficulty: 'Medium',
+      title: (titleInput?.value || '').trim() || 'Untitled Andzee Quiz',
+      subject: subjectSel?.value || 'General',
+      difficulty: difficultySel?.value || 'Medium',
       questions: [
         {
           id: 'q-1',
-          prompt: promptInput?.value || 'Which planet is known as the Red Planet?',
+          prompt: 'Which planet is known as the Red Planet?',
           options: ['Venus', 'Mars', 'Jupiter', 'Saturn'],
           correctIndex: 1,
+          correctIndices: [1],
           timeLimit: 20,
+          mediaType: 'none',
+          mediaUrl: '',
+          explanation: '',
+          hints: [],
         },
       ],
       activeIdx: 0,
     };
 
     function setStatus(msg, isError = false) {
-      if (statusEl) statusEl.textContent = msg;
+      if (statusEl) {
+        statusEl.textContent = msg;
+        statusEl.classList.remove('hidden');
+        statusEl.style.color = isError ? '#e21b3c' : '#26890c';
+      }
       showToast(msg, isError);
     }
 
@@ -813,41 +1043,75 @@
       const { data } = await apiJson(`/api/quizzes/${encodeURIComponent(state.id)}`, { method: 'GET' });
       if (data?.ok && data.quiz) {
         state.title = data.quiz.title;
-        state.subject = data.quiz.subject || 'General Knowledge';
+        state.subject = data.quiz.subject || 'General';
         state.difficulty = data.quiz.difficulty || 'Medium';
         if (Array.isArray(data.quiz.questions) && data.quiz.questions.length > 0) {
-          state.questions = data.quiz.questions.map((q, idx) => ({
-            id: q.id || `q-${idx + 1}`,
-            prompt: q.prompt || '',
-            options: Array.isArray(q.options) ? [...q.options] : ['', '', '', ''],
-            correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : 0,
-            timeLimit: Number(q.timeLimit) || 20,
-          }));
+          state.questions = data.quiz.questions.map((q, idx) => {
+            const cIndices = normalizeIndices(q);
+            return {
+              id: q.id || `q-${idx + 1}`,
+              prompt: q.prompt || '',
+              options: Array.isArray(q.options) ? [...q.options, '', '', '', ''].slice(0, 4) : ['', '', '', ''],
+              correctIndex: cIndices[0],
+              correctIndices: cIndices,
+              timeLimit: Number(q.timeLimit) || 20,
+              mediaType: q.mediaUrl ? 'image' : (q.mediaType || 'none'),
+              mediaUrl: q.mediaUrl || '',
+              explanation: q.explanation || '',
+              hints: Array.isArray(q.hints) ? q.hints : [],
+            };
+          });
         }
         if (titleInput) titleInput.value = state.title;
+        if (subjectSel) subjectSel.value = state.subject;
+        if (difficultySel) difficultySel.value = state.difficulty;
+      }
+    }
+
+    function syncMediaPreview(q) {
+      const hasImg = Boolean(q.mediaUrl && String(q.mediaUrl).trim());
+      if (mediaUrlInput && mediaUrlInput.value !== (q.mediaUrl || '')) {
+        mediaUrlInput.value = q.mediaUrl || '';
+      }
+      if (mediaEmptyEl) mediaEmptyEl.classList.toggle('hidden', hasImg);
+      if (mediaPreviewWrap && mediaPreviewImg) {
+        mediaPreviewWrap.classList.toggle('hidden', !hasImg);
+        if (hasImg) mediaPreviewImg.src = q.mediaUrl;
+        else mediaPreviewImg.removeAttribute('src');
       }
     }
 
     function syncInputsFromQuestion() {
       const q = state.questions[state.activeIdx];
       if (!q) return;
+      q.correctIndices = normalizeIndices(q);
+      q.correctIndex = q.correctIndices[0];
+      if (qCounterEl) qCounterEl.textContent = `Question ${state.activeIdx + 1} of ${state.questions.length} (${q.correctIndices.length} correct marked)`;
       if (promptInput) promptInput.value = q.prompt || '';
+      if (timeLimitSel) timeLimitSel.value = String(q.timeLimit || 20);
+      if (hintInput) hintInput.value = (q.hints && q.hints[0]) || '';
+      if (explInput) explInput.value = q.explanation || '';
+
       answerInputs.forEach((inp, i) => {
         inp.value = q.options[i] || '';
       });
-      timerBtns.forEach((btn) => {
-        const secs = parseInt(btn.textContent, 10);
-        const active = secs === q.timeLimit;
-        btn.classList.toggle('bg-[#46178F]', active);
-        btn.classList.toggle('text-white', active);
-        btn.classList.toggle('bg-[#F8F8FB]', !active);
-      });
-      correctToggles.forEach((btn, i) => {
-        const isCorrect = i === q.correctIndex;
-        btn.classList.toggle('bg-white', isCorrect);
-        btn.classList.toggle('text-[#222222]', isCorrect);
+      const tileBg = ['bg-k-red', 'bg-k-blue', 'bg-k-yellow', 'bg-k-green'];
+      correctBtns.forEach((btn, i) => {
+        const isCorrect = q.correctIndices.includes(i);
         btn.setAttribute('aria-pressed', String(isCorrect));
+        btn.classList.toggle('bg-k-correct', isCorrect);
+        btn.classList.toggle('border-k-correct', isCorrect);
+        btn.classList.toggle('text-white', isCorrect);
+        btn.classList.toggle('border-black/15', !isCorrect);
+        btn.classList.toggle('text-k-ink/25', !isCorrect);
+        const card = answerCards[i];
+        if (card) {
+          card.classList.toggle('ring-2', isCorrect);
+          card.classList.toggle('ring-[#66bf39]', isCorrect);
+          card.dataset.tileActive = tileBg[i];
+        }
       });
+      syncMediaPreview(q);
       renderQuestionList();
     }
 
@@ -856,18 +1120,25 @@
       qListEl.innerHTML = state.questions
         .map((q, idx) => {
           const active = idx === state.activeIdx;
+          const hasImg = Boolean(q.mediaUrl);
+          const corrCount = normalizeIndices(q).length;
           return `
             <button type="button" data-q-idx="${idx}"
-              class="w-full text-left p-3 rounded-lg border-2 transition-all ${
-                active
-                  ? 'border-secondary bg-primary-fixed/50 shadow-sm'
-                  : 'border-outline-variant/40 bg-surface-container-lowest hover:border-secondary/50'
+              class="shrink-0 w-44 md:w-full text-left p-2.5 rounded-md border-2 transition cursor-pointer ${
+                active ? 'border-k-purple bg-k-lilac/60 shadow-sm' : 'border-black/10 bg-k-gray hover:border-k-purple/40'
               }">
-              <div class="flex items-center justify-between text-xs font-bold mb-1">
-                <span class="text-primary">Q${idx + 1}</span>
-                <span class="text-on-surface-variant">${q.timeLimit}s</span>
+              <div class="flex items-center justify-between gap-2 text-[11px] font-black mb-1">
+                <span class="text-k-purple">Q${idx + 1} • ${corrCount}✓</span>
+                <span class="text-k-ink/55">${q.timeLimit}s</span>
               </div>
-              <p class="text-sm text-on-surface truncate font-medium">${escHtml(q.prompt || 'Untitled question')}</p>
+              <div class="flex items-center gap-2">
+                <div class="w-9 h-7 rounded bg-white border border-black/15 flex items-center justify-center shrink-0 overflow-hidden" title="Images Column">
+                  ${hasImg
+                    ? `<img src="${escHtml(q.mediaUrl)}" alt="" class="w-full h-full object-cover"/>`
+                    : '<svg width="18" height="18" viewBox="0 0 24 24" class="w-4 h-4 text-k-purple" fill="none" stroke="#46178f" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
+                </div>
+                <p class="text-xs text-k-ink truncate font-bold flex-1">${escHtml(q.prompt || 'Untitled question')}</p>
+              </div>
             </button>`;
         })
         .join('');
@@ -879,49 +1150,191 @@
       });
     }
 
-    if (titleInput) {
-      titleInput.addEventListener('input', () => {
-        state.title = titleInput.value;
-      });
-    }
-    if (promptInput) {
-      promptInput.addEventListener('input', () => {
-        state.questions[state.activeIdx].prompt = promptInput.value;
-        renderQuestionList();
-      });
-    }
+    titleInput?.addEventListener('input', () => { state.title = titleInput.value; isDirty = true; });
+    subjectSel?.addEventListener('change', () => { state.subject = subjectSel.value; isDirty = true; });
+    difficultySel?.addEventListener('change', () => { state.difficulty = difficultySel.value; isDirty = true; });
+    promptInput?.addEventListener('input', () => {
+      state.questions[state.activeIdx].prompt = promptInput.value;
+      isDirty = true;
+      renderQuestionList();
+    });
+    timeLimitSel?.addEventListener('change', () => {
+      state.questions[state.activeIdx].timeLimit = Number(timeLimitSel.value) || 20;
+      isDirty = true;
+      renderQuestionList();
+    });
+    hintInput?.addEventListener('input', () => {
+      const val = hintInput.value.trim();
+      state.questions[state.activeIdx].hints = val ? [val] : [];
+      isDirty = true;
+    });
+    explInput?.addEventListener('input', () => {
+      state.questions[state.activeIdx].explanation = explInput.value;
+      isDirty = true;
+    });
+
     answerInputs.forEach((inp, i) => {
       inp.addEventListener('input', () => {
         const q = state.questions[state.activeIdx];
         while (q.options.length <= i) q.options.push('');
         q.options[i] = inp.value;
+        isDirty = true;
       });
     });
-    timerBtns.forEach((btn) => {
+
+    // Multi-correct toggle: allows choosing 2 or more correct options while editing!
+    correctBtns.forEach((btn, i) => {
       btn.addEventListener('click', () => {
-        state.questions[state.activeIdx].timeLimit = parseInt(btn.textContent, 10) || 20;
+        const q = state.questions[state.activeIdx];
+        const curr = normalizeIndices(q);
+        let next;
+        if (curr.includes(i)) {
+          next = curr.length > 1 ? curr.filter((x) => x !== i) : curr;
+          if (curr.length === 1) setStatus('At least one correct answer must remain selected (click another option to add or switch).', false);
+        } else {
+          next = [...curr, i].sort((a, b) => a - b);
+        }
+        q.correctIndices = next;
+        q.correctIndex = next[0];
+        isDirty = true;
+        playTone('pop');
         syncInputsFromQuestion();
       });
     });
-    correctToggles.forEach((btn, i) => {
-      btn.addEventListener('click', () => {
-        state.questions[state.activeIdx].correctIndex = i;
-        syncInputsFromQuestion();
-      });
+
+    mediaUrlInput?.addEventListener('input', () => {
+      const q = state.questions[state.activeIdx];
+      q.mediaUrl = mediaUrlInput.value.trim();
+      q.mediaType = q.mediaUrl ? 'image' : 'none';
+      isDirty = true;
+      syncMediaPreview(q);
+      renderQuestionList();
     });
-    if (addBtn) {
-      addBtn.addEventListener('click', () => {
-        state.questions.push({
-          id: `q-${state.questions.length + 1}-${Date.now().toString(36)}`,
-          prompt: `Question ${state.questions.length + 1}`,
-          options: ['Option A', 'Option B', 'Option C', 'Option D'],
-          correctIndex: 0,
-          timeLimit: 20,
+    mediaClearBtn?.addEventListener('click', () => {
+      const q = state.questions[state.activeIdx];
+      q.mediaUrl = '';
+      q.mediaType = 'none';
+      isDirty = true;
+      syncMediaPreview(q);
+      renderQuestionList();
+    });
+    imageFileInput?.addEventListener('change', async () => {
+      const file = imageFileInput.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not read image'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Invalid image file'));
+            img.onload = () => {
+              const maxSide = 800;
+              const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const c2d = canvas.getContext('2d');
+              c2d.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.82));
+            };
+            img.src = String(reader.result);
+          };
+          reader.readAsDataURL(file);
         });
-        state.activeIdx = state.questions.length - 1;
-        syncInputsFromQuestion();
+        const q = state.questions[state.activeIdx];
+        q.mediaType = 'image';
+        q.mediaUrl = dataUrl;
+        isDirty = true;
+        syncMediaPreview(q);
+        renderQuestionList();
+        playTone('pop');
+        setStatus('Image attached to question.');
+      } catch (err) {
+        setStatus(err.message || 'Image upload failed.', true);
+      } finally {
+        imageFileInput.value = '';
+      }
+    });
+
+    addBtn?.addEventListener('click', () => {
+      state.questions.push({
+        id: `q-${state.questions.length + 1}-${Date.now().toString(36)}`,
+        prompt: `Question ${state.questions.length + 1}`,
+        options: ['Option A', 'Option B', 'Option C', 'Option D'],
+        correctIndex: 0,
+        correctIndices: [0],
+        timeLimit: 20,
+        mediaType: 'none',
+        mediaUrl: '',
+        explanation: '',
+        hints: [],
       });
-    }
+      state.activeIdx = state.questions.length - 1;
+      isDirty = true;
+      playTone('pop');
+      syncInputsFromQuestion();
+    });
+
+    addTfBtn?.addEventListener('click', () => {
+      state.questions.push({
+        id: `q-${state.questions.length + 1}-${Date.now().toString(36)}`,
+        prompt: `True or False: Statement ${state.questions.length + 1}`,
+        options: ['True', 'False', '', ''],
+        correctIndex: 0,
+        correctIndices: [0],
+        timeLimit: 20,
+        mediaType: 'none',
+        mediaUrl: '',
+        explanation: '',
+        hints: [],
+      });
+      state.activeIdx = state.questions.length - 1;
+      isDirty = true;
+      playTone('pop');
+      syncInputsFromQuestion();
+    });
+
+    dupBtn?.addEventListener('click', () => {
+      const curr = state.questions[state.activeIdx];
+      if (!curr) return;
+      state.questions.splice(state.activeIdx + 1, 0, {
+        ...curr,
+        id: `q-${state.questions.length + 1}-${Date.now().toString(36)}`,
+        options: [...curr.options],
+        correctIndices: [...normalizeIndices(curr)],
+        hints: [...(curr.hints || [])],
+      });
+      state.activeIdx += 1;
+      isDirty = true;
+      syncInputsFromQuestion();
+    });
+
+    delBtn?.addEventListener('click', () => {
+      if (state.questions.length <= 1) {
+        setStatus('Keep at least one question in your quiz.', true);
+        return;
+      }
+      state.questions.splice(state.activeIdx, 1);
+      state.activeIdx = Math.max(0, state.activeIdx - 1);
+      isDirty = true;
+      syncInputsFromQuestion();
+    });
+
+    dlTplBtn?.addEventListener('click', () => {
+      const csv = [
+        'prompt,option1,option2,option3,option4,correctIndex,correctIndices,mediaUrl,explanation,timeLimit',
+        '"Which two planets have rings?","Mars","Saturn","Uranus","Venus",1,"1;2","","Saturn and Uranus both have planetary ring systems.",20',
+      ].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'andzee-quiz-template-with-images.csv';
+      a.click();
+      playTone('pop');
+    });
 
     if (importBtn) {
       const fileInp = document.createElement('input');
@@ -933,26 +1346,49 @@
       fileInp.addEventListener('change', async () => {
         const file = fileInp.files?.[0];
         if (!file) return;
-        const text = await file.text();
-        const importTitle = (titleInput?.value || state.title || file.name.replace(/\.csv$/i, '') || 'Imported Quiz').trim();
-        const { data } = await apiJson('/api/quizzes/import', {
-          method: 'POST',
-          body: JSON.stringify({
-            title: importTitle.length >= 2 ? importTitle : 'Imported Quiz',
-            subject: state.subject || 'General Knowledge',
-            difficulty: state.difficulty || 'Medium',
-            csvText: text,
-          }),
-        });
-        const importedQuestions = Array.isArray(data?.questions) ? data.questions : data?.quiz?.questions;
-        if (data?.ok && Array.isArray(importedQuestions) && importedQuestions.length > 0) {
-          state.questions = importedQuestions;
-          if (data?.quiz?.id) state.id = data.quiz.id;
-          state.activeIdx = 0;
-          syncInputsFromQuestion();
-          setStatus(`Imported ${importedQuestions.length} questions from CSV.`);
-        } else {
-          setStatus(data?.error || 'Could not parse CSV file.', true);
+        try {
+          const text = await file.text();
+          const importTitle = (titleInput?.value || state.title || file.name.replace(/\.csv$/i, '') || 'Imported Quiz').trim();
+          const { status, data } = await apiJson('/api/quizzes/import', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: importTitle.length >= 2 ? importTitle : 'Imported Quiz',
+              subject: state.subject || 'General',
+              difficulty: state.difficulty || 'Medium',
+              csvText: text,
+            }),
+          });
+          if (status === 401) {
+            setStatus('Sign in first to import & save CSV quizzes.', true);
+            return;
+          }
+          const importedQuestions = Array.isArray(data?.questions) ? data.questions : data?.quiz?.questions;
+          if (data?.ok && Array.isArray(importedQuestions) && importedQuestions.length > 0) {
+            state.questions = importedQuestions.map((iq, idx) => {
+              const cIndices = normalizeIndices(iq);
+              return {
+                id: iq.id || `q-${idx + 1}`,
+                prompt: iq.prompt || '',
+                options: [...(iq.options || []), '', '', '', ''].slice(0, 4),
+                correctIndex: cIndices[0],
+                correctIndices: cIndices,
+                timeLimit: Number(iq.timeLimit) || 20,
+                mediaType: iq.mediaUrl ? 'image' : 'none',
+                mediaUrl: iq.mediaUrl || '',
+                explanation: iq.explanation || '',
+                hints: Array.isArray(iq.hints) ? iq.hints : [],
+              };
+            });
+            if (data?.quiz?.id) state.id = data.quiz.id;
+            state.activeIdx = 0;
+            isDirty = false;
+            syncInputsFromQuestion();
+            setStatus(`Imported ${importedQuestions.length} questions (with images & multi-correct columns).`);
+          } else {
+            setStatus(data?.error || 'Could not parse CSV file.', true);
+          }
+        } finally {
+          fileInp.value = '';
         }
       });
     }
@@ -966,17 +1402,24 @@
       }
       const cleanedQuestions = state.questions.map((q, idx) => {
         const opts = q.options.map((o) => String(o || '').trim()).filter(Boolean);
+        const safeOpts = opts.length >= 2 ? opts : ['True', 'False'];
+        const cIndices = normalizeIndices({ ...q, options: safeOpts });
         return {
           id: q.id || `q-${idx + 1}`,
-          prompt: String(q.prompt || '').trim(),
-          options: opts.length >= 2 ? opts : ['True', 'False'],
-          correctIndex: Math.min(q.correctIndex || 0, Math.max(0, opts.length - 1)),
+          prompt: String(q.prompt || '').trim() || `Question ${idx + 1}`,
+          options: safeOpts,
+          correctIndex: cIndices[0],
+          correctIndices: cIndices,
           timeLimit: Math.max(5, Math.min(120, Number(q.timeLimit) || 20)),
+          mediaType: q.mediaUrl ? 'image' : 'none',
+          ...(q.mediaUrl ? { mediaUrl: q.mediaUrl } : {}),
+          ...(q.explanation ? { explanation: q.explanation } : {}),
+          ...(Array.isArray(q.hints) && q.hints.length ? { hints: q.hints } : {}),
         };
       });
       const payload = {
         ...(state.id ? { id: state.id } : {}),
-        title: (state.title || '').trim() || 'Untitled Quiz',
+        title: (titleInput?.value || state.title || '').trim() || 'Untitled Quiz',
         subject: state.subject,
         difficulty: state.difficulty,
         questions: cleanedQuestions,
@@ -990,25 +1433,39 @@
         throw new Error(data?.error || 'Could not save quiz.');
       }
       state.id = data.quiz?.id || state.id;
-      setStatus('Quiz saved to your library.');
+      isDirty = false;
+      playTone('correct');
+      setStatus('Quiz saved!');
       return data.quiz;
     }
 
     if (saveBtn) {
       saveBtn.addEventListener('click', async () => {
+        saveBtn.disabled = true;
         try {
-          await saveCurrentQuiz();
+          const saved = await saveCurrentQuiz();
+          if (saved) {
+            setTimeout(() => { window.location.href = '/library'; }, 600);
+          }
         } catch (err) {
           setStatus(err.message || 'Save failed.', true);
+          saveBtn.disabled = false;
         }
       });
     }
 
     if (hostBtn) {
       hostBtn.addEventListener('click', async () => {
+        const prevTxt = hostBtn.textContent;
+        hostBtn.disabled = true;
+        hostBtn.textContent = 'Hosting...';
         try {
           const saved = await saveCurrentQuiz();
-          if (!saved?.id) return;
+          if (!saved?.id) {
+            hostBtn.disabled = false;
+            hostBtn.textContent = prevTxt;
+            return;
+          }
           const socket = await connectSocket();
           const res = await emitAck(socket, 'room:create', {
             quizId: saved.id,
@@ -1023,6 +1480,8 @@
           window.location.href = `/room/${res.code}?role=host`;
         } catch (err) {
           setStatus(err.message || 'Could not host quiz.', true);
+          hostBtn.disabled = false;
+          hostBtn.textContent = prevTxt;
         }
       });
     }
@@ -1033,13 +1492,7 @@
   /* ==================== PAGE: LIBRARY ==================== */
   async function initLibrary() {
     const grid = qs('#quiz-grid');
-    const emptyState = qs('#empty-state');
     const searchInput = qs('#quiz-search');
-    const createBtn = qsa('button').find((b) => b.textContent.includes('Create Quiz'));
-
-    if (createBtn) {
-      createBtn.addEventListener('click', () => { window.location.href = '/create'; });
-    }
 
     let quizzes = [];
     async function loadQuizzes() {
@@ -1060,45 +1513,38 @@
       const visible = quizzes.filter((q) => !term || q.title.toLowerCase().includes(term));
 
       if (visible.length === 0) {
-        grid.innerHTML = '';
-        if (emptyState) {
-          emptyState.classList.remove('hidden');
-          const createAnchor = qs('a, button', emptyState);
-          if (createAnchor && createAnchor.tagName === 'A') createAnchor.href = '/create';
-        }
+        grid.innerHTML = `
+          <div class="rounded-xl bg-white p-10 text-center card-shadow space-y-3">
+            <div class="text-5xl">🧩</div>
+            <h2 class="text-2xl font-black text-k-ink">No quizzes yet</h2>
+            <p class="text-sm font-semibold text-k-ink/60">Create a quiz in Quiz Studio and it will appear right here.</p>
+            <a href="/create" class="btn-3d btn-3d-purple inline-flex h-11 px-5 rounded-md font-extrabold items-center">Open Quiz Studio</a>
+          </div>`;
         return;
       }
-      if (emptyState) emptyState.classList.add('hidden');
 
       grid.innerHTML = visible
         .map((q) => {
           const qCount = Array.isArray(q.questions) ? q.questions.length : q.questionCount || 0;
+          const imgCount = Array.isArray(q.questions) ? q.questions.filter((x) => x.mediaUrl).length : 0;
           return `
-            <article class="quiz-card bg-surface-container-lowest rounded-xl shadow-md hover:shadow-lg transition-shadow overflow-hidden flex flex-col border border-outline-variant/30">
-              <div class="h-28 bg-primary-container text-on-primary px-5 py-4 flex flex-col justify-between relative overflow-hidden">
-                <div class="flex items-center justify-between">
-                  <span class="px-2.5 py-1 rounded-full bg-on-primary/20 font-label-sm text-label-sm">${escHtml(q.subject || 'Quiz')}</span>
-                  <span class="material-symbols-outlined">quiz</span>
+            <article class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg bg-white p-4 card-shadow">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="h-16 w-24 shrink-0 rounded-md bg-k-purple text-white flex items-center justify-center font-black text-lg">
+                  ${qCount} Qs
                 </div>
-                <span class="font-label-sm text-label-sm text-on-primary/90">Live Ready</span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-k-ink/50">
+                    ${escHtml(q.subject || 'General')} · ${escHtml(q.difficulty || 'Medium')} ${imgCount ? `· 🖼 ${imgCount} img` : ''}
+                  </div>
+                  <h2 class="truncate text-lg font-black text-k-ink">${escHtml(q.title)}</h2>
+                </div>
               </div>
-              <div class="p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <h2 class="font-title-lg text-title-lg text-on-surface mb-3">${escHtml(q.title)}</h2>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">${qCount} Questions</span>
-                    <span class="px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">${escHtml(q.difficulty || 'Medium')}</span>
-                  </div>
-                </div>
-                <div class="pt-4 mt-5 border-t border-outline-variant/40 flex items-center justify-between gap-2">
-                  <button type="button" data-action="host" data-id="${escHtml(q.id)}" class="px-3.5 py-2 rounded-lg bg-secondary text-on-secondary font-label-md text-label-md">Host Live</button>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" data-action="edit" data-id="${escHtml(q.id)}" class="px-3 py-2 rounded-lg bg-surface-container-low text-on-surface font-label-sm">Edit</button>
-                    <button type="button" data-action="delete" data-id="${escHtml(q.id)}" class="p-2 rounded-lg text-error hover:bg-error-container/40" aria-label="Delete quiz">
-                      <span class="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
-                  </div>
-                </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" data-action="host" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-purple h-9 px-3.5 rounded-md text-xs font-extrabold cursor-pointer">Host</button>
+                <button type="button" data-action="edit" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-lilac h-9 px-3.5 rounded-md text-xs font-extrabold cursor-pointer">Edit</button>
+                <a href="/api/quizzes/${encodeURIComponent(q.id)}/export" class="h-9 px-3 rounded-md border border-black/15 text-xs font-bold inline-flex items-center hover:bg-k-gray">Export CSV</a>
+                <button type="button" data-action="delete" data-id="${escHtml(q.id)}" class="h-9 px-3 rounded-md bg-k-red/10 text-k-red text-xs font-extrabold hover:bg-k-red/20 cursor-pointer">Delete</button>
               </div>
             </article>`;
         })
@@ -1108,7 +1554,7 @@
         btn.addEventListener('click', async () => {
           const id = btn.dataset.id;
           const act = btn.dataset.action;
-          if (act === 'host') window.location.href = `/host?quizId=${encodeURIComponent(id)}`;
+          if (act === 'host') window.location.href = `/host?quiz=${encodeURIComponent(id)}`;
           else if (act === 'edit') window.location.href = `/create?id=${encodeURIComponent(id)}`;
           else if (act === 'delete') {
             const { data } = await apiJson(`/api/quizzes/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -1141,42 +1587,61 @@
     const isSmartboard = roleParam === 'smartboard';
     const isHost = !isSmartboard && (roleParam === 'host' || (Boolean(hostSession) && roleParam !== 'player'));
 
-    const headerPinEl = qsa('header span').find((el) => el.textContent.includes('PIN:'));
-    const headerQEl = qsa('header span').find((el) => el.textContent.includes('Lobby') || el.textContent.includes('Question'));
-    const dispBadgeEl = qs('#room-display-badge');
-    const progBadgeEl = qs('#room-prog-badge');
-    const sbBadgeEl = qs('#room-sb-badge');
+    const headerPinEl = qs('#hdr-pin') || qsa('header span').find((el) => el.textContent.includes('PIN:'));
+    const headerQEl = qs('#hdr-question') || qsa('header span').find((el) => el.textContent.includes('Lobby') || el.textContent.includes('Question'));
+    const dispBadgeEl = qs('#badge-display-mode') || qs('#room-display-badge');
+    const progBadgeEl = qs('#badge-progression') || qs('#room-prog-badge');
+    const sbBadgeEl = qs('#badge-smartboard') || qs('#room-sb-badge');
     const openSbLink = qs('#open-smartboard-link');
-    const timerValEl = qs('#timer-value');
+    const timerValEl = qs('#timer-text') || qs('#timer-value');
     const timerRingEl = qs('#timer-ring');
-    const warningBanner = qs('#player-warning-banner');
-    const mainSection = qs('main section');
-    const questionCard = qs('main section > div:first-child');
-    const answerGrid = qs('#answer-grid');
-    const asideWrap = qs('main aside');
-    const asideCountEl = qsa('aside span').find((el) => el.textContent.includes('Players'));
+    const warningBannerWrap = qs('#player-warning-banner');
+    const warningBanner = (warningBannerWrap && qs('div', warningBannerWrap)) || warningBannerWrap;
+    const stageCol = qs('#room-stage-col') || qs('main section');
+    const questionCard = qs('#room-question-card') || qs('main section > div:first-child');
+    const answerGrid = qs('#room-answer-grid') || qs('#answer-grid');
+    const sidebarEl = qs('#room-sidebar');
+    const asideWrap = qs('#standings-panel') || null;
+    const asideCountEl = qs('#players-count-pill') || qsa('aside span').find((el) => el.textContent.includes('Players'));
     const asideListEl = qs('#standings-list');
     const cheatCenter = qs('#cheat-alert-center');
-    const cheatCountEl = qs('#cheat-alert-count');
+    const cheatCountEl = qs('#cheat-count-badge') || qs('#cheat-alert-count');
     const cheatListEl = qs('#cheat-alert-list');
     const sbToggleBtn = qs('#sb-toggle-btn');
     const progToggleBtn = qs('#prog-toggle-btn');
-    const pauseBtn = qs('#pause-btn');
-    const revealBtn = qs('#reveal-btn');
-    const nextBtn = qs('#next-btn');
-    const endBtn = qs('#end-quiz-btn');
+    const pauseBtn = qs('#host-pause-btn') || qs('#pause-btn');
+    const revealBtn = qs('#host-reveal-btn') || qs('#reveal-btn');
+    const nextBtn = qs('#host-next-btn') || qs('#next-btn');
+    const endBtn = qs('#host-end-btn') || qs('#end-quiz-btn');
     const controlsBar = qs('#host-controls-bar');
+    const musicBtn = qs('#room-music-btn');
 
-    if (headerPinEl && code) headerPinEl.textContent = `PIN: ${code}`;
-    if (!isHost && controlsBar) controlsBar.classList.add('hidden');
+    if (headerPinEl && code) headerPinEl.textContent = headerPinEl.id === 'hdr-pin' ? code : `PIN: ${code}`;
+    if (controlsBar) controlsBar.classList.toggle('hidden', !isHost);
     if (isHost && openSbLink && code) {
       openSbLink.href = `/room/${code}?role=smartboard`;
       openSbLink.classList.remove('hidden');
     }
     if (isHost && cheatCenter) cheatCenter.classList.remove('hidden');
     if (isSmartboard) {
+      if (sidebarEl) sidebarEl.classList.add('hidden');
       if (asideWrap) asideWrap.classList.add('hidden');
-      if (mainSection) mainSection.className = 'lg:col-span-12 flex flex-col gap-6';
+      if (stageCol) stageCol.className = 'lg:col-span-12 space-y-4';
+    }
+
+    if (musicBtn) {
+      musicBtn.addEventListener('click', () => {
+        if (lobbyMusic.isPlaying() || questionMusic.isPlaying()) {
+          lobbyMusic.stop();
+          questionMusic.stop();
+          musicBtn.textContent = '🔇 Music Off';
+        } else {
+          ensureAudio();
+          if (currentState?.status === 'active') questionMusic.start();
+          else lobbyMusic.start();
+          musicBtn.textContent = '🔊 Music On';
+        }
+      });
     }
 
     if (!code || !/^\d{4}$/.test(code)) {
@@ -1193,6 +1658,7 @@
     let autoHandle = null;
     let lastLobbyCount = -1;
     let lastStageKey = '';
+    let lastResultSfxKey = '';
     let lastPodiumStage = -1;
     let cheatAlerts = [];
 
@@ -1255,6 +1721,7 @@
       });
     }
 
+    let lastTickSec = -1;
     function updateCountdown(endsAt, totalSec, paused = false) {
       clearInterval(timerHandle);
       if (paused) {
@@ -1262,6 +1729,7 @@
         return;
       }
       if (!endsAt) {
+        lastTickSec = -1;
         if (timerValEl) {
           timerValEl.textContent = '--';
           timerValEl.classList.remove('animate-pulse-urgent');
@@ -1271,6 +1739,10 @@
       }
       const tick = () => {
         const rem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+        if (rem > 0 && rem <= 5 && rem !== lastTickSec) {
+          lastTickSec = rem;
+          playTone('urgentTick');
+        }
         if (timerValEl) {
           timerValEl.textContent = String(rem);
           timerValEl.classList.toggle('animate-pulse-urgent', rem > 0 && rem <= 5);
@@ -1385,7 +1857,26 @@
       syncControlBadges(state);
       renderStandings(state);
 
-      if (headerPinEl) headerPinEl.textContent = `PIN: ${state.code}`;
+      if (state.status === 'lobby') {
+        questionMusic.stop();
+        lobbyMusic.start();
+        const cnt = Number(state.playerCount || 0);
+        if (lastLobbyCount >= 0 && cnt > lastLobbyCount) playTone('join');
+        else if (lastLobbyCount >= 0 && cnt < lastLobbyCount) playTone('leave');
+        if (musicBtn) musicBtn.textContent = lobbyMusic.isPlaying() ? '🔊 Music On' : '🔇 Music';
+      } else if (state.status === 'active') {
+        lobbyMusic.stop();
+        questionMusic.start();
+        const activeKey = `${state.status}:${state.questionIndex}`;
+        if (activeKey !== lastStageKey) playTone('next');
+        if (musicBtn) musicBtn.textContent = questionMusic.isPlaying() ? '🔊 Music On' : '🔇 Music';
+      } else {
+        lobbyMusic.stop();
+        questionMusic.stop();
+        if (musicBtn) musicBtn.textContent = '🔇 Music';
+      }
+
+      if (headerPinEl) headerPinEl.textContent = headerPinEl.id === 'hdr-pin' ? state.code : `PIN: ${state.code}`;
       if (headerQEl) {
         headerQEl.textContent = state.status === 'lobby'
           ? 'Lobby'
@@ -1427,8 +1918,21 @@
                 <span class="font-display font-black text-4xl sm:text-5xl tracking-[0.25em] text-[#46178F]">${escHtml(state.code)}</span>
                 <button type="button" id="copy-pin-btn" class="px-3.5 py-2 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs cursor-pointer">Copy PIN</button>
               </div>
+              ${isHost ? `
+                <div class="pt-2">
+                  <button type="button" id="lobby-start-btn" class="btn-3d btn-3d-green px-8 h-14 rounded-xl font-black text-lg cursor-pointer shadow-xl">Start Quiz ▶</button>
+                </div>` : ''}
               <p class="font-semibold text-white/85 text-sm">${isHost ? 'Share this 4-digit PIN (or open Smartboard link above) and press Start Quiz.' : 'You are in! Waiting for the host to launch Question 1.'}</p>
             </div>`;
+          qs('#lobby-start-btn', questionCard)?.addEventListener('click', async () => {
+            const btn = qs('#lobby-start-btn', questionCard);
+            if (btn) btn.disabled = true;
+            const res = await emitAck(window.__andzeeSocket, 'game:start', { code });
+            if (!res?.ok) {
+              showToast(res?.error || 'Could not start quiz yet.', true);
+              if (btn) btn.disabled = false;
+            }
+          });
           const copyBtn = qs('#copy-pin-btn', questionCard);
           if (copyBtn) {
             copyBtn.addEventListener('click', () => {
@@ -1458,6 +1962,7 @@
 
       // 2. COMPLETED — SEQUENTIAL TOP-3 WINNER REVEAL (3rd -> 2nd -> 1st)
       if (state.status === 'finished' || state.status === 'completed') {
+        lastLobbyCount = -1;
         updateCountdown(null, 0);
         const stage = Number(state.podiumStage || 0);
         const revealed = Array.isArray(state.revealedPodium) ? state.revealedPodium : [];
@@ -1546,6 +2051,7 @@
       }
 
       // 3. ACTIVE / PAUSED / RESULTS
+      lastLobbyCount = -1;
       const q = personalizedQuestion
         ? { ...(state.currentQuestion || {}), ...personalizedQuestion }
         : state.currentQuestion;
@@ -1571,6 +2077,7 @@
               <span class="px-3 py-1 rounded-full bg-[#F2F2F7] text-[#555566] font-display font-extrabold text-xs">${state.answeredCount || 0}/${state.playerCount || 0} answered</span>
             </div>
             ${state.status === 'paused' ? '<div class="mt-3 px-4 py-2 rounded-xl bg-[#FFF7ED] text-[#D89E00] text-center font-display font-black text-sm">⏸ MATCH PAUSED BY HOST</div>' : ''}
+            ${!hideQuestionOnPlayer && q.mediaUrl ? `<div class="mt-3 flex justify-center"><img src="${escHtml(q.mediaUrl)}" alt="Question visual" class="max-h-60 rounded-lg object-contain card-shadow"/></div>` : ''}
             <h1 class="font-display font-black text-2xl sm:text-4xl text-[#1A1A2E] text-center py-5">${
               hideQuestionOnPlayer
                 ? 'Look at the Smartboard &amp; tap your answer!'
@@ -1595,33 +2102,46 @@
       const options = Array.isArray(q.options) && q.options.length > 0
         ? q.options
         : Array.from({ length: q.optionCount || 4 }, (_, i) => `Option ${i + 1}`);
+      const allowedCorrect = Array.isArray(q.correctIndices) && q.correctIndices.length > 0
+        ? q.correctIndices
+        : (Number.isInteger(q.correctIndex) ? [q.correctIndex] : []);
+      const effectivePicked = selectedAnswer ?? q.ownAnswer?.answerIndex ?? null;
 
       if (answerGrid) {
-        if (isNewStage && state.status === 'results' && selectedAnswer !== null && q.correctIndex === selectedAnswer) {
-          playTone('correct');
-          launchConfetti(26);
-        } else if (isNewStage && state.status === 'results' && selectedAnswer !== null && q.correctIndex !== selectedAnswer) {
-          playTone('wrong');
+        const canPlayResultSfx = state.status === 'results' && lastResultSfxKey !== `res:${state.questionIndex}` && allowedCorrect.length > 0;
+        if (canPlayResultSfx) {
+          lastResultSfxKey = `res:${state.questionIndex}`;
+          const didWin = typeof q.ownAnswer?.isCorrect === 'boolean'
+            ? q.ownAnswer.isCorrect
+            : (effectivePicked !== null && allowedCorrect.includes(effectivePicked));
+          if (effectivePicked !== null || typeof q.ownAnswer?.isCorrect === 'boolean') {
+            if (didWin) {
+              playTone('correct');
+              launchConfetti(26);
+            } else {
+              playTone('wrong');
+            }
+          }
         }
         answerGrid.innerHTML = options.map((opt, idx) => {
           const optText = hideOptionTextOnPlayer
             ? `Choice ${['A', 'B', 'C', 'D', 'E', 'F'][idx] || idx + 1}`
             : (typeof opt === 'string' ? opt : opt?.text ?? `Option ${idx + 1}`);
-          const isPicked = selectedAnswer === idx;
-          const isCorrect = state.status === 'results' && q.correctIndex === idx;
-          const dimWrong = state.status === 'results' && q.correctIndex !== idx;
+          const isPicked = effectivePicked === idx;
+          const isCorrect = state.status === 'results' && allowedCorrect.includes(idx);
+          const dimWrong = state.status === 'results' && !allowedCorrect.includes(idx);
           const slamClass = isNewStage && state.status !== 'results' ? 'kahoot-tile-slam' : '';
-          const slamDelay = isNewStage && state.status !== 'results' ? `style="animation-delay:${idx * 65}ms"` : '';
+          const slamDelay = isNewStage && state.status !== 'results' ? `style="animation-delay:${idx * 50}ms"` : '';
           return `
-            <button type="button" data-ans-idx="${idx}" ${isHost || isSmartboard || selectedAnswer !== null || state.status !== 'active' ? 'disabled' : ''} ${slamDelay}
-              class="btn-3d cursor-pointer ${slamClass} ${tileClasses[idx % 4]} rounded-2xl p-6 text-left flex items-center justify-between gap-4 text-white transition-all ${
+            <button type="button" data-ans-idx="${idx}" ${isHost || isSmartboard || effectivePicked !== null || state.status !== 'active' ? 'disabled' : ''} ${slamDelay}
+              class="btn-3d cursor-pointer ${slamClass} ${tileClasses[idx % 4]} rounded-2xl p-5 sm:p-6 text-left flex items-center justify-between gap-4 text-white transition-all ${
                 isPicked ? 'ring-4 ring-white' : ''
-              } ${isCorrect ? 'kahoot-correct-pop ring-4 ring-[#FFD12D]' : ''} ${dimWrong ? 'opacity-40 scale-95' : ''}">
+              } ${isCorrect ? 'kahoot-correct-pop ring-4 ring-[#66bf39]' : ''} ${dimWrong ? 'opacity-40 scale-95' : ''}">
               <div class="flex items-center gap-3.5 min-w-0">
                 <span class="w-11 h-11 rounded-xl bg-black/20 flex items-center justify-center shrink-0 font-black text-xl">${shapes[idx % 4]}</span>
                 <span class="font-display font-black text-lg sm:text-xl truncate">${escHtml(optText)}</span>
               </div>
-              ${isCorrect ? '<span class="material-symbols-outlined">check_circle</span>' : ''}
+              ${isCorrect ? '<svg viewBox="0 0 24 24" class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
             </button>`;
         }).join('');
 
@@ -1646,19 +2166,40 @@
       if (isHost && nextBtn) nextBtn.textContent = 'Next Question →';
     }
 
-    // Player Browser Tab / Focus Anti-Cheat Monitoring (only reports active-round browser focus events)
+    // Player Browser Tab / Focus Anti-Cheat Monitoring (instant on laptop & mobile via Socket.IO + HTTP Beacon)
     if (!isHost && !isSmartboard) {
-      let lastActAt = 0;
+      const lastByType = {};
       const reportActivity = (activityType) => {
         if (!currentState || currentState.status !== 'active') return;
         const now = Date.now();
-        if (now - lastActAt < 1600) return;
-        lastActAt = now;
-        window.__andzeeSocket?.emit('player:activity', { code, activityType, timestamp: now });
+        if (now - (lastByType[activityType] || 0) < 600) return;
+        lastByType[activityType] = now;
+        try {
+          window.__andzeeSocket?.emit('player:activity', { code, activityType, timestamp: now });
+        } catch {}
+        try {
+          const payload = JSON.stringify({
+            code,
+            playerToken: playerSession?.token || '',
+            participantId: playerSession?.playerId || '',
+            activityType,
+          });
+          if (typeof navigator.sendBeacon === 'function') {
+            navigator.sendBeacon('/api/realtime/activity', new Blob([payload], { type: 'application/json' }));
+          } else {
+            fetch('/api/realtime/activity', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+              keepalive: true,
+            }).catch(() => {});
+          }
+        } catch {}
       };
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) reportActivity('tab_switch');
       });
+      window.addEventListener('pagehide', () => reportActivity('background'));
       window.addEventListener('blur', () => reportActivity('window_blur'));
       document.addEventListener('fullscreenchange', () => {
         if (!document.fullscreenElement) reportActivity('fullscreen_exit');
@@ -1693,11 +2234,11 @@
         renderCheatAlerts();
       });
       socket.on('player:warning', (payload) => {
-        if (warningBanner) {
+        if (warningBannerWrap && warningBanner) {
           warningBanner.textContent = payload?.message || 'Host warning: stay focused on the quiz tab.';
-          warningBanner.classList.remove('hidden');
-          shakeEl(warningBanner);
-          setTimeout(() => warningBanner.classList.add('hidden'), 6000);
+          warningBannerWrap.classList.remove('hidden');
+          shakeEl(warningBannerWrap);
+          setTimeout(() => warningBannerWrap.classList.add('hidden'), 6000);
         }
         playTone('wrong');
       });
@@ -1710,15 +2251,15 @@
         setTimeout(() => { window.location.href = isHost ? '/host' : '/join'; }, 1200);
       });
 
-      if (isHost && hostSession?.hostToken) {
-        const res = await emitAck(socket, 'host:reconnect', { code, token: hostSession.hostToken });
-        if (res?.ok && res.state) {
-          if (Array.isArray(res.cheatAlerts)) { cheatAlerts = res.cheatAlerts; renderCheatAlerts(); }
-          renderState(res.state);
-        } else {
-          showToast(res?.error || 'Could not reconnect as host.', true);
-        }
-      } else if (isSmartboard) {
+        if (isHost) {
+          const res = await emitAck(socket, 'host:reconnect', { code, token: hostSession?.hostToken || '' });
+          if (res?.ok && res.state) {
+            if (Array.isArray(res.cheatAlerts)) { cheatAlerts = res.cheatAlerts; renderCheatAlerts(); }
+            renderState(res.state);
+          } else {
+            showToast(res?.error || 'Could not reconnect as host.', true);
+          }
+        } else if (isSmartboard) {
         const res = await emitAck(socket, 'room:spectate', { code });
         if (res?.ok && res.state) renderState(res.state);
         else showToast(res?.error || 'Could not connect Smartboard view.', true);
@@ -1726,7 +2267,7 @@
         const res = await emitAck(socket, 'player:join', {
           code,
           nickname: playerSession.nickname,
-          avatar: playerSession.avatar || 'fox',
+          avatar: playerSession.avatar || 'kaelen',
           token: playerSession.token,
         });
         if (res?.ok && res.state) renderState(res.state);
@@ -1775,59 +2316,80 @@
   /* ==================== PAGE: DISCOVER & MODES ==================== */
   async function initDiscover() {
     const searchInput = qs('#quiz-search');
-    const filterBtns = qsa('#category-filters button');
+    const filterWrap = qs('#category-filters');
     const grid = qs('#quizzes-grid');
-    const countLabel = qs('#quiz-count-label');
-
-    // Wire mode Play/Host buttons inside Stitch's modes/discover cards cleanly
-    qsa('a[href="#"]').forEach((a) => {
-      if (a.textContent.includes('Host')) a.href = '/host';
-      else if (a.textContent.includes('Play')) a.href = '/practice';
-    });
-    qsa('button').forEach((btn) => {
-      const txt = btn.textContent.trim();
-      if (txt === 'Host Live') btn.addEventListener('click', () => { window.location.href = '/host'; });
-      else if (txt === 'Play Solo') btn.addEventListener('click', () => { window.location.href = '/practice'; });
-    });
-
     if (!grid) return;
-    let selectedCat = 'All';
+
+    const STARTERS = [
+      { id: 'starter-science', title: 'Cosmic Rocket Rush', subject: 'Science', difficulty: 'Easy', questions: [{}, {}, {}, {}, {}], plays: 4820, bg: 'bg-k-blue' },
+      { id: 'starter-code', title: 'Web Dev Arena', subject: 'Coding', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 4310, bg: 'bg-k-purple' },
+      { id: 'starter-history', title: 'World Landmarks & Eras', subject: 'History', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 3590, bg: 'bg-k-green' },
+      { id: 'starter-cinema', title: 'Cinema & Pop Trivia', subject: 'Cinema', difficulty: 'Easy', questions: [{}, {}, {}, {}], plays: 3120, bg: 'bg-k-red' },
+    ];
+
+    let quizzes = [];
     const me = await getMe(false).catch(() => ({ user: null }));
-    let userQuizzes = [];
     if (me?.user) {
-      const { data } = await apiJson('/api/quizzes?limit=50', { method: 'GET' });
-      userQuizzes = Array.isArray(data?.quizzes) ? data.quizzes : [];
+      const { data } = await apiJson('/api/quizzes?limit=40', { method: 'GET' });
+      if (Array.isArray(data?.quizzes)) quizzes = data.quizzes;
+    }
+    const allCards = [...quizzes, ...STARTERS];
+    let selectedCat = 'All';
+
+    if (filterWrap && filterWrap.children.length === 0) {
+      const cats = ['All', ...new Set(allCards.map((q) => q.subject || 'General'))];
+      filterWrap.innerHTML = cats.map((c, idx) => `
+        <button type="button" data-cat="${escHtml(c)}" class="shrink-0 rounded-full px-4 py-2 text-sm font-extrabold transition cursor-pointer ${
+          idx === 0 ? 'bg-k-purple text-white card-shadow' : 'bg-white text-k-ink/70 card-shadow hover:text-k-purple'
+        }">${escHtml(c)}</button>`).join('');
     }
 
-    function applyFilter() {
-      const cards = qsa('article, .quiz-card', grid);
+    function renderGrid() {
       const q = (searchInput?.value || '').trim().toLowerCase();
-      let shown = 0;
-      cards.forEach((card) => {
-        const text = card.textContent.toLowerCase();
-        const catMatch = selectedCat === 'All' || text.includes(selectedCat.toLowerCase());
-        const qMatch = !q || text.includes(q);
-        const vis = catMatch && qMatch;
-        card.classList.toggle('hidden', !vis);
-        if (vis) shown++;
+      const filtered = allCards.filter((item) => {
+        const catOk = selectedCat === 'All' || (item.subject || 'General').toLowerCase() === selectedCat.toLowerCase();
+        const qOk = !q || `${item.title} ${item.subject} ${item.difficulty}`.toLowerCase().includes(q);
+        return catOk && qOk;
       });
-      if (countLabel) countLabel.textContent = `${shown + userQuizzes.length} Quizzes Available`;
+      grid.innerHTML = filtered.map((item, i) => {
+        const qCount = Array.isArray(item.questions) ? item.questions.length : item.questionCount || 4;
+        const bgs = ['bg-k-purple', 'bg-k-blue', 'bg-k-red', 'bg-k-green'];
+        const headerBg = item.bg || bgs[i % bgs.length];
+        return `
+          <article class="quiz-card group flex flex-col overflow-hidden rounded-lg bg-white text-left card-shadow transition hover:-translate-y-1">
+            <div class="relative h-28 ${headerBg} p-4 text-white flex flex-col justify-between">
+              <span class="self-start rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase">${escHtml(item.subject || 'General')}</span>
+              <span class="self-end rounded bg-black/50 px-2 py-0.5 text-xs font-extrabold">${qCount} Qs</span>
+            </div>
+            <div class="flex flex-1 flex-col p-4 space-y-3">
+              <div class="flex-1">
+                <span class="inline-block rounded-full bg-k-lilac px-2.5 py-0.5 text-[11px] font-extrabold text-k-purple mb-1">${escHtml(item.difficulty || 'Medium')}</span>
+                <h3 class="text-base font-black text-k-ink">${escHtml(item.title)}</h3>
+              </div>
+              <div class="flex gap-2">
+                <a href="/host?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-purple flex-1 h-9 rounded-md text-xs font-extrabold inline-flex items-center justify-center">Host</a>
+                <a href="/practice?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-green flex-1 h-9 rounded-md text-xs font-extrabold inline-flex items-center justify-center">Practice</a>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
     }
 
-    filterBtns.forEach((btn) => {
+    qsa('button', filterWrap || document.createElement('div')).forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedCat = btn.textContent.trim();
-        filterBtns.forEach((b) => {
-          b.classList.remove('bg-[#46178F]', 'text-white', 'shadow-[0_4px_0_#260A54]', 'bg-primary-container', 'text-on-primary');
-          b.classList.add('bg-white', 'text-[#44444F]', 'border-2', 'border-[#E4E4EA]');
+        selectedCat = btn.dataset.cat || btn.textContent.trim();
+        qsa('button', filterWrap).forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('bg-k-purple', on);
+          b.classList.toggle('text-white', on);
+          b.classList.toggle('bg-white', !on);
+          b.classList.toggle('text-k-ink/70', !on);
         });
-        btn.classList.remove('bg-white', 'text-[#44444F]', 'border-2', 'border-[#E4E4EA]');
-        btn.classList.add('bg-[#46178F]', 'text-white', 'shadow-[0_4px_0_#260A54]');
-        applyFilter();
+        renderGrid();
       });
     });
-    if (searchInput) searchInput.addEventListener('input', applyFilter);
-    applyFilter();
+    searchInput?.addEventListener('input', renderGrid);
+    renderGrid();
   }
 
   /* ==================== PAGE: PROFILE ==================== */
@@ -1848,139 +2410,213 @@
       tabFrames.addEventListener('click', () => setTab('frames'));
     }
 
-    const me = await getMe(true).catch(() => ({ user: null }));
-    if (me?.user) {
-      const heroName = qs('main h1');
-      const heroAvatar = qs('main img');
-      if (heroName) heroName.textContent = me.user.name || me.user.nickname || 'Player';
-      if (heroAvatar && me.user.avatar) heroAvatar.src = getAvatarUrl(me.user.avatar);
+    const summaryEl = qs('#profile-summary');
+    const cosmeticsEl = qs('#cosmetics-grid');
+    const historyListEl = qs('#history-list');
 
-      // Add crisp Logout button right beside Join Game
-      if (joinBtn && joinBtn.parentElement && !qs('#stitch-logout-btn')) {
-        const outBtn = document.createElement('button');
-        outBtn.id = 'stitch-logout-btn';
-        outBtn.type = 'button';
-        outBtn.className = 'px-4 py-2.5 rounded-lg bg-surface-container-lowest/20 text-on-primary font-label-md hover:bg-surface-container-lowest/30';
-        outBtn.textContent = 'Sign Out';
-        outBtn.addEventListener('click', async () => {
+    const me = await getMe(true).catch(() => ({ user: null }));
+    let chosenAvatar = me?.user?.avatar || 'kaelen';
+    if (summaryEl) {
+      if (me?.user) {
+        summaryEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <img id="profile-avatar-img" src="${escHtml(getAvatarUrl(chosenAvatar))}" alt="Your avatar" class="h-16 w-16 rounded-full object-cover ring-4 ring-k-purple/25 shrink-0"/>
+              <div class="space-y-1">
+                <h2 class="text-2xl font-black text-k-ink">${escHtml(me.user.name || me.user.nickname || 'Player')}</h2>
+                <p class="text-sm font-bold text-k-ink/60">${Number(me.user.totalPoints || me.user.xp || 0).toLocaleString()} Total Points</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="profile-name-input" type="text" maxlength="30" value="${escHtml(me.user.name || me.user.nickname || '')}" aria-label="Name" placeholder="Your Name"
+                class="h-10 rounded-md border-2 border-black/15 px-3 text-sm font-bold text-k-ink focus:border-k-purple focus:outline-none"/>
+              <button id="save-profile-btn" type="button" class="btn-3d btn-3d-green h-10 px-4 rounded-md text-xs font-extrabold cursor-pointer">Save Profile</button>
+              <a href="/library" class="btn-3d btn-3d-purple h-10 px-4 rounded-md text-xs font-extrabold inline-flex items-center">My Library</a>
+              <button id="stitch-logout-btn" type="button" class="h-10 px-4 rounded-md border border-black/15 text-xs font-extrabold hover:bg-k-gray cursor-pointer">Sign Out</button>
+            </div>
+          </div>`;
+        qs('#save-profile-btn')?.addEventListener('click', async () => {
+          const newName = (qs('#profile-name-input')?.value || '').trim();
+          if (newName.length < 2) return showToast('Name must be at least 2 characters.', true);
+          const { data } = await apiJson('/api/auth/profile', {
+            method: 'PATCH',
+            body: JSON.stringify({ name: newName, nickname: newName, avatar: chosenAvatar }),
+          });
+          if (data?.ok) {
+            playTone('correct');
+            showToast('Profile updated!');
+            qs('h2', summaryEl).textContent = newName;
+            hydrateTopbar();
+          } else {
+            showToast(data?.error || 'Could not update profile.', true);
+          }
+        });
+        qs('#stitch-logout-btn')?.addEventListener('click', async () => {
           await apiJson('/api/auth/logout', { method: 'POST', body: '{}' });
           window.location.href = '/';
         });
-        joinBtn.parentElement.appendChild(outBtn);
+      } else {
+        summaryEl.innerHTML = `<div class="text-center space-y-3"><p class="font-bold text-k-ink/70">Sign in to sync your profile, avatar, and rankings across devices.</p><a href="/login?next=/profile" class="btn-3d btn-3d-purple inline-flex h-10 px-5 rounded-md text-sm font-extrabold items-center">Sign In</a></div>`;
       }
-
+    }
+    if (cosmeticsEl) {
+      cosmeticsEl.innerHTML = AVATAR_GALLERY.map((av) => `
+        <button type="button" data-pick-avatar="${av.id}"
+          class="rounded-xl p-3 text-center border-2 transition cursor-pointer ${
+            chosenAvatar === av.id ? 'border-k-purple bg-k-lilac/60 ring-2 ring-k-purple/25' : 'border-black/10 bg-k-gray hover:border-k-purple/40'
+          }">
+          <img src="${escHtml(av.src)}" alt="${escHtml(av.label)}" class="mx-auto h-16 w-16 rounded-full object-cover shadow"/>
+          <div class="mt-2 text-xs font-extrabold text-k-ink">${escHtml(av.label)}</div>
+        </button>`).join('');
+      qsa('[data-pick-avatar]', cosmeticsEl).forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          chosenAvatar = btn.dataset.pickAvatar || 'kaelen';
+          playTone('pop');
+          const img = qs('#profile-avatar-img');
+          if (img) img.src = getAvatarUrl(chosenAvatar);
+          qsa('[data-pick-avatar]', cosmeticsEl).forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('border-k-purple', on);
+            b.classList.toggle('bg-k-lilac/60', on);
+            b.classList.toggle('ring-2', on);
+            b.classList.toggle('ring-k-purple/25', on);
+            b.classList.toggle('border-black/10', !on);
+            b.classList.toggle('bg-k-gray', !on);
+          });
+          if (me?.user) {
+            const { data } = await apiJson('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ avatar: chosenAvatar }) });
+            if (data?.ok) { showToast('Avatar updated!'); hydrateTopbar(); }
+          }
+        });
+      });
+    }
+    if (me?.user) {
       const { data: hist } = await apiJson('/api/history?limit=15', { method: 'GET' });
-      const tbody = qs('table tbody');
-      if (tbody && Array.isArray(hist?.history) && hist.history.length > 0) {
-        tbody.innerHTML = hist.history
-          .map((m) => `
-            <tr class="border-b border-outline-variant/40">
-              <td class="py-4 px-6 font-label-md text-on-surface">${escHtml(m.quizTitle || 'Live Match')}</td>
-              <td class="py-4 px-6 text-on-surface-variant">${escHtml(m.mode || 'speed')}</td>
-              <td class="py-4 px-6 font-bold text-primary">#${m.placement || 1}</td>
-              <td class="py-4 px-6 text-right font-bold text-secondary">${Number(m.score || 0).toLocaleString()}</td>
-              <td class="py-4 px-6 text-right text-on-surface-variant">${m.playedAt ? new Date(m.playedAt).toLocaleDateString() : 'Recent'}</td>
-            </tr>`)
-          .join('');
+      const rows = Array.isArray(hist?.history) ? hist.history : [];
+      if (historyListEl) {
+        historyListEl.innerHTML = rows.length === 0
+          ? '<p class="text-sm font-semibold text-k-ink/55">No recent matches yet. Play or host a live arena!</p>'
+          : rows.map((m) => `
+              <div class="flex items-center justify-between rounded-lg bg-k-gray px-4 py-3 text-sm">
+                <div><div class="font-extrabold text-k-ink">${escHtml(m.quizTitle || 'Live Match')}</div><div class="text-xs font-bold text-k-ink/55">${escHtml(m.mode || 'speed')} · Rank #${m.placement || 1}</div></div>
+                <div class="font-black text-k-purple">${Number(m.score || 0).toLocaleString()} pts</div>
+              </div>`).join('');
       }
     }
   }
 
   /* ==================== PAGE: PRACTICE ==================== */
   function initPractice() {
-    const startBtn = qs('#start-drill-btn');
+    const setupEl = qs('#practice-setup');
+    const stageEl = qs('#practice-stage');
+    const catGrid = qs('#category-grid');
     const diffBtns = qsa('#difficulty-toggle button');
-    const catBtns = qsa('#category-grid button');
-    const badge = qs('#preview-category-badge');
-    const qText = qs('#preview-question');
-    const timerEl = qs('#preview-timer');
-    const feedback = qs('#preview-feedback');
-    const feedbackText = qs('#feedback-text');
-    const ansBtns = [0, 1, 2, 3].map((i) => qs(`#ans-${i}`)).filter(Boolean);
+    const startBtn = qs('#start-drill-btn');
 
     const bank = [
-      { category: 'Science & Space', difficulty: 'Easy', prompt: 'Which planet in our solar system has the most moons?', options: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'], correctIndex: 1 },
-      { category: 'World Geography', difficulty: 'Medium', prompt: 'Which mountain range separates Europe from Asia?', options: ['Alps', 'Ural Mountains', 'Andes', 'Caucasus'], correctIndex: 1 },
-      { category: 'Tech & Coding', difficulty: 'Medium', prompt: 'Which HTTP status code indicates a resource was created?', options: ['200 OK', '201 Created', '204 No Content', '301 Moved'], correctIndex: 1 },
+      { category: 'Science', difficulty: 'Easy', prompt: 'Which planet in our solar system has the most moons?', options: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'], correctIndex: 1 },
+      { category: 'Geography', difficulty: 'Medium', prompt: 'Which mountain range separates Europe from Asia?', options: ['Alps', 'Ural Mountains', 'Andes', 'Caucasus'], correctIndex: 1 },
+      { category: 'Coding', difficulty: 'Medium', prompt: 'Which HTTP status code indicates a resource was created?', options: ['200 OK', '201 Created', '204 No Content', '301 Moved'], correctIndex: 1 },
       { category: 'History', difficulty: 'Hard', prompt: 'In which year was the World Wide Web proposal written by Tim Berners-Lee?', options: ['1985', '1989', '1993', '1996'], correctIndex: 1 },
     ];
 
+    let selectedCat = 'All';
+    let selectedDiff = 'All';
     let idx = 0;
-    let selectedDiff = 'Medium';
 
-    catBtns.forEach((btn) => {
+    if (catGrid && catGrid.children.length === 0) {
+      catGrid.innerHTML = ['All', 'Science', 'Geography', 'Coding', 'History'].map((c, i) => `
+        <button type="button" data-pcat="${c}" class="h-11 rounded-md border-2 font-extrabold text-sm cursor-pointer transition ${
+          i === 0 ? 'border-k-purple bg-k-lilac text-k-purple' : 'border-black/10 bg-white text-k-ink hover:border-k-purple/40'
+        }">${c}</button>`).join('');
+    }
+    qsa('[data-pcat]', catGrid || document).forEach((btn) => {
       btn.addEventListener('click', () => {
-        catBtns.forEach((b) => b.classList.remove('ring-4', 'ring-secondary'));
-        btn.classList.add('ring-4', 'ring-secondary');
-        if (badge) badge.textContent = btn.textContent.trim();
+        selectedCat = btn.dataset.pcat || 'All';
+        qsa('[data-pcat]', catGrid).forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('border-k-purple', on);
+          b.classList.toggle('bg-k-lilac', on);
+          b.classList.toggle('text-k-purple', on);
+          b.classList.toggle('border-black/10', !on);
+          b.classList.toggle('bg-white', !on);
+        });
+        playTone('pop');
       });
     });
 
     diffBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedDiff = btn.textContent.trim();
-        diffBtns.forEach((b) => b.classList.remove('bg-primary-container', 'text-on-primary'));
-        btn.classList.add('bg-primary-container', 'text-on-primary');
+        selectedDiff = btn.dataset.diff || btn.textContent.trim();
+        diffBtns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('bg-k-purple', on);
+          b.classList.toggle('text-white', on);
+          b.classList.toggle('bg-k-gray', !on);
+        });
+        playTone('pop');
       });
     });
 
-    function loadDrillQuestion() {
-      const q = bank[idx % bank.length];
-      if (qText) {
-        qText.textContent = q.prompt;
-        qText.classList.remove('kahoot-pop-in');
-        void qText.offsetWidth;
-        qText.classList.add('kahoot-pop-in');
-      }
-      if (badge) badge.textContent = `${q.category} • ${selectedDiff}`;
-      if (timerEl) timerEl.textContent = '20s';
-      if (feedback) feedback.classList.add('hidden');
-      ansBtns.forEach((b, i) => {
-        b.disabled = false;
-        b.classList.remove('opacity-50', 'ring-4', 'ring-white', 'kahoot-correct-pop', 'kahoot-shake', 'kahoot-tile-slam');
-        void b.offsetWidth;
-        b.classList.add('kahoot-tile-slam');
-        b.style.animationDelay = `${i * 65}ms`;
-        const span = qs('span:last-child', b) || b;
-        span.textContent = q.options[i] || '';
+    function renderPracticeQ() {
+      if (!stageEl) return;
+      const pool = bank.filter((q) => (selectedCat === 'All' || q.category === selectedCat) && (selectedDiff === 'All' || q.difficulty === selectedDiff));
+      const list = pool.length ? pool : bank;
+      const q = list[idx % list.length];
+      const colors = ['btn-3d-red', 'btn-3d-blue', 'btn-3d-gold', 'btn-3d-green'];
+      const shapes = ['▲', '◆', '●', '■'];
+      stageEl.classList.remove('hidden');
+      setupEl?.classList.add('hidden');
+      stageEl.innerHTML = `
+        <div class="flex items-center justify-between text-xs font-extrabold uppercase text-k-ink/60">
+          <span>${escHtml(q.category)} · ${escHtml(q.difficulty)}</span>
+          <button id="practice-back-btn" type="button" class="text-k-purple hover:underline cursor-pointer">← Setup</button>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-center text-k-ink py-3">${escHtml(q.prompt)}</h2>
+        <div class="grid gap-3 sm:grid-cols-2">
+          ${q.options.map((opt, i) => `
+            <button id="ans-${i}" data-p-opt="${i}" type="button" class="btn-3d ${colors[i % 4]} rounded-xl p-5 text-left flex items-center gap-3 text-white font-black text-lg cursor-pointer">
+              <span class="w-10 h-10 rounded-lg bg-black/20 flex items-center justify-center shrink-0">${shapes[i % 4]}</span>
+              <span>${escHtml(opt)}</span>
+            </button>`).join('')}
+        </div>
+        <div id="practice-feedback" class="hidden rounded-lg p-4 text-center font-extrabold text-sm"></div>`;
+
+      qs('#practice-back-btn', stageEl)?.addEventListener('click', () => {
+        stageEl.classList.add('hidden');
+        setupEl?.classList.remove('hidden');
+      });
+      qsa('[data-p-opt]', stageEl).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = Number(btn.dataset.pOpt);
+          const ok = picked === q.correctIndex;
+          qsa('[data-p-opt]', stageEl).forEach((b, j) => {
+            b.disabled = true;
+            if (j === q.correctIndex) b.classList.add('ring-4', 'ring-[#66bf39]');
+            else b.classList.add('opacity-45');
+          });
+          if (ok) { playTone('correct'); launchConfetti(22); } else { playTone('wrong'); shakeEl(btn); }
+          const fb = qs('#practice-feedback', stageEl);
+          if (fb) {
+            fb.classList.remove('hidden');
+            fb.className = `rounded-lg p-4 text-center font-extrabold text-sm ${ok ? 'bg-[#DCFCE7] text-[#26890C]' : 'bg-[#FFF1F2] text-[#E21B3C]'}`;
+            fb.innerHTML = `${ok ? 'Correct! Great speed!' : `Good try! Correct answer: ${escHtml(q.options[q.correctIndex])}`} <button id="practice-next-btn" type="button" class="ml-3 underline cursor-pointer">Next Question →</button>`;
+            qs('#practice-next-btn', fb)?.addEventListener('click', () => { idx += 1; renderPracticeQ(); });
+          }
+        });
       });
       playTone('pop');
     }
 
-    ansBtns.forEach((b, i) => {
-      b.addEventListener('click', () => {
-        const q = bank[idx % bank.length];
-        const ok = i === q.correctIndex;
-        ansBtns.forEach((btn, j) => {
-          btn.disabled = true;
-          if (j !== q.correctIndex) btn.classList.add('opacity-50');
-          else btn.classList.add('ring-4', 'ring-white', 'kahoot-correct-pop');
-        });
-        if (ok) {
-          playTone('correct');
-          launchConfetti(22);
-        } else {
-          playTone('wrong');
-          shakeEl(b);
-        }
-        if (feedback && feedbackText) {
-          feedback.classList.remove('hidden');
-          feedback.classList.add('kahoot-pop-in');
-          feedbackText.textContent = ok ? 'Correct! Great speed.' : `Good try! Correct answer: ${q.options[q.correctIndex]}.`;
-        }
-        idx++;
-      });
-    });
-
-    if (startBtn) startBtn.addEventListener('click', loadDrillQuestion);
+    startBtn?.addEventListener('click', renderPracticeQ);
   }
 
   /* ==================== PAGE: AUTH (LOGIN / REGISTER) ==================== */
   function initAuth(isRegister) {
-    const form = qs('main form');
-    const nameInput = qs('#register-name');
-    const emailInput = qs('#email');
-    const passInput = qs('#password');
+    const form = qs('#auth-form') || qs('main form');
+    const nameInput = qs('#auth-name') || qs('#register-name');
+    const emailInput = qs('#auth-email') || qs('#email');
+    const passInput = qs('#auth-password') || qs('#password');
     const toggleBtn = qs('#togglePassword');
     const toggleIcon = qs('#toggleIcon');
     const googleBtn = qsa('button').find((b) => b.textContent.includes('Continue with Google'));
@@ -2067,24 +2703,35 @@
   }
 
   function initSettings() {
-    const swatches = qsa('#theme-swatches button');
-    const activeThemeLabel = qs('#active-theme-label');
+    const swatchesWrap = qs('#theme-swatches');
     const sfxSlider = qs('#sfx-slider');
-    const sfxVal = qs('#sfx-value');
-    const musicSlider = qs('#music-slider');
-    const musicVal = qs('#music-value');
-    const toggleMotion = qs('#toggle-motion');
-    const toggleContrast = qs('#toggle-contrast');
-    const saveStatus = qs('#save-status');
-    const resetBtn = qs('#reset-btn');
+    const sfxVal = qs('#sfx-val') || qs('#sfx-value');
+    const bgmChk = qs('#bgm-toggle');
+    const motionChk = qs('#reduced-motion-toggle');
     const saveBtn = qs('#save-btn');
 
-    let prefs = { theme: 'Classic Purple', sfx: 80, music: 55, reducedMotion: false, highContrast: false };
+    let prefs = { theme: 'Classic Purple', sfx: 100, music: 85, reducedMotion: false };
     try {
       const saved = sessionStorage.getItem('andzee_settings');
       if (saved) prefs = { ...prefs, ...JSON.parse(saved) };
-    } catch {
-      // Ignore
+    } catch {}
+
+    if (swatchesWrap && swatchesWrap.children.length === 0) {
+      swatchesWrap.innerHTML = ['Classic Purple', 'Crimson Arena', 'Electric Blue', 'Emerald Quiz'].map((t) => `
+        <button type="button" data-theme="${t}" class="px-3.5 py-2 rounded-md border-2 text-xs font-extrabold cursor-pointer ${
+          prefs.theme === t ? 'border-k-purple bg-k-lilac text-k-purple' : 'border-black/10 bg-white'
+        }">${t}</button>`).join('');
+      qsa('[data-theme]', swatchesWrap).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          prefs.theme = btn.dataset.theme;
+          qsa('[data-theme]', swatchesWrap).forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('border-k-purple', on);
+            b.classList.toggle('bg-k-lilac', on);
+            b.classList.toggle('text-k-purple', on);
+          });
+        });
+      });
     }
 
     if (sfxSlider) {
@@ -2092,56 +2739,35 @@
       if (sfxVal) sfxVal.textContent = `${prefs.sfx}%`;
       sfxSlider.addEventListener('input', () => {
         prefs.sfx = Number(sfxSlider.value);
+        prefs.music = Number(sfxSlider.value);
         if (sfxVal) sfxVal.textContent = `${prefs.sfx}%`;
       });
     }
-    if (musicSlider) {
-      musicSlider.value = prefs.music;
-      if (musicVal) musicVal.textContent = `${prefs.music}%`;
-      musicSlider.addEventListener('input', () => {
-        prefs.music = Number(musicSlider.value);
-        if (musicVal) musicVal.textContent = `${prefs.music}%`;
+    if (bgmChk) {
+      bgmChk.checked = (prefs.music ?? 85) > 0;
+      bgmChk.addEventListener('change', () => {
+        prefs.music = bgmChk.checked ? Math.max(50, prefs.sfx || 85) : 0;
       });
     }
-    swatches.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const label = btn.textContent.trim().split('\n')[0].trim();
-        prefs.theme = label;
-        if (activeThemeLabel) activeThemeLabel.textContent = label;
-      });
-    });
-    if (toggleMotion) {
-      toggleMotion.addEventListener('click', () => {
-        prefs.reducedMotion = !prefs.reducedMotion;
-        toggleMotion.setAttribute('aria-checked', String(prefs.reducedMotion));
+    if (motionChk) {
+      motionChk.checked = Boolean(prefs.reducedMotion);
+      motionChk.addEventListener('change', () => {
+        prefs.reducedMotion = Boolean(motionChk.checked);
         document.documentElement.classList.toggle('reduced-motion', prefs.reducedMotion);
       });
     }
-    if (toggleContrast) {
-      toggleContrast.addEventListener('click', () => {
-        prefs.highContrast = !prefs.highContrast;
-        toggleContrast.setAttribute('aria-checked', String(prefs.highContrast));
-      });
-    }
-    if (saveBtn) {
-      saveBtn.addEventListener('click', () => {
-        sessionStorage.setItem('andzee_settings', JSON.stringify(prefs));
-        applySavedSettings();
-        if (saveStatus) saveStatus.textContent = 'Preferences saved.';
-        showToast('Preferences saved.');
-      });
-    }
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        sessionStorage.removeItem('andzee_settings');
-        showToast('Preferences reset to defaults.');
-      });
-    }
+    saveBtn?.addEventListener('click', () => {
+      sessionStorage.setItem('andzee_settings', JSON.stringify(prefs));
+      applySavedSettings();
+      playTone('pop');
+      showToast('Preferences saved!');
+    });
   }
 
   function initScrollReveal(page) {
     if (page === 'room') return;
     if (typeof window.IntersectionObserver !== 'function') return;
+    if (window.innerWidth < 768) return; // Keep mobile scrolling instant with zero observer overhead
     const reduce = document.documentElement.classList.contains('reduced-motion')
       || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduce) return;

@@ -1,81 +1,94 @@
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Live Game Room — Andzee!</title>
-  <link href="https://fonts.googleapis.com" rel="preconnect"/>
-  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-  <link href="/css/stitch-tailwind.css?v=20261216k" rel="stylesheet"/>
-  <link href="/css/kahoot-arena.css?v=20261216k" rel="stylesheet"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/stitch-tailwind.css?v=20261218r1"/>
+  <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261218r1"/>
 </head>
-<body class="bg-studio-dots text-[#222222] min-h-screen flex flex-col antialiased selection:bg-[#46178F] selection:text-white overflow-x-hidden">
+<body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
-  <div class="min-h-screen flex flex-col">
-    <header class="bg-white border-b-2 border-[#E4E4EA] px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sticky top-0 z-40">
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <a href="/" class="font-display font-black italic text-xl text-[#46178F]">Andzee<span class="text-[#E21B3C]">!</span></a>
-        <span class="px-3.5 py-1 rounded-full bg-[#46178F] text-white font-display font-black text-sm tracking-widest">PIN: ----</span>
-        <span class="hidden sm:inline font-display font-bold text-sm text-[#555566]">Lobby</span>
-        <span id="room-display-badge" class="hidden md:inline-flex px-2.5 py-1 rounded-full bg-[#F4F0FA] text-[#46178F] font-display font-extrabold text-[11px]">Smartboard Q</span>
-        <span id="room-prog-badge" class="hidden md:inline-flex px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1368CE] font-display font-extrabold text-[11px]">MANUAL</span>
-        <span id="room-sb-badge" class="hidden md:inline-flex px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#26890C] font-display font-extrabold text-[11px]">SB ON</span>
-      </div>
+  
+<main id="main-content" class="flex-1 bg-k-gray">
+  <!-- Live Room Top Bar -->
+  <div class="bg-k-purple text-white px-4 py-3 shadow-md">
+    <div class="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <a id="open-smartboard-link" href="#" target="_blank" rel="noreferrer" class="hidden px-3 py-1.5 rounded-xl bg-[#F4F0FA] text-[#46178F] font-display font-extrabold text-xs border border-[#DDD0F4]">📺 Smartboard</a>
-        <div class="relative w-12 h-12 flex items-center justify-center">
-          <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
-            <circle cx="24" cy="24" fill="none" r="20" stroke="#E4E4EA" stroke-width="4"></circle>
-            <circle id="timer-ring" cx="24" cy="24" fill="none" r="20" stroke="#46178F" stroke-dasharray="125.6" stroke-dashoffset="0" stroke-linecap="round" stroke-width="4"></circle>
-          </svg>
-          <span id="timer-value" class="absolute font-display font-black text-base text-[#46178F]">--</span>
-        </div>
+        <a href="/" class="font-black text-xl tracking-tight text-white">Andzee<span class="text-k-gold">!</span></a>
+        <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-black tracking-wider">PIN: <span id="hdr-pin">----</span></span>
+        <span id="hdr-question" class="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">Lobby</span>
       </div>
-    </header>
-    <div id="player-warning-banner" class="hidden bg-[#E21B3C] text-white text-center px-4 py-2.5 font-display font-black text-sm"></div>
-    <main class="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 py-6 pb-32 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <section class="lg:col-span-8 flex flex-col gap-5">
-        <div class="card-raised rounded-3xl p-6 sm:p-8"></div>
-        <div id="answer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
-      </section>
-      <aside class="lg:col-span-4 space-y-5">
-        <div class="card-raised rounded-3xl p-5 space-y-4">
-          <div class="flex items-center justify-between pb-3 border-b border-[#E4E4EA]">
-            <h2 class="font-display font-black text-lg text-[#1A1A2E]">Live Standings</h2>
-            <span class="px-2.5 py-1 rounded-full bg-[#F4F0FA] text-[#46178F] font-display font-extrabold text-xs">0 Players</span>
-          </div>
-          <div id="standings-list" class="space-y-2"></div>
-        </div>
-        <div id="cheat-alert-center" class="hidden card-raised rounded-3xl p-5 space-y-3 border-2 border-[#E21B3C]/25">
-          <div class="flex items-center justify-between pb-2 border-b border-[#E4E4EA]">
-            <h2 class="font-display font-black text-base text-[#E21B3C] flex items-center gap-1.5"><span>🚨</span>Anti-Cheat Alerts</h2>
-            <span id="cheat-alert-count" class="px-2.5 py-0.5 rounded-full bg-[#FFF1F2] text-[#E21B3C] font-display font-black text-xs">0</span>
-          </div>
-          <div id="cheat-alert-list" class="space-y-2.5 max-h-72 overflow-y-auto">
-            <p class="text-xs font-semibold text-[#777785]">No browser focus/tab alerts detected.</p>
-          </div>
-        </div>
-      </aside>
-    </main>
-    <div id="host-controls-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-5xl">
-      <div class="card-raised rounded-2xl px-4 py-3 border-2 border-[#E4E4EA] flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="sb-toggle-btn" type="button" class="cursor-pointer px-3 py-2 rounded-xl bg-[#DCFCE7] text-[#26890C] font-display font-extrabold text-xs">📺 Smartboard: ON</button>
-          <button id="prog-toggle-btn" type="button" class="cursor-pointer px-3 py-2 rounded-xl bg-[#EFF6FF] text-[#1368CE] font-display font-extrabold text-xs">Progression: MANUAL</button>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="pause-btn" type="button" class="cursor-pointer px-3.5 py-2 rounded-xl btn-3d btn-3d-gold font-display font-extrabold text-xs">Pause</button>
-          <button id="reveal-btn" type="button" class="cursor-pointer px-3.5 py-2 rounded-xl btn-3d btn-3d-purple font-display font-extrabold text-xs">Reveal Answer</button>
-          <button id="next-btn" type="button" class="cursor-pointer px-4 py-2 rounded-xl btn-3d btn-3d-green font-display font-extrabold text-xs">Next Question</button>
-          <button id="end-quiz-btn" type="button" class="cursor-pointer px-3.5 py-2 rounded-xl btn-3d btn-3d-red font-display font-extrabold text-xs">End Quiz</button>
-        </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+        <span id="badge-display-mode" class="hidden sm:inline-flex rounded-full bg-white/15 px-2.5 py-1">Smartboard Q</span>
+        <span id="badge-progression" class="rounded-full bg-white/15 px-2.5 py-1">Manual</span>
+        <span id="badge-smartboard" class="rounded-full bg-k-green px-2.5 py-1">SB ON</span>
+        <span id="timer-text" role="timer" aria-live="polite" class="rounded-full bg-white text-k-ink px-3 py-1 font-black tabular-nums">--</span>
+        <button id="room-music-btn" type="button" class="rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 font-extrabold cursor-pointer">🔊 Music</button>
+        <a id="open-smartboard-link" href="#" target="_blank" class="hidden rounded-full bg-k-gold text-k-ink px-3 py-1 font-black">Smartboard View ↗</a>
       </div>
     </div>
   </div>
+
+  <!-- Player Warning Banner -->
+  <div id="player-warning-banner" role="alert" class="hidden mx-auto max-w-4xl mt-4 px-4">
+    <div class="rounded-lg bg-k-red text-white px-4 py-3 font-extrabold text-sm text-center shadow-lg"></div>
+  </div>
+
+  <!-- Host Control Bar -->
+  <div id="host-controls-bar" class="hidden mx-auto max-w-7xl px-4 pt-4">
+    <div class="rounded-xl bg-white p-3 card-shadow flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="host-next-btn" type="button" class="btn-3d btn-3d-purple h-10 px-4 rounded-md text-xs font-black cursor-pointer">Start Quiz ▶</button>
+        <button id="host-pause-btn" type="button" class="btn-3d btn-3d-gold h-10 px-3 rounded-md text-xs font-black cursor-pointer">Pause</button>
+        <button id="host-reveal-btn" type="button" class="btn-3d btn-3d-blue h-10 px-3 rounded-md text-xs font-black cursor-pointer">Reveal Answer</button>
+        <button id="sb-toggle-btn" type="button" class="btn-3d btn-3d-lilac h-10 px-3 rounded-md text-xs font-black cursor-pointer">Smartboard: ON</button>
+        <button id="prog-toggle-btn" type="button" class="btn-3d btn-3d-lilac h-10 px-3 rounded-md text-xs font-black cursor-pointer">Flow: Manual</button>
+      </div>
+      <button id="host-end-btn" type="button" class="btn-3d btn-3d-red h-10 px-4 rounded-md text-xs font-black cursor-pointer">End Quiz</button>
+    </div>
+  </div>
+
+  <!-- Main Stage + Sidebar (Standings & Host Anti-Cheat Alert Center) -->
+  <div class="mx-auto max-w-7xl px-4 py-5 grid gap-5 lg:grid-cols-12">
+    <div class="lg:col-span-8 space-y-4" id="room-stage-col">
+      <div id="room-question-card" class="rounded-2xl bg-white p-5 sm:p-8 card-shadow"></div>
+      <div id="room-answer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
+    </div>
+
+    <aside id="room-sidebar" class="lg:col-span-4 space-y-4 h-fit">
+      <section id="standings-panel" class="rounded-2xl bg-white p-4 card-shadow space-y-3">
+        <div class="flex items-center justify-between border-b border-black/10 pb-2">
+          <h2 class="font-black text-sm text-k-ink">Live Players</h2>
+          <span id="players-count-pill" class="text-xs font-extrabold text-k-purple">0 Players</span>
+        </div>
+        <div id="standings-list" class="space-y-2 max-h-[300px] overflow-y-auto"></div>
+      </section>
+
+      <!-- Real-Time Host Anti-Cheat Alert Center -->
+      <section id="cheat-alert-center" class="hidden rounded-2xl bg-white p-4 card-shadow space-y-3">
+        <div class="flex items-center justify-between border-b border-black/10 pb-2.5">
+          <div class="flex items-center gap-2 font-black text-sm text-k-red">
+            <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg> Anti-Cheat Alerts
+          </div>
+          <span id="cheat-count-badge" class="rounded-full bg-k-red/10 px-2.5 py-0.5 text-xs font-black text-k-red">0</span>
+        </div>
+        <p class="text-[11px] font-semibold text-k-ink/55">Tracks detectable tab/window/app switches on laptop &amp; mobile browsers.</p>
+        <div id="cheat-alert-list" class="space-y-2.5 max-h-[360px] overflow-y-auto">
+          <div class="rounded-lg bg-k-gray p-4 text-center text-xs font-bold text-k-ink/50">No suspicious activity detected yet.</div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
   
-  <script src="/socket.io/socket.io.js" onerror="var s=document.createElement('script');s.src='/js/realtime-client.js';document.head.appendChild(s);"></script>
-  <script src="/js/stitch-wire.js?v=20261216k"></script>
+  <div id="qa-toast-host" class="pointer-events-none fixed inset-x-0 bottom-5 z-[300] flex flex-col items-center gap-2 px-4"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/stitch-wire.js?v=20261218r1" defer></script>
 </body>
 </html>
