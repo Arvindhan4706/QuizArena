@@ -13,6 +13,7 @@ import {
   playerActivitySchema,
   cheatActionSchema,
   getCorrectIndices,
+  gradeQuestionAnswer,
   isCorrectAnswer,
 } from './schemas.mjs';
 import { resolveSessionUser, verifyHostQuizOwnership } from './quizStore.mjs';
@@ -316,7 +317,7 @@ export function setupSocketEngine(io) {
         return fail(ack, parsed.error.issues[0]?.message || 'Please check your nickname and room code.');
       }
 
-      const { code: rawCode, nickname: rawNick, avatar, token, teamId } = parsed.data;
+      const { code: rawCode, nickname: rawNick, avatar, token, teamId, deviceId } = parsed.data;
       const nickCheck = sanitizeNickname(rawNick);
       if (!nickCheck.ok) {
         return fail(ack, nickCheck.error);
@@ -333,6 +334,9 @@ export function setupSocketEngine(io) {
       if (sessionUser?.id && room.kickedIds?.has(sessionUser.id)) {
         return fail(ack, 'You were removed from this room by the host.');
       }
+      if (deviceId && room.kickedDeviceIds?.has(deviceId)) {
+        return fail(ack, 'This device was removed from this room by the host.');
+      }
 
       // Check if player is reconnecting with existing token or authenticated guest/user cookie
       let player = token
@@ -340,6 +344,13 @@ export function setupSocketEngine(io) {
         : null;
       if (!player && sessionUser?.id) {
         player = [...room.players.values()].find((p) => p.userId === sessionUser.id && p.disconnected);
+      }
+      if (!player && deviceId) {
+        const activeSameDevice = [...room.players.values()].find((p) => !p.isBot && !p.disconnected && p.deviceId && p.deviceId === deviceId);
+        if (activeSameDevice) {
+          return fail(ack, 'This device is already in the room. Only one entry per student is allowed.');
+        }
+        player = [...room.players.values()].find((p) => !p.isBot && p.disconnected && p.deviceId && p.deviceId === deviceId) || null;
       }
 
       if (!player && room.isLocked) {
@@ -400,6 +411,7 @@ export function setupSocketEngine(io) {
           id: randomUUID(),
           // Bind guest/linked participants to their verified server session cookie.
           userId: sessionUser?.id || null,
+          deviceId: deviceId || null,
           token: randomUUID(),
           socketId: socket.id,
           nickname: resolvedNickname,
@@ -614,36 +626,74 @@ export function setupSocketEngine(io) {
         }
       }
 
-      const clientIndex = parsed.data.answerIndex;
-      if (clientIndex >= question.options.length) {
-        logSuspicious('out_of_range_answer', socket, { playerId: player.id, index: clientIndex }, room);
-        return fail(ack, 'Option index out of range.');
+      const qType = question.type || 'mcq';
+      const clientIndex = Number.isInteger(parsed.data.answerIndex) ? parsed.data.answerIndex : 0;
+      let canonicalIndex = clientIndex;
+      let canonicalOrder = null;
+
+      if (qType === 'mcq' || qType === 'poll' || qType === 'ordering') {
+        if (qType === 'ordering') {
+          const order = getPlayerOptionOrder(room.code, question.id, player.id, question.options.length, Boolean(room.randomizeOptions));
+          canonicalOrder = Array.isArray(parsed.data.answerOrder)
+            ? parsed.data.answerOrder.map((ci) => order[ci]).filter((v) => typeof v === 'number')
+            : [];
+        } else {
+          if (clientIndex >= question.options.length) {
+            logSuspicious('out_of_range_answer', socket, { playerId: player.id, index: clientIndex }, room);
+            return fail(ack, 'Option index out of range.');
+          }
+          const order = getPlayerOptionOrder(room.code, question.id, player.id, question.options.length, Boolean(room.randomizeOptions && qType === 'mcq'));
+          canonicalIndex = order[clientIndex];
+          if (typeof canonicalIndex !== 'number' || canonicalIndex < 0 || canonicalIndex >= question.options.length) {
+            return fail(ack, 'Invalid option index.');
+          }
+        }
       }
 
-      const order = getPlayerOptionOrder(room.code, question.id, player.id, question.options.length, Boolean(room.randomizeOptions));
-      const index = order[clientIndex];
-      if (typeof index !== 'number' || index < 0 || index >= question.options.length) {
-        return fail(ack, 'Invalid option index.');
-      }
-
+      const index = canonicalIndex;
       const totalDuration = question.timeLimit * 1000;
       const remainingMs = Math.max(0, room.deadlineAt - Date.now());
       const elapsedRatio = Math.max(0, remainingMs / totalDuration);
 
-      // Score via mode engine (canonical question index)
-      let scoreResult = { isCorrect: isCorrectAnswer(question, index), points: 0 };
-      if (room.engine && typeof room.engine.scoreAnswer === 'function') {
-        scoreResult = room.engine.scoreAnswer(player, index, question, elapsedRatio);
+      // Grade via unified multi-type grader & mode engine
+      let scoreResult = { isCorrect: false, points: 0, isSurvey: false, responseLabel: '' };
+      if (qType === 'mcq') {
+        if (room.engine && typeof room.engine.scoreAnswer === 'function') {
+          scoreResult = room.engine.scoreAnswer(player, index, question, elapsedRatio);
+        } else {
+          const isCorrect = isCorrectAnswer(question, index);
+          const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
+          player.score += pts;
+          scoreResult = { isCorrect, points: pts };
+        }
+        scoreResult.isSurvey = false;
+        scoreResult.responseLabel = question.options?.[index] || '';
       } else {
-        const isCorrect = isCorrectAnswer(question, index);
-        const pts = isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
-        player.score += pts;
-        scoreResult = { isCorrect, points: pts };
+        const g = gradeQuestionAnswer(question, {
+          answerIndex: index,
+          answerText: parsed.data.answerText,
+          answerNumber: parsed.data.answerNumber,
+          answerOrder: canonicalOrder,
+        });
+        const pts = !g.isSurvey && g.isCorrect ? Math.round(100 + 50 * elapsedRatio) : 0;
+        if (pts > 0) player.score += pts;
+        scoreResult = { isCorrect: g.isCorrect, points: pts, isSurvey: g.isSurvey, responseLabel: g.responseLabel };
       }
+
+      // Record per-question teacher report stats
+      if (!room.questionStats) room.questionStats = {};
+      if (!room.questionStats[question.id]) {
+        room.questionStats[question.id] = { answered: 0, correct: 0, responses: {} };
+      }
+      const qStat = room.questionStats[question.id];
+      qStat.answered += 1;
+      if (scoreResult.isCorrect) qStat.correct += 1;
+      const respKey = String(scoreResult.responseLabel || '').trim().slice(0, 60);
+      if (respKey) qStat.responses[respKey] = (qStat.responses[respKey] || 0) + 1;
 
       if (player.doubleNext) {
         player.doubleNext = false;
-        if (scoreResult.isCorrect && scoreResult.points > 0) {
+        if (!scoreResult.isSurvey && scoreResult.isCorrect && scoreResult.points > 0) {
           player.score += scoreResult.points;
           scoreResult.points *= 2;
         }
@@ -653,7 +703,9 @@ export function setupSocketEngine(io) {
         answerIndex: index,
         clientAnswerIndex: clientIndex,
         isCorrect: scoreResult.isCorrect,
+        isSurvey: Boolean(scoreResult.isSurvey),
         points: scoreResult.points,
+        responseLabel: scoreResult.responseLabel || '',
         submittedAt: Date.now(),
         ...scoreResult,
       };
@@ -661,6 +713,7 @@ export function setupSocketEngine(io) {
         questionId: question.id,
         answerIndex: index,
         isCorrect: scoreResult.isCorrect,
+        isSurvey: Boolean(scoreResult.isSurvey),
         points: scoreResult.points,
         submittedAt: Date.now(),
       });
@@ -816,6 +869,10 @@ export function setupSocketEngine(io) {
       if (target.userId) {
         if (!room.kickedIds) room.kickedIds = new Set();
         room.kickedIds.add(target.userId);
+      }
+      if (target.deviceId) {
+        if (!room.kickedDeviceIds) room.kickedDeviceIds = new Set();
+        room.kickedDeviceIds.add(target.deviceId);
       }
       room.players.delete(targetId);
       delete room.answers[targetId];
@@ -997,6 +1054,10 @@ export function setupSocketEngine(io) {
         if (target.userId) {
           if (!room.kickedIds) room.kickedIds = new Set();
           room.kickedIds.add(target.userId);
+        }
+        if (target.deviceId) {
+          if (!room.kickedDeviceIds) room.kickedDeviceIds = new Set();
+          room.kickedDeviceIds.add(target.deviceId);
         }
         room.players.delete(playerId);
         delete room.answers[playerId];

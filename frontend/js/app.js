@@ -880,9 +880,9 @@
       <div class="w-full max-w-xl rounded-xl border border-electric-lime/40 bg-dark-surface-container-low p-6 text-warm-white shadow-2xl">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <span class="inline-flex items-center gap-1 rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">OPEN-SOURCE ARENA</span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-electric-lime/15 px-3 py-1 text-label-sm font-bold text-electric-lime">CLASSROOM ARENA</span>
             <h2 class="mt-2 font-display text-headline-md font-bold">Welcome to Andzee</h2>
-            <p class="mt-1 text-body-md text-dark-on-surface-variant">Create quizzes freely, launch real-time multiplayer rooms with a 6-character PIN, and compete across 4 modes.</p>
+            <p class="mt-1 text-body-md text-dark-on-surface-variant">Create quizzes freely, launch real-time multiplayer rooms with a 4-digit numeric PIN, and compete across 4 modes.</p>
           </div>
           <button type="button" id="qa-ob-skip" class="rounded-lg p-1.5 text-dark-on-surface-variant hover:text-warm-white" aria-label="Skip welcome">✕</button>
         </div>

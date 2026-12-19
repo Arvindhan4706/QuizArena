@@ -12,49 +12,65 @@
   <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
+  <div id="page-loader" style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#46178F;transition:opacity .25s ease">
+    <div style="text-align:center;color:#fff;font-family:Montserrat,sans-serif">
+      <div style="font-size:2rem;font-weight:900;letter-spacing:-0.04em">Andzee<span style="color:#FFA602">!</span></div>
+      <div style="margin-top:8px;font-size:.8rem;font-weight:700;opacity:.8">Loading classroom…</div>
+    </div>
+  </div>
+  <script>(function(){function h(){var el=document.getElementById('page-loader');if(!el)return;el.style.opacity='0';el.style.pointerEvents='none';setTimeout(function(){el.remove();},260);}if(document.readyState!=='loading')h();else document.addEventListener('DOMContentLoaded',h);setTimeout(h,1500);})();</script>
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
   
 <main id="main-content" class="flex-1 bg-k-gray">
-  <div class="bg-k-purple text-white px-4 py-3 shadow-md">
-    <div class="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <a href="/" class="font-black text-xl tracking-tight text-white">Andzee<span class="text-k-gold">!</span></a>
-        <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-black tracking-wider">PIN: <span id="hdr-pin">----</span></span>
-        <span id="hdr-question" class="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">Lobby</span>
+  <div class="bg-k-purple text-white px-3 py-2 sm:px-4 sm:py-3 shadow-md">
+    <div class="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="/" class="font-black text-lg sm:text-xl tracking-tight text-white">Andzee<span class="text-k-gold">!</span></a>
+        <span class="rounded-full bg-white/15 px-2.5 py-0.5 sm:py-1 text-xs font-black tracking-wider">PIN: <span id="hdr-pin">----</span></span>
+        <span id="hdr-question" class="rounded-full bg-black/25 px-2.5 py-0.5 sm:py-1 text-xs font-extrabold">Lobby</span>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-        <span id="badge-display-mode" class="hidden sm:inline-flex rounded-full bg-white/15 px-2.5 py-1">Smartboard Q</span>
-        <span id="badge-progression" class="rounded-full bg-white/15 px-2.5 py-1">Manual</span>
-        <span id="badge-smartboard" class="rounded-full bg-k-green px-2.5 py-1">SB ON</span>
-        <span id="timer-text" role="timer" aria-live="polite" class="rounded-full bg-white text-k-ink px-3 py-1 font-black tabular-nums">--</span>
-        <button id="room-music-btn" type="button" class="rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 font-extrabold cursor-pointer">🔊 Music</button>
-        <a id="open-smartboard-link" href="#" target="_blank" class="hidden rounded-full bg-k-gold text-k-ink px-3 py-1 font-black">Smartboard View ↗</a>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-extrabold">
+        <span id="badge-display-mode" class="hidden md:inline-flex rounded-full bg-white/15 px-2.5 py-1">Smartboard Q</span>
+        <span id="badge-progression" class="hidden md:inline-flex rounded-full bg-white/15 px-2.5 py-1">Manual</span>
+        <span id="badge-smartboard" class="hidden md:inline-flex rounded-full bg-k-green px-2.5 py-1">SB ON</span>
+        <span id="timer-text" role="timer" aria-live="polite" class="rounded-full bg-white text-k-ink px-2.5 sm:px-3 py-0.5 sm:py-1 font-black tabular-nums">--</span>
+        <button id="room-tts-btn" type="button" title="Read question aloud" aria-label="Read question aloud" class="rounded-full bg-white/15 hover:bg-white/25 px-2 py-1 font-extrabold cursor-pointer">🗣</button>
+        <button id="room-font-btn" type="button" title="Toggle bigger font" aria-label="Toggle bigger font" aria-pressed="false" class="rounded-full bg-white/15 hover:bg-white/25 px-2 py-1 font-black cursor-pointer">A+</button>
+        <button id="room-fullscreen-btn" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen" class="hidden sm:inline-flex rounded-full bg-white/15 hover:bg-white/25 px-2.5 py-1 font-extrabold cursor-pointer">⛶</button>
+        <button id="room-music-btn" type="button" class="rounded-full bg-white/15 hover:bg-white/25 px-2.5 py-1 font-extrabold cursor-pointer">🔊 Music</button>
+        <a id="open-smartboard-link" href="#" target="_blank" class="hidden rounded-full bg-k-gold text-k-ink px-2.5 py-1 font-black">Smartboard ↗</a>
       </div>
     </div>
   </div>
 
-  <div id="player-warning-banner" role="alert" class="hidden mx-auto max-w-4xl mt-4 px-4">
-    <div class="rounded-lg bg-k-red text-white px-4 py-3 font-extrabold text-sm text-center shadow-lg"></div>
+  <div id="player-warning-banner" role="alert" class="hidden mx-auto max-w-4xl mt-3 px-3">
+    <div class="rounded-lg bg-k-red text-white px-4 py-2.5 font-extrabold text-sm text-center shadow-lg"></div>
   </div>
 
-  <div id="host-controls-bar" class="hidden mx-auto max-w-7xl px-4 pt-4">
-    <div class="rounded-lg bg-white p-3 card-shadow flex flex-wrap items-center justify-between gap-2">
+  <div id="host-controls-bar" class="hidden mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-4">
+    <div class="rounded-lg bg-white p-2.5 sm:p-3 card-shadow flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
-        <button id="host-next-btn" type="button" class="btn-3d btn-3d-purple h-10 px-4 rounded-md text-xs font-black cursor-pointer">Start Quiz ▶</button>
-        <button id="host-pause-btn" type="button" class="btn-3d btn-3d-gold h-10 px-3 rounded-md text-xs font-black cursor-pointer">Pause</button>
-        <button id="host-reveal-btn" type="button" class="btn-3d btn-3d-blue h-10 px-3 rounded-md text-xs font-black cursor-pointer">Reveal Answer</button>
-        <button id="sb-toggle-btn" type="button" class="btn-3d btn-3d-lilac h-10 px-3 rounded-md text-xs font-black cursor-pointer">Smartboard: ON</button>
-        <button id="prog-toggle-btn" type="button" class="btn-3d btn-3d-lilac h-10 px-3 rounded-md text-xs font-black cursor-pointer">Flow: Manual</button>
+        <button id="host-next-btn" type="button" class="btn-3d btn-3d-purple h-9 sm:h-10 px-3 sm:px-4 rounded-md text-xs font-black cursor-pointer">Start Quiz ▶</button>
+        <button id="host-pause-btn" type="button" class="btn-3d btn-3d-gold h-9 sm:h-10 px-3 rounded-md text-xs font-black cursor-pointer">Pause</button>
+        <button id="host-reveal-btn" type="button" class="btn-3d btn-3d-blue h-9 sm:h-10 px-3 rounded-md text-xs font-black cursor-pointer">Reveal Answer</button>
+        <button id="host-lock-btn" type="button" class="btn-3d btn-3d-lilac h-9 sm:h-10 px-3 rounded-md text-xs font-black cursor-pointer">🔓 Unlocked</button>
+        <button id="sb-toggle-btn" type="button" class="btn-3d btn-3d-lilac h-9 sm:h-10 px-3 rounded-md text-xs font-black cursor-pointer">Smartboard: ON</button>
+        <button id="prog-toggle-btn" type="button" class="btn-3d btn-3d-lilac h-9 sm:h-10 px-3 rounded-md text-xs font-black cursor-pointer">Flow: Manual</button>
       </div>
-      <button id="host-end-btn" type="button" class="btn-3d btn-3d-red h-10 px-4 rounded-md text-xs font-black cursor-pointer">End Quiz</button>
+      <button id="host-end-btn" type="button" class="btn-3d btn-3d-red h-9 sm:h-10 px-3 sm:px-4 rounded-md text-xs font-black cursor-pointer">End Quiz</button>
     </div>
   </div>
 
-  <div class="mx-auto max-w-7xl px-4 py-5 grid gap-5 lg:grid-cols-12">
-    <div class="lg:col-span-8 space-y-4" id="room-stage-col">
-      <div id="room-question-card" class="rounded-xl bg-white p-5 sm:p-8 card-shadow"></div>
-      <div id="room-answer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
+  <div class="mx-auto max-w-7xl px-2.5 py-2.5 sm:px-4 sm:py-5 grid gap-3 sm:gap-5 lg:grid-cols-12">
+    <div class="lg:col-span-8 space-y-2.5 sm:space-y-4" id="room-stage-col">
+      <div id="room-question-card" class="rounded-xl bg-white p-3 sm:p-8 card-shadow">
+        <div class="py-10 text-center space-y-2">
+          <div class="mx-auto h-8 w-8 rounded-full border-4 border-k-purple/25 border-t-k-purple animate-spin"></div>
+          <p class="text-sm font-bold text-k-ink/60">Connecting to live room…</p>
+        </div>
+      </div>
+      <div id="room-answer-grid" class="grid grid-cols-2 gap-2 sm:gap-4"></div>
     </div>
 
     <aside id="room-sidebar" class="lg:col-span-4 space-y-4 h-fit">

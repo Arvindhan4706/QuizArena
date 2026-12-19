@@ -33,25 +33,31 @@ const MIME_TYPES = {
 const CLEAN_HTML_ROUTES = {
   '/': 'index.html',
   '/index.html': 'index.html',
-  '/join': 'join.html',
-  '/host': 'host.html',
-  '/library': 'library.html',
-  '/create': 'create.html',
-  '/profile': 'profile.html',
-  '/classrooms': 'classrooms.html',
-  '/tournaments': 'tournaments.html',
-  '/friends': 'friends.html',
+  '/discover': 'index.html',
+  '/modes': 'index.html',
+  '/practice': 'index.html',
+  '/join': 'index.html',
+  '/challenge': 'index.html',
+  '/host': 'index.html',
+  '/library': 'index.html',
+  '/create': 'index.html',
+  '/profile': 'index.html',
+  '/collection': 'index.html',
+  '/settings': 'index.html',
+  '/history': 'index.html',
+  '/classrooms': 'index.html',
+  '/tournaments': 'index.html',
+  '/friends': 'index.html',
   '/admin': 'admin.html',
-  '/modes': 'modes.html',
-  '/about': 'about.html',
-  '/faq': 'faq.html',
-  '/login': 'login.html',
-  '/register': 'register.html',
-  '/forgot-password': 'forgot-password.html',
-  '/reset-password': 'reset-password.html',
-  '/verify-email': 'verify-email.html',
-  '/privacy': 'privacy.html',
-  '/terms': 'terms.html',
+  '/about': 'index.html',
+  '/faq': 'index.html',
+  '/login': 'index.html',
+  '/register': 'index.html',
+  '/forgot-password': 'index.html',
+  '/reset-password': 'index.html',
+  '/verify-email': 'index.html',
+  '/privacy': 'index.html',
+  '/terms': 'index.html',
   '/forbidden': 'forbidden.html',
   '/maintenance': 'maintenance.html',
 };
@@ -64,7 +70,7 @@ function applySecurityHeaders(res) {
   res.setHeader('X-XSS-Protection', '0');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' ws: wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; media-src 'self' data: https:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; connect-src 'self' ws: wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
   );
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
@@ -140,11 +146,15 @@ const httpServer = createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/room/')) {
-      return serveFile(res, path.join(FRONTEND_DIR, 'room.html'), 200);
+      return serveFile(res, path.join(FRONTEND_DIR, 'index.html'), 200);
+    }
+
+    if (pathname.startsWith('/challenge/')) {
+      return serveFile(res, path.join(FRONTEND_DIR, 'index.html'), 200);
     }
 
     if (pathname.startsWith('/history/')) {
-      return serveFile(res, path.join(FRONTEND_DIR, 'history.html'), 200);
+      return serveFile(res, path.join(FRONTEND_DIR, 'index.html'), 200);
     }
 
     // Serve static assets inside frontend/ safely
@@ -152,7 +162,7 @@ const httpServer = createServer(async (req, res) => {
     if (safeRel) {
       const candidate = path.resolve(FRONTEND_DIR, safeRel);
       if (candidate.startsWith(FRONTEND_DIR + path.sep) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        const isStaticAsset = safeRel.startsWith('css/') || safeRel.startsWith('js/') || safeRel.startsWith('images/');
+        const isStaticAsset = safeRel.startsWith('css/') || safeRel.startsWith('js/') || safeRel.startsWith('images/') || safeRel.startsWith('spa-assets/');
         const cacheHeader = isStaticAsset ? 'public, max-age=3600' : 'no-cache';
         return serveFile(res, candidate, 200, cacheHeader);
       }

@@ -12,6 +12,13 @@
   <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
+  <div id="page-loader" style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#46178F;transition:opacity .25s ease">
+    <div style="text-align:center;color:#fff;font-family:Montserrat,sans-serif">
+      <div style="font-size:2rem;font-weight:900;letter-spacing:-0.04em">Andzee<span style="color:#FFA602">!</span></div>
+      <div style="margin-top:8px;font-size:.8rem;font-weight:700;opacity:.8">Loading classroom…</div>
+    </div>
+  </div>
+  <script>(function(){function h(){var el=document.getElementById('page-loader');if(!el)return;el.style.opacity='0';el.style.pointerEvents='none';setTimeout(function(){el.remove();},260);}if(document.readyState!=='loading')h();else document.addEventListener('DOMContentLoaded',h);setTimeout(h,1500);})();</script>
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
   <header class="sticky top-0 z-50 border-b border-black/5 bg-white/95 backdrop-blur">
@@ -113,6 +120,9 @@
       <option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option>
     </select>
     <div class="ml-auto flex flex-wrap items-center gap-2">
+      <button id="open-qbank-btn" type="button" class="h-10 px-3 rounded-md border border-k-purple/30 bg-k-lilac text-k-purple hover:bg-k-purple hover:text-white font-bold text-xs cursor-pointer transition">
+        Question Bank
+      </button>
       <button id="import-csv-btn" type="button" class="btn-3d btn-3d-lilac h-10 px-3 rounded-md font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer">
         <svg width="18" height="18" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Import CSV
       </button>
@@ -150,7 +160,7 @@
       <div class="mx-auto max-w-4xl space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 text-xs font-extrabold uppercase tracking-wider text-k-ink/55">
           <span id="studio-q-counter">Question 1 of 1</span>
-          <span>Multiple correct answers supported</span>
+          <span id="studio-type-hint">Multiple correct answers supported</span>
         </div>
 
         <textarea id="question-prompt" rows="2" placeholder="Start typing your question…" aria-label="Question text"
@@ -161,78 +171,128 @@
             <span class="flex h-14 w-14 items-center justify-center rounded-full bg-k-lilac text-k-purple shadow-sm">
               <svg width="28" height="28" viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="#46178f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><line x1="16" y1="5" x2="22" y2="5"/><line x1="19" y1="2" x2="19" y2="8"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
             </span>
-            <div class="text-sm font-extrabold text-k-ink">Question Image / Media Column</div>
-            <p class="text-xs font-semibold text-k-ink/60">Upload an image file or paste an image URL to show during this question.</p>
+            <div class="text-sm font-extrabold text-k-ink">Question Image / Video Media</div>
+            <p class="text-xs font-semibold text-k-ink/60">Upload an image file or paste an image / YouTube / MP4 video URL.</p>
           </div>
           <div id="media-preview-wrap" class="hidden relative mx-auto max-w-sm">
             <img id="media-preview-img" src="" alt="Question visual" class="mx-auto max-h-48 rounded-md object-contain shadow"/>
-            <button id="media-clear-btn" type="button" class="mt-2 rounded bg-k-red/10 px-3 py-1 text-xs font-extrabold text-k-red hover:bg-k-red/20 cursor-pointer">Remove Image</button>
+            <div id="media-preview-video" class="hidden mx-auto max-h-48 rounded-md overflow-hidden shadow bg-black"></div>
+            <p id="media-error" role="alert" class="hidden mt-2 rounded bg-k-red/10 px-3 py-1.5 text-xs font-extrabold text-k-red">Could not load this image URL — check the link or upload an image file.</p>
+            <button id="media-clear-btn" type="button" class="mt-2 rounded bg-k-red/10 px-3 py-1 text-xs font-extrabold text-k-red hover:bg-k-red/20 cursor-pointer">Remove Media</button>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <select id="question-media-type" aria-label="Media type" class="h-9 rounded-md border border-black/15 bg-white px-2.5 text-xs font-bold">
+              <option value="image">Image</option>
+              <option value="video">Video</option>
+            </select>
             <label class="btn-3d btn-3d-lilac h-9 px-3 rounded-md font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
               <svg width="18" height="18" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Upload Image
               <input id="question-image-file" type="file" accept="image/*" class="sr-only"/>
             </label>
-            <input id="question-media-url" type="url" placeholder="Or paste image URL (https://...)" aria-label="Question image URL"
+            <input id="question-media-url" type="url" placeholder="Or paste image / video URL (https://...)" aria-label="Question media URL"
               class="h-9 min-w-[210px] flex-1 max-w-xs rounded-md border border-black/15 bg-white px-3 text-xs font-bold focus:border-k-purple focus:outline-none"/>
           </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          
-            <div data-opt-card="0" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
-              <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-red text-white">
-                <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg>
-              </span>
-              <input id="opt-0" type="text" maxlength="100" placeholder="Add answer 1" aria-label="Answer 1"
-                class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
-              <button type="button" data-correct-btn="0" aria-label="Mark answer 1 as correct" aria-pressed="false" title="Toggle correct answer"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
-                <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-            </div>
-            <div data-opt-card="1" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
-              <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-blue text-white">
-                <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg>
-              </span>
-              <input id="opt-1" type="text" maxlength="100" placeholder="Add answer 2" aria-label="Answer 2"
-                class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
-              <button type="button" data-correct-btn="1" aria-label="Mark answer 2 as correct" aria-pressed="false" title="Toggle correct answer"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
-                <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-            </div>
-            <div data-opt-card="2" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
-              <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-yellow text-white">
-                <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
-              </span>
-              <input id="opt-2" type="text" maxlength="100" placeholder="Add answer 3 (optional)" aria-label="Answer 3"
-                class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
-              <button type="button" data-correct-btn="2" aria-label="Mark answer 3 as correct" aria-pressed="false" title="Toggle correct answer"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
-                <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-            </div>
-            <div data-opt-card="3" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
-              <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-green text-white">
-                <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg>
-              </span>
-              <input id="opt-3" type="text" maxlength="100" placeholder="Add answer 4 (optional)" aria-label="Answer 4"
-                class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
-              <button type="button" data-correct-btn="3" aria-label="Mark answer 4 as correct" aria-pressed="false" title="Toggle correct answer"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
-                <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-            </div>
+        <div id="mcq-options-wrap">
+          <div class="grid gap-3 sm:grid-cols-2">
+            
+              <div data-opt-card="0" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
+                <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-red text-white">
+                  <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg>
+                </span>
+                <input id="opt-0" type="text" maxlength="100" placeholder="Add answer 1" aria-label="Answer 1"
+                  class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
+                <button type="button" data-correct-btn="0" aria-label="Mark answer 1 as correct" aria-pressed="false" title="Toggle correct answer"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+              <div data-opt-card="1" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
+                <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-blue text-white">
+                  <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg>
+                </span>
+                <input id="opt-1" type="text" maxlength="100" placeholder="Add answer 2" aria-label="Answer 2"
+                  class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
+                <button type="button" data-correct-btn="1" aria-label="Mark answer 2 as correct" aria-pressed="false" title="Toggle correct answer"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+              <div data-opt-card="2" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
+                <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-yellow text-white">
+                  <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
+                </span>
+                <input id="opt-2" type="text" maxlength="100" placeholder="Add answer 3 (optional)" aria-label="Answer 3"
+                  class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
+                <button type="button" data-correct-btn="2" aria-label="Mark answer 3 as correct" aria-pressed="false" title="Toggle correct answer"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+              <div data-opt-card="3" class="flex min-h-[72px] items-center gap-2 rounded-md p-2 bg-white card-shadow transition-colors">
+                <span class="flex h-12 w-11 shrink-0 items-center justify-center rounded bg-k-green text-white">
+                  <svg width="20" height="20" viewBox="0 0 32 32" class="h-6 w-6" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg>
+                </span>
+                <input id="opt-3" type="text" maxlength="100" placeholder="Add answer 4 (optional)" aria-label="Answer 4"
+                  class="min-w-0 flex-1 bg-transparent text-base font-bold text-k-ink placeholder:text-k-ink/35 focus:outline-none"/>
+                <button type="button" data-correct-btn="3" aria-label="Mark answer 4 as correct" aria-pressed="false" title="Toggle correct answer"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-black/15 text-k-ink/25 transition hover:border-k-green hover:text-k-green cursor-pointer">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+          </div>
+          <p id="mcq-tip" class="mt-2 text-center text-xs font-bold text-k-ink/60">
+            Tip: Click two or more circle checkmarks to allow multiple correct answers on any question.
+          </p>
         </div>
-        <p class="text-center text-xs font-bold text-k-ink/60">
-          Tip: Click two or more circle checkmarks to allow multiple correct answers on any question.
-        </p>
+
+        <div id="type-answer-panel" class="hidden rounded-lg bg-white p-5 card-shadow space-y-2">
+          <label for="accepted-answers-input" class="block text-sm font-black text-k-ink">Accepted Answers (comma-separated)</label>
+          <input id="accepted-answers-input" type="text" placeholder="e.g. Newton, N, newton"
+            class="h-11 w-full rounded-md border-2 border-black/15 px-3 text-base font-bold focus:border-k-purple focus:outline-none"/>
+          <p class="text-xs font-semibold text-k-ink/60">Matching is case-insensitive and ignores extra spaces.</p>
+        </div>
+
+        <div id="slider-panel" class="hidden rounded-lg bg-white p-5 card-shadow grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label for="slider-min" class="block text-xs font-extrabold mb-1">Min</label>
+            <input id="slider-min" type="number" value="0" class="h-10 w-full rounded-md border-2 border-black/15 px-3 font-bold"/>
+          </div>
+          <div>
+            <label for="slider-max" class="block text-xs font-extrabold mb-1">Max</label>
+            <input id="slider-max" type="number" value="100" class="h-10 w-full rounded-md border-2 border-black/15 px-3 font-bold"/>
+          </div>
+          <div>
+            <label for="slider-correct" class="block text-xs font-extrabold mb-1">Target</label>
+            <input id="slider-correct" type="number" value="50" class="h-10 w-full rounded-md border-2 border-black/15 px-3 font-bold"/>
+          </div>
+          <div>
+            <label for="slider-tolerance" class="block text-xs font-extrabold mb-1">Tolerance (±)</label>
+            <input id="slider-tolerance" type="number" value="5" min="0" class="h-10 w-full rounded-md border-2 border-black/15 px-3 font-bold"/>
+          </div>
+        </div>
+
+        <div id="word-cloud-panel" class="hidden rounded-lg bg-k-lilac/60 border-2 border-k-purple/20 p-5 text-center">
+          <div class="text-sm font-black text-k-purple">Word Cloud Mode</div>
+          <p class="mt-1 text-xs font-semibold text-k-ink/70">Students type a short word or phrase. Responses are grouped into a live summary when revealed (no right/wrong penalty).</p>
+        </div>
       </div>
     </section>
 
     <aside class="w-full md:w-[296px] shrink-0 border-t md:border-t-0 md:border-l border-black/10 bg-white p-4 space-y-4">
       <h2 class="text-sm font-black uppercase tracking-wider text-k-ink/60">Question Properties</h2>
+      <div>
+        <label for="question-type" class="block text-xs font-extrabold mb-1">Question Type</label>
+        <select id="question-type" class="h-10 w-full rounded-md border-2 border-black/10 bg-white px-3 text-sm font-bold">
+          <option value="mcq">Multiple Choice</option>
+          <option value="poll">Poll (Survey)</option>
+          <option value="type_answer">Type the Answer</option>
+          <option value="slider">Slider (Number Guess)</option>
+          <option value="ordering">Ordering / Puzzle</option>
+          <option value="word_cloud">Word Cloud</option>
+        </select>
+      </div>
       <div>
         <label for="question-time-limit" class="block text-xs font-extrabold mb-1">Time Limit</label>
         <select id="question-time-limit" class="h-10 w-full rounded-md border-2 border-black/10 bg-white px-3 text-sm font-bold">
@@ -249,11 +309,35 @@
         <textarea id="question-explanation" rows="2" placeholder="Shown after reveal..."
           class="w-full rounded-md border-2 border-black/10 p-2.5 text-sm font-semibold focus:border-k-purple focus:outline-none"></textarea>
       </div>
+      <div class="pt-2 border-t border-black/10 space-y-2">
+        <div class="text-xs font-black uppercase tracking-wider text-k-ink/60">Quiz Cover Image</div>
+        <img id="cover-preview-img" src="" alt="Quiz cover preview" class="hidden w-full h-24 rounded-md object-cover border border-black/10"/>
+        <p id="cover-error" role="alert" class="hidden rounded bg-k-red/10 px-2 py-1 text-[11px] font-bold text-k-red">Could not load cover image URL.</p>
+        <input id="quiz-cover-url" type="url" placeholder="Cover URL (https://...)"
+          class="h-9 w-full rounded-md border border-black/15 px-2.5 text-xs font-bold focus:border-k-purple focus:outline-none"/>
+        <label class="w-full h-9 rounded-md border border-black/15 bg-k-gray hover:bg-k-lilac font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer">
+          <svg width="18" height="18" viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Upload Cover Image
+          <input id="quiz-cover-file" type="file" accept="image/*" class="sr-only"/>
+        </label>
+      </div>
       <div class="pt-2 border-t border-black/10 grid grid-cols-2 gap-2">
         <button id="dup-question-btn" type="button" class="h-9 rounded-md border border-black/15 font-bold text-xs hover:bg-k-gray cursor-pointer">Duplicate</button>
         <button id="del-question-btn" type="button" class="h-9 rounded-md bg-k-red/10 text-k-red font-bold text-xs hover:bg-k-red/20 cursor-pointer">Delete</button>
       </div>
     </aside>
+  </div>
+  <div id="qbank-modal" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-2xl max-h-[80vh] flex flex-col rounded-xl bg-white card-shadow overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-black/10">
+        <h3 class="text-lg font-black">Question Bank — Reuse Saved Questions</h3>
+        <button id="close-qbank-btn" type="button" class="h-8 w-8 rounded-full bg-k-gray font-black cursor-pointer">✕</button>
+      </div>
+      <div class="px-5 py-3 border-b border-black/10">
+        <input id="qbank-search" type="search" placeholder="Search questions across your saved quizzes…"
+          class="h-10 w-full rounded-md border-2 border-black/10 px-3 text-sm font-bold focus:border-k-purple focus:outline-none"/>
+      </div>
+      <div id="qbank-list" class="flex-1 overflow-y-auto p-5 space-y-2.5 text-sm"></div>
+    </div>
   </div>
 </main>
   
@@ -296,8 +380,10 @@
       <ul class="mt-4 space-y-2.5">
         <li><a href="/modes" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Modes &amp; rules</a></li>
         <li><a href="/profile" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Profile &amp; rankings</a></li>
-        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">FAQ</a></li>
-        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About</a></li>
+        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Help / FAQ</a></li>
+        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About &amp; Contact</a></li>
+        <li><a href="/privacy" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Privacy Policy</a></li>
+        <li><a href="/terms" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Terms of Use</a></li>
       </ul>
     </div>
   </div>

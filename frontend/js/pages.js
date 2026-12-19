@@ -8,9 +8,9 @@
     if (!pinForm) return;
     pinForm.onsubmit = (e) => {
       e.preventDefault();
-      const raw = pinForm.pin.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (raw.length !== 6) {
-        toast('Enter a 6-character room PIN to join.', 'warn');
+      const raw = pinForm.pin.value.trim().replace(/\D/g, '');
+      if (raw.length !== 4) {
+        toast('Enter a valid 4-digit numeric room PIN to join.', 'warn');
         return;
       }
       location.href = `/join?code=${encodeURIComponent(raw)}`;
@@ -147,10 +147,10 @@
 
     if (spectateBtn) {
       spectateBtn.onclick = () => {
-        const c = codeInput.value.trim().toUpperCase();
-        if (!/^[A-HJ-NP-Z2-9]{6}$/i.test(c)) {
+        const c = codeInput.value.trim().replace(/\D/g, '');
+        if (!/^\d{4}$/.test(c)) {
           errBox.classList.remove('hidden');
-          errBox.textContent = 'Enter a valid 6-character PIN to spectate.';
+          errBox.textContent = 'Enter a valid 4-digit numeric PIN to spectate.';
           return;
         }
         location.href = `/room/${encodeURIComponent(c)}?spectate=1`;

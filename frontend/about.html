@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>About — Andzee!</title>
+  <title>About & Contact — Andzee!</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -12,6 +12,13 @@
   <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
+  <div id="page-loader" style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#46178F;transition:opacity .25s ease">
+    <div style="text-align:center;color:#fff;font-family:Montserrat,sans-serif">
+      <div style="font-size:2rem;font-weight:900;letter-spacing:-0.04em">Andzee<span style="color:#FFA602">!</span></div>
+      <div style="margin-top:8px;font-size:.8rem;font-weight:700;opacity:.8">Loading classroom…</div>
+    </div>
+  </div>
+  <script>(function(){function h(){var el=document.getElementById('page-loader');if(!el)return;el.style.opacity='0';el.style.pointerEvents='none';setTimeout(function(){el.remove();},260);}if(document.readyState!=='loading')h();else document.addEventListener('DOMContentLoaded',h);setTimeout(h,1500);})();</script>
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
   <header class="sticky top-0 z-50 border-b border-black/5 bg-white/95 backdrop-blur">
@@ -116,16 +123,20 @@
 </div>
     <div class="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
       <span class="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider">About Andzee</span>
-      <h1 class="mt-3 text-3xl font-black leading-tight sm:text-5xl">Open-source live trivia engine</h1>
-      <p class="mt-2 max-w-2xl text-base font-semibold text-white/85 sm:text-lg">Fast real-time multiplayer rooms with 4 game modes and classroom host controls.</p>
+      <h1 class="mt-3 text-3xl font-black leading-tight sm:text-5xl">Free live classroom trivia platform</h1>
+      <p class="mt-2 max-w-2xl text-base font-semibold text-white/85 sm:text-lg">Real-time multiplayer rooms with 4 game modes and classroom host controls.</p>
       
     </div>
   </section>
     <div id="about-root" class="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-4">
       
       <div class="rounded-lg bg-white p-6 card-shadow space-y-3">
-        <h2 class="text-2xl font-black">Built for live energy</h2>
-        <p class="font-semibold text-k-ink/75">Andzee combines real-time Socket.IO game rooms, smartboard &amp; phone synchronization, multi-correct Quiz Studio authoring, and zero paywalls.</p>
+        <h2 class="text-2xl font-black">Built for live classroom energy</h2>
+        <p class="font-semibold text-k-ink/75">Andzee combines real-time Socket.IO game rooms, smartboard &amp; phone synchronization, multi-correct Quiz Studio authoring, CSV import/export, and anti-cheat host controls — free with no ads.</p>
+      </div>
+      <div id="contact" class="rounded-lg bg-white p-6 card-shadow space-y-2">
+        <h2 class="text-xl font-black">Contact &amp; Feedback</h2>
+        <p class="text-sm font-semibold text-k-ink/70">Teachers and students can share bug reports or feature ideas via the <a href="/faq" class="text-k-purple underline font-bold">Help / FAQ</a> page or by reaching out to your institution's Andzee administrator.</p>
       </div>
     </div>
   </main>
@@ -169,8 +180,10 @@
       <ul class="mt-4 space-y-2.5">
         <li><a href="/modes" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Modes &amp; rules</a></li>
         <li><a href="/profile" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Profile &amp; rankings</a></li>
-        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">FAQ</a></li>
-        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About</a></li>
+        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Help / FAQ</a></li>
+        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About &amp; Contact</a></li>
+        <li><a href="/privacy" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Privacy Policy</a></li>
+        <li><a href="/terms" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Terms of Use</a></li>
       </ul>
     </div>
   </div>

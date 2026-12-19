@@ -128,6 +128,25 @@ export function isPlayerQuarantined(player) {
   return Math.ceil(rem / 1000);
 }
 
+const PROFANITY_PATTERNS = [
+  /\b(fuck|shit|bitch|asshole|bastard|dick|cock|pussy|cunt|slut|whore|nigger|nigga|faggot|retard|idiot|stupid)\w*/i,
+  /\b(sex|porn|boob|nude|nsfw|rape|kill\s*yourself|kys)\w*/i,
+];
+
+function normalizeLeet(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't')
+    .replace(/@/g, 'a')
+    .replace(/\$/g, 's')
+    .replace(/[._-]+/g, '');
+}
+
 export function sanitizeNickname(raw) {
   const cleaned = String(raw || '')
     .replace(/[\u0000-\u001F\u007F<>]/g, '')
@@ -135,10 +154,14 @@ export function sanitizeNickname(raw) {
     .trim();
   const blocked = /\b(admin|moderator|system|andzee_official)\b/i;
   if (cleaned.length < 2 || cleaned.length > 20) {
-    return { ok: false, error: 'Nickname must be 2 to 20 characters.' };
+    return { ok: false, error: 'Name must be 2 to 20 characters.' };
   }
   if (blocked.test(cleaned)) {
-    return { ok: false, error: 'Reserved nickname. Pick another display name.' };
+    return { ok: false, error: 'Reserved name. Pick another display name.' };
+  }
+  const normalized = normalizeLeet(cleaned);
+  if (PROFANITY_PATTERNS.some((rx) => rx.test(cleaned) || rx.test(normalized))) {
+    return { ok: false, error: 'Please use a classroom-appropriate name or roll number.' };
   }
   return { ok: true, nickname: cleaned };
 }
