@@ -12,6 +12,13 @@
   <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
+  <div id="page-loader" style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#46178F;transition:opacity .25s ease">
+    <div style="text-align:center;color:#fff;font-family:Montserrat,sans-serif">
+      <div style="font-size:2rem;font-weight:900;letter-spacing:-0.04em">Andzee<span style="color:#FFA602">!</span></div>
+      <div style="margin-top:8px;font-size:.8rem;font-weight:700;opacity:.8">Loading classroom…</div>
+    </div>
+  </div>
+  <script>(function(){function h(){var el=document.getElementById('page-loader');if(!el)return;el.style.opacity='0';el.style.pointerEvents='none';setTimeout(function(){el.remove();},260);}if(document.readyState!=='loading')h();else document.addEventListener('DOMContentLoaded',h);setTimeout(h,1500);})();</script>
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
   <header class="sticky top-0 z-50 border-b border-black/5 bg-white/95 backdrop-blur">
@@ -132,6 +139,32 @@
         class="h-11 w-full rounded-md border-2 border-black/10 bg-white pl-9 pr-3 font-semibold focus:border-k-purple focus:outline-none"/>
     </div>
     <div id="quiz-grid" class="space-y-3"></div>
+    <section id="my-challenges-section" class="hidden pt-6 border-t border-black/10 space-y-3">
+      <h2 class="text-xl font-black">Self-Paced Challenges &amp; Homework</h2>
+      <div id="my-challenges-list" class="space-y-2.5"></div>
+    </section>
+  </div>
+  <div id="challenge-modal" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white p-6 card-shadow space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black">Assign Self-Paced Challenge</h3>
+        <button id="close-challenge-modal" type="button" class="h-8 w-8 rounded-full bg-k-gray font-black cursor-pointer">✕</button>
+      </div>
+      <p id="challenge-quiz-title" class="text-sm font-bold text-k-ink/70"></p>
+      <div>
+        <label for="challenge-deadline" class="block text-xs font-extrabold mb-1">Deadline (optional)</label>
+        <input id="challenge-deadline" type="datetime-local" class="h-10 w-full rounded-md border-2 border-black/15 px-3 text-sm font-bold"/>
+      </div>
+      <label class="flex items-center gap-2 text-sm font-bold cursor-pointer">
+        <input id="challenge-allow-late" type="checkbox" class="h-4 w-4 accent-k-purple"/> Allow late submissions
+      </label>
+      <div id="challenge-link-box" class="hidden rounded-lg bg-k-lilac p-3 text-center space-y-2">
+        <div class="text-xs font-black uppercase text-k-purple">Share this homework link with students</div>
+        <div id="challenge-share-url" class="text-sm font-black break-all text-k-ink"></div>
+        <button id="copy-challenge-link" type="button" class="btn-3d btn-3d-purple h-9 px-4 rounded-md text-xs font-bold cursor-pointer">Copy Link</button>
+      </div>
+      <button id="create-challenge-btn" type="button" class="btn-3d btn-3d-green w-full h-11 rounded-md font-bold cursor-pointer">Create Challenge Link</button>
+    </div>
   </div>
 </main>
   
@@ -174,8 +207,10 @@
       <ul class="mt-4 space-y-2.5">
         <li><a href="/modes" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Modes &amp; rules</a></li>
         <li><a href="/profile" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Profile &amp; rankings</a></li>
-        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">FAQ</a></li>
-        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About</a></li>
+        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Help / FAQ</a></li>
+        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About &amp; Contact</a></li>
+        <li><a href="/privacy" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Privacy Policy</a></li>
+        <li><a href="/terms" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Terms of Use</a></li>
       </ul>
     </div>
   </div>

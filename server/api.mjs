@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { localStore } from './db.mjs';
+import { QUESTION_TYPES, gradeQuestionAnswer } from './schemas.mjs';
+import { sanitizeNickname } from './antiCheat.mjs';
 import {
   COOKIE_NAME,
   SESSION_DURATION_MS,
@@ -242,10 +244,16 @@ const resetSchema = z.object({
 
 const quizQuestionSchema = z.object({
   id: z.string().optional(),
+  type: z.enum(QUESTION_TYPES).optional().default('mcq'),
   prompt: z.string().trim().min(1, 'Question prompt cannot be empty'),
-  options: z.array(z.string().trim().min(1)).min(2).max(6),
-  correctIndex: z.number().int().min(0),
+  options: z.array(z.string().trim().min(1)).max(6).optional().default([]),
+  correctIndex: z.number().int().min(0).optional().default(0),
   correctIndices: z.array(z.number().int().min(0)).min(1).optional(),
+  acceptedAnswers: z.array(z.string().trim().min(1).max(160)).max(20).optional().default([]),
+  sliderMin: z.number().finite().optional(),
+  sliderMax: z.number().finite().optional(),
+  sliderCorrect: z.number().finite().optional(),
+  sliderTolerance: z.number().finite().min(0).optional(),
   explanation: z.string().optional(),
   hints: z.array(z.string()).optional(),
   timeLimit: z.number().int().min(5).max(120).default(20),
@@ -265,6 +273,15 @@ const quizSaveSchema = z.object({
   id: z.string().optional(),
   title: z.string().trim().min(2, 'Title must be at least 2 characters').max(180),
   description: z.string().max(2000).optional(),
+  coverUrl: z
+    .string()
+    .trim()
+    .max(1500000)
+    .refine(
+      (v) => !v || /^https?:\/\//i.test(v) || v.startsWith('/') || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v),
+      'Cover image URL must start with https://, http://, /, or be a valid image data URL'
+    )
+    .optional(),
   subject: z.string().min(1),
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   questions: z.array(quizQuestionSchema).min(1, 'Add at least one question to save'),
@@ -993,11 +1010,17 @@ export async function handleApiRequest(req, res, urlObj) {
         if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid quiz payload.' });
         const data = parsed.data;
         if (data.questions.some((q) => {
-          if (q.correctIndex >= q.options.length) return true;
-          if (Array.isArray(q.correctIndices) && q.correctIndices.some((i) => i < 0 || i >= q.options.length)) return true;
+          const t = q.type || 'mcq';
+          if (t === 'mcq' || t === 'poll' || t === 'ordering') {
+            if (!Array.isArray(q.options) || q.options.length < 2) return true;
+          }
+          if (t === 'mcq') {
+            if (q.correctIndex >= q.options.length) return true;
+            if (Array.isArray(q.correctIndices) && q.correctIndices.some((i) => i < 0 || i >= q.options.length)) return true;
+          }
           return false;
         })) {
-          return sendJson(res, 400, { ok: false, error: 'Each correct answer must reference an existing option.' });
+          return sendJson(res, 400, { ok: false, error: 'Each MCQ/Poll/Ordering question needs at least 2 options and valid correct choices.' });
         }
         if (data.id) {
           const existing = localStore.getQuizById(data.id);
@@ -1009,6 +1032,147 @@ export async function handleApiRequest(req, res, urlObj) {
         localStore.logAudit(ctx.user.id, 'quiz_created', 'quiz', saved?.id || 'unknown', { title: data.title });
         if (!ctx.user.analyticsOptOut) localStore.recordAnalyticsEvent({ event: 'quiz_created', role: ctx.user.role });
         return sendJson(res, 200, { ok: true, quiz: saved });
+      }
+    }
+
+    /* ==================== SELF-PACED CHALLENGES / HOMEWORK ==================== */
+    if (pathname === '/api/challenges' && method === 'GET') {
+      const ctx = await resolveAuthenticatedUser(req, res);
+      if (!ctx) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+      return sendJson(res, 200, { ok: true, challenges: localStore.listChallengesByCreator(ctx.user.id) });
+    }
+    if (pathname === '/api/challenges' && method === 'POST') {
+      const ctx = await resolveAuthenticatedUser(req, res);
+      if (!ctx) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+      const body = await readJson(req);
+      const quizId = String(body?.quizId || '').trim();
+      const quiz = localStore.getQuizById(quizId);
+      if (!quiz) return sendJson(res, 404, { ok: false, error: 'Quiz not found.' });
+      if (quiz.creatorId !== ctx.user.id && ctx.user.role !== 'admin') {
+        return sendJson(res, 403, { ok: false, error: 'Unauthorized: You can only assign quizzes you created.' });
+      }
+      const deadlineAt = body?.deadlineAt ? new Date(body.deadlineAt).toISOString() : null;
+      const ch = localStore.createChallenge({
+        quiz,
+        title: body?.title || quiz.title,
+        creatorId: ctx.user.id,
+        creatorName: ctx.user.name || 'Host',
+        deadlineAt: deadlineAt && deadlineAt !== 'Invalid Date' ? deadlineAt : null,
+        allowLate: Boolean(body?.allowLate),
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        challenge: {
+          id: ch.id,
+          code: ch.code,
+          title: ch.title,
+          deadlineAt: ch.deadlineAt,
+          allowLate: ch.allowLate,
+          sharePath: `/challenge/${ch.code}`,
+        },
+      });
+    }
+    const chMatch = pathname.match(/^\/api\/challenges\/(\d{4})(\/submit|\/results)?$/);
+    if (chMatch) {
+      const chCode = chMatch[1];
+      const sub = chMatch[2] || '';
+      const ch = localStore.getChallengeByCode(chCode);
+      if (!ch) return sendJson(res, 404, { ok: false, error: 'Challenge not found.' });
+      const expired = ch.deadlineAt ? Date.now() > new Date(ch.deadlineAt).getTime() : false;
+
+      if (!sub && method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          challenge: {
+            code: ch.code,
+            title: ch.title,
+            creatorName: ch.creatorName,
+            deadlineAt: ch.deadlineAt,
+            allowLate: ch.allowLate,
+            expired,
+            questionCount: (ch.questions || []).length,
+            questions: (ch.questions || []).map((q) => ({
+              id: q.id,
+              type: q.type || 'mcq',
+              prompt: q.prompt,
+              options: q.options || [],
+              timeLimit: q.timeLimit || 20,
+              mediaType: q.mediaType || 'none',
+              mediaUrl: q.mediaUrl || '',
+              ...(q.type === 'slider' ? { sliderMin: q.sliderMin ?? 0, sliderMax: q.sliderMax ?? 100 } : {}),
+            })),
+          },
+        });
+      }
+      if (sub === '/submit' && method === 'POST') {
+        if (expired && !ch.allowLate) {
+          return sendJson(res, 400, { ok: false, error: 'This homework challenge deadline has passed.' });
+        }
+        const body = await readJson(req);
+        const nickCheck = sanitizeNickname(body?.studentName || '');
+        if (!nickCheck.ok) return sendJson(res, 400, { ok: false, error: nickCheck.error });
+        const rawAnswers = Array.isArray(body?.answers) ? body.answers : [];
+        let totalCorrect = 0;
+        let totalGraded = 0;
+        let totalScore = 0;
+        const details = (ch.questions || []).map((q) => {
+          const ans = rawAnswers.find((a) => a && a.questionId === q.id) || {};
+          const g = gradeQuestionAnswer(q, ans);
+          if (!g.isSurvey) {
+            totalGraded += 1;
+            if (g.isCorrect) {
+              totalCorrect += 1;
+              totalScore += 100;
+            }
+          }
+          return {
+            questionId: q.id,
+            prompt: q.prompt,
+            type: q.type || 'mcq',
+            isCorrect: g.isCorrect,
+            isSurvey: g.isSurvey,
+            responseLabel: g.responseLabel,
+            explanation: q.explanation || '',
+            correctIndex: q.correctIndex ?? 0,
+            correctIndices: Array.isArray(q.correctIndices) ? q.correctIndices : [q.correctIndex ?? 0],
+            ...(q.type === 'type_answer' ? { acceptedAnswers: q.acceptedAnswers || [] } : {}),
+            ...(q.type === 'slider' ? { sliderCorrect: q.sliderCorrect ?? 50 } : {}),
+          };
+        });
+        const entry = localStore.recordChallengeAttempt(chCode, {
+          studentName: nickCheck.nickname,
+          late: expired,
+          score: totalScore,
+          correct: totalCorrect,
+          totalGraded,
+          accuracyPct: totalGraded ? Math.round((totalCorrect / totalGraded) * 100) : 0,
+          details,
+        });
+        return sendJson(res, 200, { ok: true, result: entry });
+      }
+      if (sub === '/results' && method === 'GET') {
+        const ctx = await resolveAuthenticatedUser(req, res);
+        if (!ctx) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+        if (ch.creatorId !== ctx.user.id && ctx.user.role !== 'admin') {
+          return sendJson(res, 403, { ok: false, error: 'Unauthorized: Only the teacher can view challenge results.' });
+        }
+        const questions = (ch.questions || []).map((q, idx) => {
+          const answered = (ch.attempts || []).length;
+          const correct = (ch.attempts || []).filter((a) => a.details?.find((d) => d.questionId === q.id)?.isCorrect).length;
+          return {
+            number: idx + 1,
+            id: q.id,
+            prompt: q.prompt,
+            type: q.type || 'mcq',
+            answered,
+            correct,
+            correctPct: answered ? Math.round((correct / answered) * 100) : 0,
+          };
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          challenge: { code: ch.code, title: ch.title, deadlineAt: ch.deadlineAt, attempts: ch.attempts || [], questions },
+        });
       }
     }
 

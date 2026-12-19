@@ -21,11 +21,15 @@
     },
     {
       "source": "/room/:code",
-      "destination": "/room.html"
+      "destination": "/index.html"
+    },
+    {
+      "source": "/challenge/:code",
+      "destination": "/index.html"
     },
     {
       "source": "/history/:id",
-      "destination": "/history.html"
+      "destination": "/index.html"
     }
   ]
 }

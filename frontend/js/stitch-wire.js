@@ -217,6 +217,7 @@
   function getPathPage() {
     const p = window.location.pathname.replace(/\/+$/, '') || '/';
     if (p.startsWith('/room/') || p === '/room' || p === '/room.html') return 'room';
+    if (p.startsWith('/challenge/') || p === '/challenge' || p === '/challenge.html') return 'challenge';
     if (p.startsWith('/history/') || p === '/history' || p === '/history.html') return 'profile';
     const clean = p.replace(/^\//, '').replace(/\.html$/, '');
     return clean || 'index';
@@ -591,11 +592,58 @@
     }
   }
 
+  function getDeviceId() {
+    try {
+      let id = sessionStorage.getItem('qa_device_id');
+      if (!id) {
+        id = (window.crypto?.randomUUID ? window.crypto.randomUUID() : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+        sessionStorage.setItem('qa_device_id', id);
+      }
+      return id;
+    } catch {
+      return `dev-${Date.now()}`;
+    }
+  }
+
+  function getYoutubeEmbed(url) {
+    const s = String(url || '').trim();
+    const m = s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? `https://www.youtube-nocookie.com/embed/${m[1]}` : null;
+  }
+
+  function renderMediaHtml(url, mediaType, imgCls = 'max-h-28 sm:max-h-60 rounded-lg object-contain card-shadow') {
+    const clean = String(url || '').trim();
+    if (!clean) return '';
+    const yt = getYoutubeEmbed(clean);
+    if (mediaType === 'video' || yt || /\.(mp4|webm|ogg)(\?|$)/i.test(clean)) {
+      if (yt) {
+        return `<iframe src="${escHtml(yt)}" title="Question video" allowfullscreen class="w-full max-w-md aspect-video rounded-lg shadow border-0"></iframe>`;
+      }
+      return `<video src="${escHtml(clean)}" controls class="w-full max-w-md max-h-56 rounded-lg shadow bg-black" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"></video><span class="hidden rounded bg-k-gray px-3 py-1.5 text-xs font-bold text-k-ink/60">Video unavailable</span>`;
+    }
+    return `<img src="${escHtml(clean)}" alt="Question visual" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="${imgCls}"/><span class="hidden rounded bg-k-gray px-3 py-1.5 text-xs font-bold text-k-ink/60">Image unavailable</span>`;
+  }
+
+  const SAFE_ADJ = ['Bright', 'Calm', 'Clever', 'Swift', 'Bold', 'Sunny', 'Noble', 'Keen', 'Brave', 'Happy'];
+  const SAFE_NOUN = ['Falcon', 'Lotus', 'Tiger', 'Spark', 'Comet', 'Panda', 'Robin', 'Cedar', 'Coral', 'Quill'];
+  function generateSafeName() {
+    const a = SAFE_ADJ[Math.floor(Math.random() * SAFE_ADJ.length)];
+    const n = SAFE_NOUN[Math.floor(Math.random() * SAFE_NOUN.length)];
+    const num = Math.floor(10 + Math.random() * 89);
+    return `${a}${n}${num}`;
+  }
+
   /* ==================== PAGE: JOIN ==================== */
   async function initJoin() {
     const form = qs('#join-form');
     const codeInput = qs('#join-code') || qs('#game-pin');
     const nickInput = qs('#join-nick') || qs('#nickname');
+    qs('#join-random-name')?.addEventListener('click', () => {
+      if (nickInput) {
+        nickInput.value = generateSafeName();
+        playTone('pop');
+      }
+    });
     const statusEl = qs('#join-error') || qs('#status-msg');
     const enterBtn = qs('#join-submit-btn') || qs('#enter-btn');
     const avatarsWrap = qs('#join-avatars');
@@ -686,6 +734,7 @@
           code,
           nickname,
           avatar: selectedAvatar,
+          deviceId: getDeviceId(),
         });
         if (!res?.ok) {
           throw new Error(res?.error || 'Could not join room.');
@@ -1061,24 +1110,249 @@
             };
           });
         }
+        state.coverUrl = data.quiz.coverUrl || '';
         if (titleInput) titleInput.value = state.title;
         if (subjectSel) subjectSel.value = state.subject;
         if (difficultySel) difficultySel.value = state.difficulty;
       }
     }
 
+    const mediaErrEl = qs('#media-error');
+    const mediaTypeSel = qs('#question-media-type');
+    const mediaPreviewVideo = qs('#media-preview-video');
+    const qTypeSel = qs('#question-type');
+    const mcqWrap = qs('#mcq-options-wrap');
+    const typeAnsPanel = qs('#type-answer-panel');
+    const typeAnsInput = qs('#accepted-answers-input');
+    const sliderPanel = qs('#slider-panel');
+    const sliderMinInp = qs('#slider-min');
+    const sliderMaxInp = qs('#slider-max');
+    const sliderCorrectInp = qs('#slider-correct');
+    const sliderTolInp = qs('#slider-tolerance');
+    const wcPanel = qs('#word-cloud-panel');
+    const typeHintEl = qs('#studio-type-hint');
+    const coverUrlInp = qs('#quiz-cover-url');
+    const coverFileInp = qs('#quiz-cover-file');
+    const coverPreviewImg = qs('#cover-preview-img');
+    const coverErrEl = qs('#cover-error');
+    if (coverPreviewImg) {
+      coverPreviewImg.addEventListener('error', () => {
+        if (coverPreviewImg.getAttribute('src')) {
+          coverErrEl?.classList.remove('hidden');
+          coverPreviewImg.classList.add('hidden');
+        }
+      });
+      coverPreviewImg.addEventListener('load', () => {
+        coverErrEl?.classList.add('hidden');
+        coverPreviewImg.classList.remove('hidden');
+      });
+    }
+    function syncCoverPreview() {
+      const url = String(state.coverUrl || '').trim();
+      if (coverUrlInp && coverUrlInp.value !== url) coverUrlInp.value = url;
+      if (coverPreviewImg) {
+        coverErrEl?.classList.add('hidden');
+        if (url) {
+          coverPreviewImg.src = url;
+          coverPreviewImg.classList.remove('hidden');
+        } else {
+          coverPreviewImg.removeAttribute('src');
+          coverPreviewImg.classList.add('hidden');
+        }
+      }
+    }
+    coverUrlInp?.addEventListener('input', () => {
+      state.coverUrl = coverUrlInp.value.trim();
+      isDirty = true;
+      syncCoverPreview();
+    });
+    coverFileInp?.addEventListener('change', () => {
+      const file = coverFileInp.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.coverUrl = String(reader.result || '');
+        isDirty = true;
+        syncCoverPreview();
+        showToast('Cover image attached!');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (mediaPreviewImg) {
+      mediaPreviewImg.addEventListener('error', () => {
+        if (mediaPreviewImg.getAttribute('src')) {
+          mediaErrEl?.classList.remove('hidden');
+          mediaPreviewImg.classList.add('hidden');
+        }
+      });
+      mediaPreviewImg.addEventListener('load', () => {
+        mediaErrEl?.classList.add('hidden');
+        mediaPreviewImg.classList.remove('hidden');
+      });
+    }
+
     function syncMediaPreview(q) {
-      const hasImg = Boolean(q.mediaUrl && String(q.mediaUrl).trim());
+      const url = String(q.mediaUrl || '').trim();
+      const hasMedia = Boolean(url);
+      const isVid = q.mediaType === 'video' || Boolean(getYoutubeEmbed(url)) || /\.(mp4|webm|ogg)(\?|$)/i.test(url);
+      if (mediaTypeSel) mediaTypeSel.value = isVid ? 'video' : 'image';
       if (mediaUrlInput && mediaUrlInput.value !== (q.mediaUrl || '')) {
         mediaUrlInput.value = q.mediaUrl || '';
       }
-      if (mediaEmptyEl) mediaEmptyEl.classList.toggle('hidden', hasImg);
-      if (mediaPreviewWrap && mediaPreviewImg) {
-        mediaPreviewWrap.classList.toggle('hidden', !hasImg);
-        if (hasImg) mediaPreviewImg.src = q.mediaUrl;
-        else mediaPreviewImg.removeAttribute('src');
+      if (mediaEmptyEl) mediaEmptyEl.classList.toggle('hidden', hasMedia);
+      if (mediaPreviewWrap) {
+        mediaPreviewWrap.classList.toggle('hidden', !hasMedia);
+        mediaErrEl?.classList.add('hidden');
+        if (mediaPreviewImg) {
+          if (hasMedia && !isVid) {
+            mediaPreviewImg.src = url;
+            mediaPreviewImg.classList.remove('hidden');
+          } else {
+            mediaPreviewImg.removeAttribute('src');
+            mediaPreviewImg.classList.add('hidden');
+          }
+        }
+        if (mediaPreviewVideo) {
+          if (hasMedia && isVid) {
+            mediaPreviewVideo.innerHTML = renderMediaHtml(url, 'video');
+            mediaPreviewVideo.classList.remove('hidden');
+          } else {
+            mediaPreviewVideo.innerHTML = '';
+            mediaPreviewVideo.classList.add('hidden');
+          }
+        }
       }
     }
+
+    mediaTypeSel?.addEventListener('change', () => {
+      const q = state.questions[state.activeIdx];
+      if (!q) return;
+      q.mediaType = mediaTypeSel.value;
+      isDirty = true;
+      syncMediaPreview(q);
+    });
+
+    function syncTypePanels(q) {
+      const t = q.type || 'mcq';
+      if (qTypeSel) qTypeSel.value = t;
+      mcqWrap?.classList.toggle('hidden', !(t === 'mcq' || t === 'poll' || t === 'ordering'));
+      typeAnsPanel?.classList.toggle('hidden', t !== 'type_answer');
+      sliderPanel?.classList.toggle('hidden', t !== 'slider');
+      wcPanel?.classList.toggle('hidden', t !== 'word_cloud');
+      const hints = {
+        mcq: 'Multiple correct answers supported',
+        poll: 'Survey — no right or wrong answer',
+        ordering: 'Enter items in the CORRECT order (1st to last)',
+        type_answer: 'Students type a short answer',
+        slider: 'Students guess a number on a slider',
+        word_cloud: 'Students submit words for a live cloud',
+      };
+      if (typeHintEl) typeHintEl.textContent = hints[t] || hints.mcq;
+      if (typeAnsInput) typeAnsInput.value = (q.acceptedAnswers || []).join(', ');
+      if (sliderMinInp) sliderMinInp.value = String(q.sliderMin ?? 0);
+      if (sliderMaxInp) sliderMaxInp.value = String(q.sliderMax ?? 100);
+      if (sliderCorrectInp) sliderCorrectInp.value = String(q.sliderCorrect ?? 50);
+      if (sliderTolInp) sliderTolInp.value = String(q.sliderTolerance ?? 5);
+    }
+
+    qTypeSel?.addEventListener('change', () => {
+      const q = state.questions[state.activeIdx];
+      if (!q) return;
+      q.type = qTypeSel.value;
+      isDirty = true;
+      syncTypePanels(q);
+      renderQuestionList();
+    });
+    typeAnsInput?.addEventListener('input', () => {
+      const q = state.questions[state.activeIdx];
+      if (!q) return;
+      q.acceptedAnswers = typeAnsInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+      isDirty = true;
+    });
+    [sliderMinInp, sliderMaxInp, sliderCorrectInp, sliderTolInp].forEach((inp) => {
+      inp?.addEventListener('input', () => {
+        const q = state.questions[state.activeIdx];
+        if (!q) return;
+        q.sliderMin = Number(sliderMinInp?.value ?? 0);
+        q.sliderMax = Number(sliderMaxInp?.value ?? 100);
+        q.sliderCorrect = Number(sliderCorrectInp?.value ?? 50);
+        q.sliderTolerance = Math.max(0, Number(sliderTolInp?.value ?? 5));
+        isDirty = true;
+      });
+    });
+
+    // Question Bank Modal
+    const qbankBtn = qs('#open-qbank-btn');
+    const qbankModal = qs('#qbank-modal');
+    const qbankClose = qs('#close-qbank-btn');
+    const qbankSearch = qs('#qbank-search');
+    const qbankList = qs('#qbank-list');
+    let qbankItems = [];
+    function renderQBank(filter = '') {
+      if (!qbankList) return;
+      const needle = filter.trim().toLowerCase();
+      const rows = needle
+        ? qbankItems.filter((it) => it.q.prompt.toLowerCase().includes(needle) || it.quizTitle.toLowerCase().includes(needle))
+        : qbankItems;
+      if (!rows.length) {
+        qbankList.innerHTML = '<div class="py-8 text-center text-xs font-bold text-k-ink/50">No saved questions match your search.</div>';
+        return;
+      }
+      qbankList.innerHTML = rows.slice(0, 60).map((it, i) => `
+        <div class="flex items-center justify-between gap-3 rounded-lg border border-black/10 bg-k-gray/60 p-3">
+          <div class="min-w-0">
+            <div class="text-[11px] font-black uppercase text-k-purple">${escHtml(it.quizTitle)} · ${escHtml(it.q.type || 'mcq')}</div>
+            <div class="font-bold text-k-ink truncate">${escHtml(it.q.prompt)}</div>
+          </div>
+          <button type="button" data-qbank-add="${i}" class="btn-3d btn-3d-green h-8 px-3 rounded-md text-xs font-bold shrink-0 cursor-pointer">+ Add</button>
+        </div>
+      `).join('');
+      qsa('[data-qbank-add]', qbankList).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = rows[Number(btn.dataset.qbankAdd)]?.q;
+          if (!picked) return;
+          state.questions.push({
+            id: `q-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            type: picked.type || 'mcq',
+            prompt: picked.prompt,
+            options: [...(picked.options || ['', '', '', ''])],
+            correctIndex: picked.correctIndex ?? 0,
+            correctIndices: Array.isArray(picked.correctIndices) ? [...picked.correctIndices] : [picked.correctIndex ?? 0],
+            acceptedAnswers: [...(picked.acceptedAnswers || [])],
+            sliderMin: picked.sliderMin,
+            sliderMax: picked.sliderMax,
+            sliderCorrect: picked.sliderCorrect,
+            sliderTolerance: picked.sliderTolerance,
+            timeLimit: picked.timeLimit || 20,
+            mediaType: picked.mediaType || 'none',
+            mediaUrl: picked.mediaUrl || '',
+            explanation: picked.explanation || '',
+            hints: [...(picked.hints || [])],
+          });
+          state.activeIdx = state.questions.length - 1;
+          isDirty = true;
+          syncInputsFromQuestion();
+          qbankModal?.classList.add('hidden');
+          showToast('Question added from Question Bank!');
+        });
+      });
+    }
+    qbankBtn?.addEventListener('click', async () => {
+      qbankModal?.classList.remove('hidden');
+      if (qbankList) qbankList.innerHTML = '<div class="py-8 text-center text-xs font-bold text-k-ink/50">Loading saved questions…</div>';
+      const { data } = await apiJson('/api/quizzes');
+      const all = Array.isArray(data?.quizzes) ? data.quizzes : [];
+      qbankItems = [];
+      for (const qz of all) {
+        for (const q of (qz.questions || [])) {
+          qbankItems.push({ quizTitle: qz.title || 'Quiz', q });
+        }
+      }
+      renderQBank(qbankSearch?.value || '');
+    });
+    qbankClose?.addEventListener('click', () => qbankModal?.classList.add('hidden'));
+    qbankSearch?.addEventListener('input', () => renderQBank(qbankSearch.value));
 
     function syncInputsFromQuestion() {
       const q = state.questions[state.activeIdx];
@@ -1111,6 +1385,8 @@
         }
       });
       syncMediaPreview(q);
+      syncTypePanels(q);
+      syncCoverPreview();
       renderQuestionList();
     }
 
@@ -1207,6 +1483,8 @@
       q.mediaType = q.mediaUrl ? 'image' : 'none';
       isDirty = true;
       syncMediaPreview(q);
+      syncTypePanels(q);
+      syncCoverPreview();
       renderQuestionList();
     });
     mediaClearBtn?.addEventListener('click', () => {
@@ -1215,6 +1493,8 @@
       q.mediaType = 'none';
       isDirty = true;
       syncMediaPreview(q);
+      syncTypePanels(q);
+      syncCoverPreview();
       renderQuestionList();
     });
     imageFileInput?.addEventListener('change', async () => {
@@ -1400,25 +1680,45 @@
         return null;
       }
       const cleanedQuestions = state.questions.map((q, idx) => {
-        const opts = q.options.map((o) => String(o || '').trim()).filter(Boolean);
-        const safeOpts = opts.length >= 2 ? opts : ['True', 'False'];
-        const cIndices = normalizeIndices({ ...q, options: safeOpts });
+        const qType = q.type || 'mcq';
+        const opts = (q.options || []).map((o) => String(o || '').trim()).filter(Boolean);
+        const safeOpts = (qType === 'mcq' || qType === 'poll' || qType === 'ordering')
+          ? (opts.length >= 2 ? opts : ['True', 'False'])
+          : opts;
+        const cIndices = (qType === 'mcq') ? normalizeIndices({ ...q, options: safeOpts }) : [0];
+        const mUrl = String(q.mediaUrl || '').trim();
+        const isVid = q.mediaType === 'video' || Boolean(getYoutubeEmbed(mUrl)) || /\.(mp4|webm|ogg)(\?|$)/i.test(mUrl);
         return {
           id: q.id || `q-${idx + 1}`,
+          type: qType,
           prompt: String(q.prompt || '').trim() || `Question ${idx + 1}`,
           options: safeOpts,
           correctIndex: cIndices[0],
           correctIndices: cIndices,
+          ...(qType === 'type_answer' ? { acceptedAnswers: (q.acceptedAnswers || []).filter(Boolean) } : {}),
+          ...(qType === 'slider' ? {
+            sliderMin: Number.isFinite(q.sliderMin) ? q.sliderMin : 0,
+            sliderMax: Number.isFinite(q.sliderMax) ? q.sliderMax : 100,
+            sliderCorrect: Number.isFinite(q.sliderCorrect) ? q.sliderCorrect : 50,
+            sliderTolerance: Number.isFinite(q.sliderTolerance) ? q.sliderTolerance : 5,
+          } : {}),
           timeLimit: Math.max(5, Math.min(120, Number(q.timeLimit) || 20)),
-          mediaType: q.mediaUrl ? 'image' : 'none',
-          ...(q.mediaUrl ? { mediaUrl: q.mediaUrl } : {}),
+          mediaType: mUrl ? (isVid ? 'video' : 'image') : 'none',
+          ...(mUrl ? { mediaUrl: mUrl } : {}),
           ...(q.explanation ? { explanation: q.explanation } : {}),
           ...(Array.isArray(q.hints) && q.hints.length ? { hints: q.hints } : {}),
         };
       });
+      const rawTitle = (titleInput?.value || '').trim();
+      if (rawTitle.length < 2) {
+        setStatus('Please enter a quiz title (at least 2 characters) before saving.', true);
+        titleInput?.focus();
+        return null;
+      }
       const payload = {
         ...(state.id ? { id: state.id } : {}),
-        title: (titleInput?.value || state.title || '').trim() || 'Untitled Quiz',
+        title: rawTitle,
+        ...(state.coverUrl ? { coverUrl: state.coverUrl } : {}),
         subject: state.subject,
         difficulty: state.difficulty,
         questions: cleanedQuestions,
@@ -1545,9 +1845,10 @@
             <article class="relative flex flex-col gap-3 rounded-lg bg-white p-3 card-shadow sm:flex-row sm:items-center">
               <div class="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <div class="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-md" style="background:${grad}">
+                  ${q.coverUrl ? `<img src="${escHtml(q.coverUrl)}" alt="${escHtml(q.title)}" onerror="this.remove()" class="h-full w-full object-cover"/>` : `
                   <svg viewBox="0 0 32 32" class="absolute -right-4 -top-4 h-14 w-14 text-white/10" fill="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="13.5"/></svg>
                   <svg viewBox="0 0 32 32" class="absolute -bottom-3 -left-3 h-12 w-12 text-black/10" fill="currentColor" aria-hidden="true"><path d="M16 3.5 29.5 27.5H2.5Z"/></svg>
-                  <span class="relative text-4xl drop-shadow-[0_6px_10px_rgba(0,0,0,0.25)]">${emo}</span>
+                  <span class="relative text-4xl drop-shadow-[0_6px_10px_rgba(0,0,0,0.25)]">${emo}</span>`}
                 </div>
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-k-ink/50">
@@ -1556,12 +1857,15 @@
                     ${imgCount ? `<span>· 🖼 ${imgCount} img</span>` : ''}
                   </div>
                   <h2 class="truncate text-lg font-black text-k-ink">${escHtml(q.title)}</h2>
-                  <div class="text-xs font-bold text-k-ink/55">${qCount} questions</div>
+                  <div class="text-xs font-bold text-k-ink/55">${qCount} ${qCount === 1 ? 'question' : 'questions'}</div>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button type="button" data-action="host" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-purple h-9 px-3.5 rounded-md text-xs font-bold cursor-pointer">Host</button>
+                <button type="button" data-action="assign" data-id="${escHtml(q.id)}" data-title="${escHtml(q.title)}" class="btn-3d btn-3d-gold h-9 px-3 rounded-md text-xs font-bold cursor-pointer">Assign</button>
                 <button type="button" data-action="edit" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-lilac h-9 px-3.5 rounded-md text-xs font-bold cursor-pointer">Edit</button>
+                <button type="button" data-action="duplicate" data-id="${escHtml(q.id)}" class="h-9 px-3 rounded-md border border-black/15 text-xs font-bold inline-flex items-center hover:bg-k-gray cursor-pointer">Duplicate</button>
+                <button type="button" data-action="share" data-id="${escHtml(q.id)}" class="h-9 px-3 rounded-md border border-black/15 text-xs font-bold inline-flex items-center hover:bg-k-gray cursor-pointer">Share Link</button>
                 <a href="/api/quizzes/${encodeURIComponent(q.id)}/export" class="h-9 px-3 rounded-md border border-black/15 text-xs font-bold inline-flex items-center hover:bg-k-gray">Export CSV</a>
                 <button type="button" data-action="delete" data-id="${escHtml(q.id)}" class="h-9 px-3 rounded-md bg-k-red/10 text-k-red text-xs font-bold hover:bg-k-red/20 cursor-pointer">Delete</button>
               </div>
@@ -1574,8 +1878,38 @@
           const id = btn.dataset.id;
           const act = btn.dataset.action;
           if (act === 'host') window.location.href = `/host?quiz=${encodeURIComponent(id)}`;
+          else if (act === 'assign') {
+            activeAssignQuizId = id;
+            const modal = qs('#challenge-modal');
+            const ttl = qs('#challenge-quiz-title');
+            const box = qs('#challenge-link-box');
+            if (ttl) ttl.textContent = btn.dataset.title || 'Quiz';
+            box?.classList.add('hidden');
+            modal?.classList.remove('hidden');
+          }
           else if (act === 'edit') window.location.href = `/create?id=${encodeURIComponent(id)}`;
-          else if (act === 'delete') {
+          else if (act === 'share') {
+            const url = `${window.location.origin}/host?quiz=${encodeURIComponent(id)}`;
+            navigator.clipboard?.writeText(url).catch(() => {});
+            showToast('Shareable quiz link copied!');
+          } else if (act === 'duplicate') {
+            const { data: src } = await apiJson(`/api/quizzes/${encodeURIComponent(id)}`, { method: 'GET' });
+            if (!src?.quiz) return showToast('Could not load quiz to duplicate.', true);
+            const copy = {
+              title: `${src.quiz.title} (Copy)`.slice(0, 180),
+              subject: src.quiz.subject || 'General',
+              difficulty: src.quiz.difficulty || 'Medium',
+              isPublished: true,
+              questions: (src.quiz.questions || []).map(({ id: _qid, quizId: _qz, ...rest }) => rest),
+            };
+            const { data: saved } = await apiJson('/api/quizzes', { method: 'POST', body: JSON.stringify(copy) });
+            if (saved?.ok) {
+              showToast('Quiz duplicated!');
+              await loadQuizzes();
+            } else {
+              showToast(saved?.error || 'Could not duplicate quiz.', true);
+            }
+          } else if (act === 'delete') {
             const { data } = await apiJson(`/api/quizzes/${encodeURIComponent(id)}`, { method: 'DELETE' });
             if (data?.ok) {
               showToast('Quiz deleted.');
@@ -1588,8 +1922,55 @@
       });
     }
 
+    let activeAssignQuizId = null;
+    qs('#close-challenge-modal')?.addEventListener('click', () => qs('#challenge-modal')?.classList.add('hidden'));
+    qs('#copy-challenge-link')?.addEventListener('click', () => {
+      const txt = qs('#challenge-share-url')?.textContent || '';
+      if (txt) navigator.clipboard?.writeText(txt).catch(() => {});
+      showToast('Homework challenge link copied!');
+    });
+    qs('#create-challenge-btn')?.addEventListener('click', async () => {
+      if (!activeAssignQuizId) return;
+      const dl = qs('#challenge-deadline')?.value || '';
+      const allowLate = Boolean(qs('#challenge-allow-late')?.checked);
+      const { data } = await apiJson('/api/challenges', {
+        method: 'POST',
+        body: JSON.stringify({ quizId: activeAssignQuizId, deadlineAt: dl ? new Date(dl).toISOString() : null, allowLate }),
+      });
+      if (!data?.ok) return showToast(data?.error || 'Could not create challenge.', true);
+      const shareUrl = `${window.location.origin}${data.challenge.sharePath}`;
+      const el = qs('#challenge-share-url');
+      if (el) el.textContent = shareUrl;
+      qs('#challenge-link-box')?.classList.remove('hidden');
+      showToast('Self-paced challenge created!');
+      loadChallenges();
+    });
+
+    async function loadChallenges() {
+      const sec = qs('#my-challenges-section');
+      const list = qs('#my-challenges-list');
+      if (!sec || !list) return;
+      const { data } = await apiJson('/api/challenges');
+      const items = Array.isArray(data?.challenges) ? data.challenges : [];
+      if (!items.length) { sec.classList.add('hidden'); return; }
+      sec.classList.remove('hidden');
+      list.innerHTML = items.map((c) => `
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-4 card-shadow">
+          <div class="min-w-0">
+            <div class="font-black text-k-ink truncate">${escHtml(c.title)} <span class="text-xs font-extrabold text-k-purple">· Code ${escHtml(c.code)}</span></div>
+            <div class="text-xs font-bold text-k-ink/55">${c.attemptCount} ${c.attemptCount === 1 ? 'submission' : 'submissions'} · ${c.deadlineAt ? `Due ${new Date(c.deadlineAt).toLocaleString()}` : 'No deadline'}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="/challenge/${encodeURIComponent(c.code)}" class="h-9 px-3 rounded-md border border-black/15 text-xs font-bold inline-flex items-center hover:bg-k-gray">Open Link</a>
+            <a href="/challenge/${encodeURIComponent(c.code)}?results=1" class="btn-3d btn-3d-purple h-9 px-3 rounded-md text-xs font-bold inline-flex items-center">Results &amp; CSV</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
     if (searchInput) searchInput.addEventListener('input', () => renderGrid(searchInput.value));
     await loadQuizzes();
+    await loadChallenges();
   }
 
   /* ==================== PAGE: LIVE ROOM (HOST, PLAYER & SMARTBOARD) ==================== */
@@ -1626,6 +2007,10 @@
     const cheatCenter = qs('#cheat-alert-center');
     const cheatCountEl = qs('#cheat-count-badge') || qs('#cheat-alert-count');
     const cheatListEl = qs('#cheat-alert-list');
+    const lockBtn = qs('#host-lock-btn');
+    const ttsBtn = qs('#room-tts-btn');
+    const fontBtn = qs('#room-font-btn');
+    const fsBtn = qs('#room-fullscreen-btn');
     const sbToggleBtn = qs('#sb-toggle-btn');
     const progToggleBtn = qs('#prog-toggle-btn');
     const pauseBtn = qs('#host-pause-btn') || qs('#pause-btn');
@@ -1634,6 +2019,33 @@
     const endBtn = qs('#host-end-btn') || qs('#end-quiz-btn');
     const controlsBar = qs('#host-controls-bar');
     const musicBtn = qs('#room-music-btn');
+    let bigFont = false;
+
+    if (fsBtn) {
+      fsBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+    }
+    if (fontBtn) {
+      fontBtn.addEventListener('click', () => {
+        bigFont = !bigFont;
+        fontBtn.setAttribute('aria-pressed', String(bigFont));
+        fontBtn.classList.toggle('bg-white', bigFont);
+        fontBtn.classList.toggle('text-k-purple', bigFont);
+        if (currentState) renderState(currentState);
+      });
+    }
+    if (ttsBtn) {
+      ttsBtn.addEventListener('click', () => {
+        if (!('speechSynthesis' in window)) return showToast('Read-aloud is not supported in this browser.', true);
+        window.speechSynthesis.cancel();
+        const q = personalizedQuestion || currentState?.currentQuestion;
+        if (!q?.prompt) return;
+        const utter = new SpeechSynthesisUtterance(q.prompt);
+        window.speechSynthesis.speak(utter);
+      });
+    }
 
     if (headerPinEl && code) headerPinEl.textContent = headerPinEl.id === 'hdr-pin' ? code : `PIN: ${code}`;
     if (controlsBar) controlsBar.classList.toggle('hidden', !isHost);
@@ -1779,7 +2191,8 @@
 
     function renderStandings(state) {
       const players = Array.isArray(state?.players) ? state.players : [];
-      if (asideCountEl) asideCountEl.textContent = `${state?.playerCount ?? players.length} Players`;
+      const totalPlayers = state?.playerCount ?? players.length;
+      if (asideCountEl) asideCountEl.textContent = `${totalPlayers} ${totalPlayers === 1 ? 'Player' : 'Players'}`;
       if (!asideListEl) return;
       if (players.length === 0) {
         asideListEl.innerHTML = '<p class="text-sm text-[#777785] py-4 text-center font-semibold">Waiting for players to join...</p>';
@@ -2054,6 +2467,7 @@
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
                   ${stage < 3 ? `<button id="podium-next-btn" type="button" class="cursor-pointer px-6 py-3 rounded-xl btn-3d btn-3d-gold font-display font-black text-sm">Reveal ${stage === 0 ? '3rd Place' : stage === 1 ? '2nd Place' : 'Champion (#1)'} ▶</button>` : ''}
                   ${stage < 3 ? `<button id="podium-auto-btn" type="button" class="cursor-pointer px-5 py-3 rounded-xl btn-3d btn-3d-white font-display font-extrabold text-sm">${state.podiumAuto ? 'Pause Auto Reveal' : 'Auto Reveal Sequence'}</button>` : ''}
+                  <button id="download-report-btn" type="button" class="cursor-pointer px-5 py-3 rounded-xl btn-3d btn-3d-blue font-display font-extrabold text-sm">Download Report (CSV)</button>
                   <a href="/host" class="px-5 py-3 rounded-xl btn-3d btn-3d-green font-display font-extrabold text-sm">Host Another Match</a>
                 </div>` : '<div class="pt-3"><a href="/join" class="inline-flex px-5 py-2.5 rounded-xl bg-white/15 font-display font-bold text-sm">Back to Join</a></div>'}
             </div>`;
@@ -2063,6 +2477,43 @@
           });
           qs('#podium-auto-btn', questionCard)?.addEventListener('click', () => {
             emitAck(window.__andzeeSocket, 'host:podium_auto', { code, auto: !state.podiumAuto });
+          });
+          qs('#download-report-btn', questionCard)?.addEventListener('click', () => {
+            const safe = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const rep = state.teacherReport;
+            const rows = [];
+            rows.push(['STUDENT SUMMARY']);
+            rows.push(['Rank', 'Name', 'Score', 'Correct', 'Total Graded', 'Accuracy %', 'Violations', 'Status']);
+            const students = rep?.students?.length
+              ? rep.students
+              : (state.players || []).map((p, idx) => ({
+                  rank: p.rank || idx + 1,
+                  nickname: p.nickname,
+                  score: p.score || 0,
+                  correct: '',
+                  totalGraded: '',
+                  accuracyPct: '',
+                  violations: p.violationCount || 0,
+                  status: p.disconnected ? 'Disconnected' : 'Online',
+                }));
+            for (const s of students) {
+              rows.push([s.rank, s.nickname, s.score, s.correct, s.totalGraded, s.accuracyPct !== '' ? `${s.accuracyPct}%` : '', s.violations, s.status]);
+            }
+            if (rep?.questions?.length) {
+              rows.push([]);
+              rows.push(['QUESTION BREAKDOWN']);
+              rows.push(['Q#', 'Type', 'Prompt', 'Answered', 'Correct', '% Correct', 'Top Response']);
+              for (const qq of rep.questions) {
+                rows.push([qq.number, qq.type, qq.prompt, qq.answered, qq.correct, `${qq.correctPct}%`, qq.topResponse || '']);
+              }
+            }
+            const csv = rows.map((r) => r.map(safe).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `andzee-report-${state.code || code}.csv`;
+            a.click();
+            showToast('Teacher report CSV downloaded!');
           });
         }
         if (answerGrid) answerGrid.innerHTML = '';
@@ -2088,20 +2539,41 @@
       const hideQuestionOnPlayer = !isHost && !isSmartboard && smartboardActive && (dm === 'smartboard_only' || dm === 'smartboard_question_private_options');
       const hideOptionTextOnPlayer = !isHost && !isSmartboard && smartboardActive && dm === 'smartboard_only';
 
+      if (sidebarEl && !isHost && !isSmartboard) {
+        sidebarEl.classList.toggle('hidden', state.status === 'active');
+        sidebarEl.classList.toggle('lg:block', state.status === 'active');
+      }
+      if (lockBtn) {
+        const locked = Boolean(state.antiCheat?.roomLocked);
+        lockBtn.textContent = locked ? '🔒 Locked' : '🔓 Unlocked';
+        lockBtn.className = `cursor-pointer h-9 sm:h-10 px-3 rounded-md font-display font-extrabold text-xs ${locked ? 'bg-k-red text-white' : 'btn-3d btn-3d-lilac'}`;
+      }
       if (questionCard) {
+        const showExpl = state.status === 'results' && !hideQuestionOnPlayer && q.explanation;
         questionCard.innerHTML = `
           <div class="${isNewStage ? 'kahoot-pop-in' : ''}">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F4F0FA] text-[#46178F] font-display font-black text-xs">${escHtml(state.quizTitle || 'Quiz Arena')}</span>
-              <span class="px-3 py-1 rounded-full bg-[#F2F2F7] text-[#555566] font-display font-extrabold text-xs">${state.answeredCount || 0}/${state.playerCount || 0} answered</span>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full bg-[#F4F0FA] text-[#46178F] font-display font-black text-[11px] sm:text-xs">${escHtml(state.quizTitle || 'Quiz Arena')}</span>
+              <span class="px-2.5 py-0.5 sm:py-1 rounded-full bg-[#F2F2F7] text-[#555566] font-display font-extrabold text-[11px] sm:text-xs">${state.answeredCount || 0}/${state.playerCount || 0} answered</span>
             </div>
-            ${state.status === 'paused' ? '<div class="mt-3 px-4 py-2 rounded-xl bg-[#FFF7ED] text-[#D89E00] text-center font-display font-black text-sm">⏸ MATCH PAUSED BY HOST</div>' : ''}
-            ${!hideQuestionOnPlayer && q.mediaUrl ? `<div class="mt-3 flex justify-center"><img src="${escHtml(q.mediaUrl)}" alt="Question visual" class="max-h-60 rounded-lg object-contain card-shadow"/></div>` : ''}
-            <h1 class="font-display font-black text-2xl sm:text-4xl text-[#1A1A2E] text-center py-5">${
+            ${state.status === 'paused' ? '<div class="mt-2 px-4 py-1.5 rounded-xl bg-[#FFF7ED] text-[#D89E00] text-center font-display font-black text-xs sm:text-sm">⏸ MATCH PAUSED BY HOST</div>' : ''}
+            ${!hideQuestionOnPlayer && q.mediaUrl ? `<div class="mt-2 flex justify-center">${renderMediaHtml(q.mediaUrl, q.mediaType)}</div>` : ''}
+            <h1 class="font-display font-black ${bigFont ? 'text-xl sm:text-5xl' : 'text-lg sm:text-4xl'} text-[#1A1A2E] text-center py-2.5 sm:py-5 leading-snug">${
               hideQuestionOnPlayer
                 ? 'Look at the Smartboard &amp; tap your answer!'
                 : escHtml(q.prompt || personalizedQuestion?.prompt || 'Question')
             }</h1>
+            ${showExpl ? `<div class="mb-3 rounded-xl bg-[#F4F0FA] border-2 border-[#46178F]/20 px-4 py-3 text-left"><div class="text-[11px] font-black uppercase tracking-wider text-[#46178F] mb-0.5">Explanation</div><p class="text-sm font-bold text-[#1A1A2E]">${escHtml(q.explanation)}</p></div>` : ''}
+            ${state.status === 'results' && Array.isArray(q.responseBreakdown) && q.responseBreakdown.length && (q.type === 'poll' || q.type === 'word_cloud') ? `
+              <div class="mb-3 rounded-xl bg-k-gray p-4 text-left space-y-2">
+                <div class="text-[11px] font-black uppercase tracking-wider text-[#46178F]">${q.type === 'word_cloud' ? 'Class Word Cloud' : 'Poll Results'}</div>
+                ${q.type === 'word_cloud'
+                  ? `<div class="flex flex-wrap gap-2">${q.responseBreakdown.map((r) => `<span class="rounded-full bg-white px-3 py-1 font-black text-k-purple shadow-sm" style="font-size:${Math.min(28, 13 + r.count * 3)}px">${escHtml(r.label)} <span class="text-xs opacity-60">×${r.count}</span></span>`).join('')}</div>`
+                  : (() => {
+                      const maxC = Math.max(1, ...q.responseBreakdown.map((r) => r.count));
+                      return q.responseBreakdown.map((r) => `<div><div class="flex justify-between text-xs font-bold mb-0.5"><span>${escHtml(r.label)}</span><span>${r.count}</span></div><div class="h-3 rounded-full bg-white overflow-hidden"><div class="h-full bg-k-purple rounded-full" style="width:${Math.round((r.count / maxC) * 100)}%"></div></div></div>`).join('');
+                    })()}
+              </div>` : ''}
             ${state.status === 'results' ? renderIntermediateLeaderboard(state) : ''}
           </div>`;
 
@@ -2127,58 +2599,146 @@
       const effectivePicked = selectedAnswer ?? q.ownAnswer?.answerIndex ?? null;
 
       if (answerGrid) {
-        const canPlayResultSfx = state.status === 'results' && lastResultSfxKey !== `res:${state.questionIndex}` && allowedCorrect.length > 0;
-        if (canPlayResultSfx) {
-          lastResultSfxKey = `res:${state.questionIndex}`;
-          const didWin = typeof q.ownAnswer?.isCorrect === 'boolean'
-            ? q.ownAnswer.isCorrect
-            : (effectivePicked !== null && allowedCorrect.includes(effectivePicked));
-          if (effectivePicked !== null || typeof q.ownAnswer?.isCorrect === 'boolean') {
-            if (didWin) {
-              playTone('correct');
-              launchConfetti(26);
-            } else {
-              playTone('wrong');
+        const qType = q.type || 'mcq';
+        if (qType === 'type_answer' || qType === 'word_cloud') {
+          answerGrid.className = 'block';
+          const lockedOut = isHost || isSmartboard || selectedAnswer !== null || state.status !== 'active';
+          answerGrid.innerHTML = state.status === 'results' && qType === 'type_answer' && Array.isArray(q.acceptedAnswers)
+            ? `<div class="rounded-xl bg-k-green/10 border-2 border-k-green p-4 text-center"><div class="text-xs font-black uppercase text-k-green">Accepted Answers</div><div class="mt-1 text-lg font-black text-k-ink">${q.acceptedAnswers.map((a) => escHtml(a)).join(' · ')}</div></div>`
+            : `<form id="room-text-form" class="rounded-xl bg-white p-4 card-shadow flex flex-col sm:flex-row gap-2">
+                <input id="room-text-input" type="text" maxlength="${qType === 'word_cloud' ? 50 : 120}" ${lockedOut ? 'disabled' : ''} placeholder="${qType === 'word_cloud' ? 'Type a word or short phrase…' : 'Type your answer…'}"
+                  class="h-12 flex-1 rounded-md border-2 border-black/15 px-3 font-bold text-k-ink focus:border-k-purple focus:outline-none"/>
+                <button type="submit" ${lockedOut ? 'disabled' : ''} class="btn-3d btn-3d-purple h-12 px-6 rounded-md font-bold cursor-pointer">${selectedAnswer !== null ? 'Submitted ✓' : 'Submit'}</button>
+              </form>`;
+          qs('#room-text-form', answerGrid)?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const val = (qs('#room-text-input', answerGrid)?.value || '').trim();
+            if (!val) return showToast('Enter an answer first.', true);
+            selectedAnswer = 0;
+            playTone('lock');
+            renderState(currentState);
+            const res = await emitAck(window.__andzeeSocket, 'game:answer', { code, answerText: val, questionId: q.id || q.questionId });
+            if (!res?.ok) showToast(res?.error || 'Could not submit answer.', true);
+          });
+        } else if (qType === 'slider') {
+          answerGrid.className = 'block';
+          const sMin = Number.isFinite(q.sliderMin) ? q.sliderMin : 0;
+          const sMax = Number.isFinite(q.sliderMax) ? q.sliderMax : 100;
+          const mid = Math.round((sMin + sMax) / 2);
+          const lockedOut = isHost || isSmartboard || selectedAnswer !== null || state.status !== 'active';
+          answerGrid.innerHTML = `<div class="rounded-xl bg-white p-5 card-shadow space-y-3 text-center">
+            <div id="room-slider-val" class="text-4xl font-black text-k-purple">${state.status === 'results' && Number.isFinite(q.sliderCorrect) ? `Target: ${q.sliderCorrect}` : mid}</div>
+            <input id="room-slider-inp" type="range" min="${sMin}" max="${sMax}" value="${mid}" ${lockedOut ? 'disabled' : ''} class="w-full accent-k-purple"/>
+            <div class="flex justify-between text-xs font-bold text-k-ink/50"><span>${sMin}</span><span>${sMax}</span></div>
+            <button id="room-slider-submit" type="button" ${lockedOut ? 'disabled' : ''} class="btn-3d btn-3d-purple h-11 px-8 rounded-md font-bold cursor-pointer">${selectedAnswer !== null ? 'Submitted ✓' : 'Lock In Guess'}</button>
+          </div>`;
+          const sInp = qs('#room-slider-inp', answerGrid);
+          sInp?.addEventListener('input', () => {
+            const vEl = qs('#room-slider-val', answerGrid);
+            if (vEl) vEl.textContent = sInp.value;
+          });
+          qs('#room-slider-submit', answerGrid)?.addEventListener('click', async () => {
+            const num = Number(sInp?.value ?? mid);
+            selectedAnswer = 0;
+            playTone('lock');
+            renderState(currentState);
+            const res = await emitAck(window.__andzeeSocket, 'game:answer', { code, answerNumber: num, questionId: q.id || q.questionId });
+            if (!res?.ok) showToast(res?.error || 'Could not submit guess.', true);
+          });
+        } else if (qType === 'ordering') {
+          answerGrid.className = 'block';
+          const items = options.map((opt, idx) => ({ idx, text: typeof opt === 'string' ? opt : opt?.text ?? `Item ${idx + 1}` }));
+          let curOrder = items.map((_, i) => i);
+          const lockedOut = isHost || isSmartboard || selectedAnswer !== null || state.status !== 'active';
+          const paintOrder = () => {
+            if (state.status === 'results' && Array.isArray(q.correctOrder)) {
+              answerGrid.innerHTML = `<div class="rounded-xl bg-k-green/10 border-2 border-k-green p-4 space-y-2"><div class="text-xs font-black uppercase text-k-green">Correct Order</div>${q.correctOrder.map((t, i) => `<div class="rounded-lg bg-white px-3 py-2 font-bold">${i + 1}. ${escHtml(t)}</div>`).join('')}</div>`;
+              return;
+            }
+            answerGrid.innerHTML = `<div class="rounded-xl bg-white p-4 card-shadow space-y-2">
+              <div class="text-xs font-black uppercase text-k-ink/55">Arrange in the correct order</div>
+              ${curOrder.map((origIdx, pos) => `
+                <div class="flex items-center justify-between gap-2 rounded-lg bg-k-gray p-3 font-bold">
+                  <span>${pos + 1}. ${escHtml(items[origIdx].text)}</span>
+                  <div class="flex gap-1">
+                    <button type="button" data-ord-up="${pos}" ${lockedOut || pos === 0 ? 'disabled' : ''} class="h-8 w-8 rounded bg-white border font-black cursor-pointer">↑</button>
+                    <button type="button" data-ord-dn="${pos}" ${lockedOut || pos === curOrder.length - 1 ? 'disabled' : ''} class="h-8 w-8 rounded bg-white border font-black cursor-pointer">↓</button>
+                  </div>
+                </div>`).join('')}
+              <button id="room-order-submit" type="button" ${lockedOut ? 'disabled' : ''} class="btn-3d btn-3d-purple w-full h-11 rounded-md font-bold cursor-pointer">${selectedAnswer !== null ? 'Submitted ✓' : 'Submit Order'}</button>
+            </div>`;
+            qsa('[data-ord-up]', answerGrid).forEach((b) => b.addEventListener('click', () => {
+              const p = Number(b.dataset.ordUp);
+              if (p > 0) { [curOrder[p - 1], curOrder[p]] = [curOrder[p], curOrder[p - 1]]; paintOrder(); }
+            }));
+            qsa('[data-ord-dn]', answerGrid).forEach((b) => b.addEventListener('click', () => {
+              const p = Number(b.dataset.ordDn);
+              if (p < curOrder.length - 1) { [curOrder[p + 1], curOrder[p]] = [curOrder[p], curOrder[p + 1]]; paintOrder(); }
+            }));
+            qs('#room-order-submit', answerGrid)?.addEventListener('click', async () => {
+              selectedAnswer = 0;
+              playTone('lock');
+              const res = await emitAck(window.__andzeeSocket, 'game:answer', { code, answerOrder: curOrder, questionId: q.id || q.questionId });
+              if (!res?.ok) showToast(res?.error || 'Could not submit order.', true);
+              renderState(currentState);
+            });
+          };
+          paintOrder();
+        } else {
+          answerGrid.className = 'grid grid-cols-2 gap-2 sm:gap-4';
+          const canPlayResultSfx = state.status === 'results' && lastResultSfxKey !== `res:${state.questionIndex}` && allowedCorrect.length > 0 && qType === 'mcq';
+          if (canPlayResultSfx) {
+            lastResultSfxKey = `res:${state.questionIndex}`;
+            const didWin = typeof q.ownAnswer?.isCorrect === 'boolean'
+              ? q.ownAnswer.isCorrect
+              : (effectivePicked !== null && allowedCorrect.includes(effectivePicked));
+            if (effectivePicked !== null || typeof q.ownAnswer?.isCorrect === 'boolean') {
+              if (didWin) {
+                playTone('correct');
+                launchConfetti(26);
+              } else {
+                playTone('wrong');
+              }
             }
           }
-        }
-        answerGrid.innerHTML = options.map((opt, idx) => {
-          const optText = hideOptionTextOnPlayer
-            ? `Choice ${['A', 'B', 'C', 'D', 'E', 'F'][idx] || idx + 1}`
-            : (typeof opt === 'string' ? opt : opt?.text ?? `Option ${idx + 1}`);
-          const isPicked = effectivePicked === idx;
-          const isCorrect = state.status === 'results' && allowedCorrect.includes(idx);
-          const dimWrong = state.status === 'results' && !allowedCorrect.includes(idx);
-          const slamClass = isNewStage && state.status !== 'results' ? 'kahoot-tile-slam' : '';
-          const slamDelay = isNewStage && state.status !== 'results' ? `style="animation-delay:${idx * 50}ms"` : '';
-          return `
-            <button type="button" data-ans-idx="${idx}" ${isHost || isSmartboard || effectivePicked !== null || state.status !== 'active' ? 'disabled' : ''} ${slamDelay}
-              class="btn-3d cursor-pointer ${slamClass} ${tileClasses[idx % 4]} rounded-2xl p-5 sm:p-6 text-left flex items-center justify-between gap-4 text-white transition-all ${
-                isPicked ? 'ring-4 ring-white' : ''
-              } ${isCorrect ? 'kahoot-correct-pop ring-4 ring-[#66bf39]' : ''} ${dimWrong ? 'opacity-40 scale-95' : ''}">
-              <div class="flex items-center gap-3.5 min-w-0">
-                <span class="w-11 h-11 rounded-xl bg-black/20 flex items-center justify-center shrink-0 font-black text-xl">${shapes[idx % 4]}</span>
-                <span class="font-display font-black text-lg sm:text-xl truncate">${escHtml(optText)}</span>
-              </div>
-              ${isCorrect ? '<svg viewBox="0 0 24 24" class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
-            </button>`;
-        }).join('');
+          answerGrid.innerHTML = options.map((opt, idx) => {
+            const optText = hideOptionTextOnPlayer
+              ? `Choice ${['A', 'B', 'C', 'D', 'E', 'F'][idx] || idx + 1}`
+              : (typeof opt === 'string' ? opt : opt?.text ?? `Option ${idx + 1}`);
+            const isPicked = effectivePicked === idx;
+            const isCorrect = state.status === 'results' && qType === 'mcq' && allowedCorrect.includes(idx);
+            const dimWrong = state.status === 'results' && qType === 'mcq' && !allowedCorrect.includes(idx);
+            const slamClass = isNewStage && state.status !== 'results' ? 'kahoot-tile-slam' : '';
+            const slamDelay = isNewStage && state.status !== 'results' ? `style="animation-delay:${idx * 50}ms"` : '';
+            return `
+              <button type="button" data-ans-idx="${idx}" ${isHost || isSmartboard || effectivePicked !== null || state.status !== 'active' ? 'disabled' : ''} ${slamDelay}
+                class="btn-3d cursor-pointer ${slamClass} ${tileClasses[idx % 4]} rounded-xl sm:rounded-2xl p-3 sm:p-6 min-h-[68px] sm:min-h-[84px] text-left flex items-center justify-between gap-2 sm:gap-4 text-white transition-all ${
+                  isPicked ? 'ring-4 ring-white' : ''
+                } ${isCorrect ? 'kahoot-correct-pop ring-4 ring-[#66bf39]' : ''} ${dimWrong ? 'opacity-40 scale-95' : ''}">
+                <div class="flex items-center gap-2 sm:gap-3.5 min-w-0">
+                  <span class="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-black/20 flex items-center justify-center shrink-0 font-black text-sm sm:text-xl">${shapes[idx % 4]}</span>
+                  <span class="font-display font-black ${bigFont ? 'text-base sm:text-2xl' : 'text-sm sm:text-xl'} leading-tight line-clamp-2">${escHtml(optText)}</span>
+                </div>
+                ${isCorrect ? '<svg viewBox="0 0 24 24" class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+              </button>`;
+          }).join('');
 
-        if (!isHost && !isSmartboard && state.status === 'active') {
-          qsa('[data-ans-idx]', answerGrid).forEach((btn) => {
-            btn.addEventListener('click', async () => {
-              const idx = Number(btn.dataset.ansIdx);
-              selectedAnswer = idx;
-              playTone('lock');
-              renderState(currentState);
-              const res = await emitAck(window.__andzeeSocket, 'game:answer', {
-                code,
-                answerIndex: idx,
-                questionId: q.id || q.questionId,
+          if (!isHost && !isSmartboard && state.status === 'active') {
+            qsa('[data-ans-idx]', answerGrid).forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const idx = Number(btn.dataset.ansIdx);
+                selectedAnswer = idx;
+                playTone('lock');
+                renderState(currentState);
+                const res = await emitAck(window.__andzeeSocket, 'game:answer', {
+                  code,
+                  answerIndex: idx,
+                  questionId: q.id || q.questionId,
+                });
+                if (!res?.ok) showToast(res?.error || 'Could not submit answer.', true);
               });
-              if (!res?.ok) showToast(res?.error || 'Could not submit answer.', true);
             });
-          });
+          }
         }
       }
 
@@ -2286,6 +2846,7 @@
         const res = await emitAck(socket, 'player:join', {
           code,
           nickname: playerSession.nickname,
+          deviceId: getDeviceId(),
           avatar: playerSession.avatar || 'kaelen',
           token: playerSession.token,
         });
@@ -2295,6 +2856,12 @@
       }
 
       if (isHost) {
+        lockBtn?.addEventListener('click', async () => {
+          const nextLocked = !Boolean(currentState?.antiCheat?.roomLocked);
+          const res = await emitAck(socket, 'room:lock', { code, locked: nextLocked });
+          if (!res?.ok) showToast(res?.error || 'Could not update room lock.', true);
+          else showToast(nextLocked ? 'Room locked — late joiners blocked.' : 'Room unlocked.');
+        });
         sbToggleBtn?.addEventListener('click', async () => {
           const nextSb = !(currentState?.smartBoardMode !== false);
           const res = await emitAck(socket, 'host:smartboard', { code, smartBoardMode: nextSb });
@@ -2352,10 +2919,10 @@
       'linear-gradient(135deg, #25076B 0%, #1368CE 100%)',
     ];
     const STARTERS = [
-      { id: 'starter-science', title: 'Cosmic Rocket Rush', subject: 'Science', difficulty: 'Easy', questions: [{}, {}, {}, {}, {}], plays: 4820, theme: 2, emoji: '🚀', author: 'Andzee Team', isStarter: true, desc: 'Explore planets, rockets, and space physics at warp speed.' },
-      { id: 'starter-code', title: 'Web Dev Arena', subject: 'Coding', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 4310, theme: 0, emoji: '💻', author: 'Andzee Team', isStarter: true, desc: 'Test your HTML, CSS, JavaScript, and web architecture trivia.' },
-      { id: 'starter-history', title: 'World Landmarks & Eras', subject: 'History', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 3590, theme: 4, emoji: '🏛️', author: 'Andzee Team', isStarter: true, desc: 'Journey through iconic monuments and ancient civilizations.' },
-      { id: 'starter-cinema', title: 'Cinema & Pop Trivia', subject: 'Cinema', difficulty: 'Easy', questions: [{}, {}, {}, {}], plays: 3120, theme: 1, emoji: '🎬', author: 'Andzee Team', isStarter: true, desc: 'Blockbuster movies, soundtracks, and pop culture classics.' },
+      { id: 'starter-science', title: 'Cosmic Rocket Rush', subject: 'Science', difficulty: 'Easy', questions: [{}, {}, {}, {}, {}], plays: 0, theme: 2, emoji: '🚀', author: 'Andzee Example', isStarter: true, desc: 'Example science template covering planets, rockets, and space physics.' },
+      { id: 'starter-code', title: 'Web Dev Arena', subject: 'Coding', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 0, theme: 0, emoji: '💻', author: 'Andzee Example', isStarter: true, desc: 'Example coding deck covering HTML, CSS, JavaScript, and web concepts.' },
+      { id: 'starter-history', title: 'World Landmarks & Eras', subject: 'History', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 0, theme: 4, emoji: '🏛️', author: 'Andzee Example', isStarter: true, desc: 'Example history deck featuring iconic monuments and civilizations.' },
+      { id: 'starter-cinema', title: 'Cinema & Pop Trivia', subject: 'Cinema', difficulty: 'Easy', questions: [{}, {}, {}, {}], plays: 0, theme: 1, emoji: '🎬', author: 'Andzee Example', isStarter: true, desc: 'Example trivia deck with movies, soundtracks, and pop culture.' },
     ];
     const SUBJ_EMOJI = { Science: '🧪', Coding: '💻', History: '🏛️', Cinema: '🎬', Math: '🧮', Music: '🎵', Geography: '🌍', General: '🎯' };
     const compactNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n || 0);
@@ -2386,20 +2953,28 @@
               <h2 class="mt-1.5 pr-8 text-2xl font-black leading-tight">${escHtml(item.title)}</h2>
               <p class="mt-2 text-sm font-semibold text-k-ink/70">${escHtml(item.desc || item.description || 'Launch a live room or warm up solo against bots.')}</p>
               <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-k-ink/60">
-                <span>${qCount} questions</span>
-                <span>${compactNum(item.plays || 0)} plays</span>
+                <span>${qCount} ${qCount === 1 ? 'question' : 'questions'}</span>
+                <span>${item.isStarter ? 'Example deck' : `${compactNum(item.plays || 0)} ${(item.plays || 0) === 1 ? 'play' : 'plays'}`}</span>
                 <span>by ${escHtml(item.author || item.creatorName || 'Andzee')}</span>
               </div>
               <div class="mt-5 grid grid-cols-2 gap-2">
                 <a href="/host?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-purple h-11 rounded-md text-sm font-bold inline-flex items-center justify-center">Host live</a>
                 <a href="/practice?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-green h-11 rounded-md text-sm font-bold inline-flex items-center justify-center">Solo practice</a>
-                ${!item.isStarter ? `<a href="/create?id=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-lilac h-11 rounded-md text-sm font-bold inline-flex items-center justify-center col-span-2">Edit in Quiz Studio</a>` : `<a href="/create" class="btn-3d btn-3d-lilac h-11 rounded-md text-sm font-bold inline-flex items-center justify-center col-span-2">Build your own version</a>`}
+                <button type="button" data-share-modal class="btn-3d btn-3d-lilac h-10 rounded-md text-sm font-bold inline-flex items-center justify-center cursor-pointer">Copy share link</button>
+                ${!item.isStarter ? `<a href="/create?id=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-dark h-10 rounded-md text-sm font-bold inline-flex items-center justify-center">Edit in Studio</a>` : `<a href="/create" class="btn-3d btn-3d-dark h-10 rounded-md text-sm font-bold inline-flex items-center justify-center">Build your own</a>`}
               </div>
             </div>
           </div>
         </div>`;
       const close = () => modal.remove();
-      modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close-modal]')) close(); });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.closest('[data-close-modal]')) close();
+        else if (e.target.closest('[data-share-modal]')) {
+          const shareUrl = `${window.location.origin}/host?quiz=${encodeURIComponent(item.id)}`;
+          navigator.clipboard?.writeText(shareUrl).catch(() => {});
+          showToast('Quiz link copied to clipboard!');
+        }
+      });
       document.body.appendChild(modal);
     }
 
@@ -2409,7 +2984,11 @@
       const { data } = await apiJson('/api/quizzes?limit=40', { method: 'GET' });
       if (Array.isArray(data?.quizzes)) quizzes = data.quizzes;
     }
-    const allCards = [...quizzes, ...STARTERS];
+    const dedupMap = new Map();
+    for (const item of [...quizzes, ...STARTERS]) {
+      if (item?.id && !dedupMap.has(item.id)) dedupMap.set(item.id, item);
+    }
+    const allCards = [...dedupMap.values()];
     let selectedCat = 'All';
     let sortMode = 'popular';
 
@@ -2471,7 +3050,7 @@
                   <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-k-purple text-[10px] font-black text-white">${escHtml(author.charAt(0).toUpperCase())}</span>
                   <span class="truncate">${escHtml(author)}</span>
                 </span>
-                <span class="shrink-0">${compactNum(item.plays || 0)} plays</span>
+                <span class="shrink-0">${item.isStarter ? 'Example' : `${compactNum(item.plays || 0)} ${(item.plays || 0) === 1 ? 'play' : 'plays'}`}</span>
               </div>
             </div>
           </button>`;
@@ -2944,6 +3523,124 @@
     });
   }
 
+  /* ==================== PAGE: SELF-PACED CHALLENGE ==================== */
+  async function initChallenge() {
+    const root = qs('#challenge-root');
+    if (!root) return;
+    const m = window.location.pathname.match(/\/challenge\/(\d{4})/);
+    const params = new URLSearchParams(window.location.search);
+    const code = m?.[1] || params.get('code') || '';
+    const showResults = params.get('results') === '1';
+    if (!code) {
+      root.innerHTML = '<div class="py-10 text-center space-y-3"><div class="text-xl font-black">Enter a 4-digit Challenge Code</div><form id="ch-code-form" class="flex max-w-xs mx-auto gap-2"><input id="ch-code-inp" maxlength="4" inputmode="numeric" placeholder="4821" class="h-11 flex-1 rounded-md border-2 border-black/15 px-3 text-center font-black"/><button class="btn-3d btn-3d-purple px-5 rounded-md font-bold cursor-pointer">Open</button></form></div>';
+      qs('#ch-code-form', root)?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = (qs('#ch-code-inp', root)?.value || '').replace(/\D/g, '').slice(0, 4);
+        if (v.length === 4) window.location.href = `/challenge/${v}`;
+      });
+      return;
+    }
+
+    if (showResults) {
+      const { data } = await apiJson(`/api/challenges/${encodeURIComponent(code)}/results`);
+      if (!data?.ok) {
+        root.innerHTML = `<div class="py-10 text-center text-sm font-bold text-k-red">${escHtml(data?.error || 'Sign in as the teacher to view results.')}</div>`;
+        return;
+      }
+      const ch = data.challenge;
+      root.innerHTML = `<div class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 class="text-2xl font-black">${escHtml(ch.title)}</h2><div class="text-xs font-bold text-k-ink/55">Code ${escHtml(ch.code)} · ${ch.attempts.length} ${ch.attempts.length === 1 ? 'submission' : 'submissions'}</div></div>
+          <button id="ch-export-csv" type="button" class="btn-3d btn-3d-green h-10 px-4 rounded-md text-xs font-bold cursor-pointer">Download Report CSV</button>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-left text-xs uppercase text-k-ink/55 border-b"><tr><th class="py-2">Student</th><th>Score</th><th>Accuracy</th><th>Submitted</th></tr></thead><tbody>${ch.attempts.map((a) => `<tr class="border-b"><td class="py-2 font-bold">${escHtml(a.studentName)}${a.late ? ' <span class="text-xs text-k-red">(Late)</span>' : ''}</td><td>${a.score}</td><td>${a.accuracyPct}% (${a.correct}/${a.totalGraded})</td><td class="text-xs text-k-ink/60">${new Date(a.submittedAt).toLocaleString()}</td></tr>`).join('') || '<tr><td colspan="4" class="py-6 text-center text-k-ink/50">No submissions yet.</td></tr>'}</tbody></table></div>
+        <div class="space-y-2"><h3 class="text-sm font-black uppercase text-k-ink/60">Per-Question % Correct</h3>${ch.questions.map((q) => `<div class="rounded-lg bg-k-gray p-3 flex items-center justify-between gap-3"><span class="font-bold text-sm">Q${q.number}. ${escHtml(q.prompt)}</span><span class="font-black text-k-purple">${q.correctPct}%</span></div>`).join('')}</div>
+      </div>`;
+      qs('#ch-export-csv', root)?.addEventListener('click', () => {
+        const safe = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = [
+          ['STUDENT RESULTS'],
+          ['Name', 'Score', 'Correct', 'Total', 'Accuracy %', 'Late', 'Submitted'],
+          ...ch.attempts.map((a) => [a.studentName, a.score, a.correct, a.totalGraded, `${a.accuracyPct}%`, a.late ? 'Yes' : 'No', a.submittedAt]),
+          [],
+          ['QUESTION BREAKDOWN'],
+          ['Q#', 'Prompt', 'Answered', 'Correct', '% Correct'],
+          ...ch.questions.map((q) => [q.number, q.prompt, q.answered, q.correct, `${q.correctPct}%`]),
+        ];
+        const blob = new Blob([rows.map((r) => r.map(safe).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `andzee-challenge-${ch.code}.csv`;
+        a.click();
+      });
+      return;
+    }
+
+    const { data } = await apiJson(`/api/challenges/${encodeURIComponent(code)}`);
+    if (!data?.ok) {
+      root.innerHTML = `<div class="py-10 text-center text-sm font-bold text-k-red">${escHtml(data?.error || 'Challenge not found.')}</div>`;
+      return;
+    }
+    const ch = data.challenge;
+    if (ch.expired && !ch.allowLate) {
+      root.innerHTML = `<div class="py-10 text-center space-y-2"><h2 class="text-2xl font-black">${escHtml(ch.title)}</h2><p class="text-sm font-bold text-k-red">This homework challenge deadline has passed.</p></div>`;
+      return;
+    }
+    root.innerHTML = `<form id="ch-form" class="space-y-6">
+      <div class="border-b border-black/10 pb-4 flex flex-wrap items-center justify-between gap-2">
+        <div><h2 class="text-2xl font-black">${escHtml(ch.title)}</h2><p class="text-xs font-bold text-k-ink/55">Assigned by ${escHtml(ch.creatorName)} · ${ch.questionCount} ${ch.questionCount === 1 ? 'question' : 'questions'}${ch.deadlineAt ? ` · Due ${new Date(ch.deadlineAt).toLocaleString()}` : ''}</p></div>
+      </div>
+      <div><label class="block text-xs font-extrabold uppercase mb-1">Your Name / Roll No.</label><input id="ch-student-name" required maxlength="20" placeholder="Enter your full name or roll no." class="h-11 w-full rounded-md border-2 border-black/15 px-3 font-bold focus:border-k-purple focus:outline-none"/></div>
+      ${ch.questions.map((q, idx) => `
+        <div class="rounded-lg border-2 border-black/10 p-4 space-y-3" data-ch-q="${escHtml(q.id)}">
+          <div class="text-xs font-black uppercase text-k-purple">Question ${idx + 1}</div>
+          <div class="text-lg font-black">${escHtml(q.prompt)}</div>
+          ${q.mediaUrl ? `<div class="flex justify-center">${renderMediaHtml(q.mediaUrl, q.mediaType)}</div>` : ''}
+          ${q.type === 'type_answer' || q.type === 'word_cloud'
+            ? `<input data-ch-text="${escHtml(q.id)}" type="text" placeholder="Type your answer…" class="h-10 w-full rounded-md border-2 border-black/15 px-3 font-bold"/>`
+            : q.type === 'slider'
+              ? `<div><input data-ch-num="${escHtml(q.id)}" type="range" min="${q.sliderMin ?? 0}" max="${q.sliderMax ?? 100}" value="${Math.round(((q.sliderMin ?? 0) + (q.sliderMax ?? 100)) / 2)}" class="w-full accent-k-purple"/><div class="flex justify-between text-xs font-bold"><span>${q.sliderMin ?? 0}</span><span>${q.sliderMax ?? 100}</span></div></div>`
+              : `<div class="grid sm:grid-cols-2 gap-2">${(q.options || []).map((o, oi) => `<label class="flex items-center gap-2 rounded-md border-2 border-black/10 p-3 font-bold cursor-pointer hover:border-k-purple"><input type="radio" name="ch-${escHtml(q.id)}" value="${oi}" class="accent-k-purple"/><span>${escHtml(o)}</span></label>`).join('')}</div>`}
+        </div>`).join('')}
+      <button type="submit" class="btn-3d btn-3d-green w-full h-12 rounded-md font-bold text-base cursor-pointer">Submit Homework</button>
+    </form>`;
+
+    qs('#ch-form', root)?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const studentName = (qs('#ch-student-name', root)?.value || '').trim();
+      const payloadAnswers = ch.questions.map((q) => {
+        if (q.type === 'type_answer' || q.type === 'word_cloud') {
+          return { questionId: q.id, answerText: qs(`[data-ch-text="${q.id}"]`, root)?.value || '' };
+        }
+        if (q.type === 'slider') {
+          return { questionId: q.id, answerNumber: Number(qs(`[data-ch-num="${q.id}"]`, root)?.value || 0) };
+        }
+        const checked = qs(`input[name="ch-${q.id}"]:checked`, root);
+        return { questionId: q.id, answerIndex: checked ? Number(checked.value) : -1 };
+      });
+      const { data: res } = await apiJson(`/api/challenges/${encodeURIComponent(code)}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ studentName, answers: payloadAnswers }),
+      });
+      if (!res?.ok) return showToast(res?.error || 'Could not submit challenge.', true);
+      const r = res.result;
+      root.innerHTML = `<div class="space-y-5">
+        <div class="rounded-xl bg-k-purple text-white p-6 text-center">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-k-gold">Homework Submitted!</div>
+          <div class="mt-1 text-4xl font-black">${r.accuracyPct}%</div>
+          <div class="text-sm font-bold text-white/85">${escHtml(r.studentName)} · ${r.correct}/${r.totalGraded} correct · ${r.score} pts</div>
+        </div>
+        <div class="space-y-3">${(r.details || []).map((d, i) => `
+          <div class="rounded-lg border-2 ${d.isSurvey ? 'border-k-purple/20 bg-k-lilac/40' : d.isCorrect ? 'border-k-green/40 bg-k-green/5' : 'border-k-red/40 bg-k-red/5'} p-4">
+            <div class="font-black text-sm">Q${i + 1}. ${escHtml(d.prompt)}</div>
+            <div class="text-xs font-bold mt-1">${d.isSurvey ? 'Response recorded' : d.isCorrect ? '✓ Correct' : '✗ Incorrect'} ${d.responseLabel ? `· Your answer: ${escHtml(d.responseLabel)}` : ''}</div>
+            ${d.explanation ? `<div class="text-xs font-semibold text-k-ink/75 mt-1.5">💡 ${escHtml(d.explanation)}</div>` : ''}
+          </div>`).join('')}</div>
+      </div>`;
+      playTone('correct');
+    });
+  }
+
   /* ==================== BOOT ==================== */
   document.addEventListener('DOMContentLoaded', async () => {
     applySavedSettings();
@@ -2985,6 +3682,7 @@
     else if (page === 'host') { await initHost(); animateEntrance('.mode-card, main section', 55); }
     else if (page === 'create') { await initCreate(); animateEntrance('main section', 50); }
     else if (page === 'library') { await initLibrary(); animateEntrance('.quiz-card', 45); }
+    else if (page === 'challenge') { await initChallenge(); animateEntrance('main', 0); }
     else if (page === 'room') await initRoom();
     else if (page === 'discover' || page === 'modes') { await initDiscover(); animateEntrance('article, .quiz-card', 50); }
     else if (page === 'profile' || page === 'collection') { await initProfile(); animateEntrance('main section', 60); }

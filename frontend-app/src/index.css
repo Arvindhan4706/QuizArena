@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Kahoot-inspired palette */
+  --color-k-purple: #46178f;
+  --color-k-purple-dark: #25076b;
+  --color-k-purple-deep: #1a0548;
+  --color-k-purple-mid: #381272;
+  --color-k-purple-light: #864cbf;
+  --color-k-lilac: #e9dff7;
+  --color-k-red: #e21b3c;
+  --color-k-blue: #1368ce;
+  --color-k-yellow: #d89e00;
+  --color-k-green: #26890c;
+  --color-k-correct: #66bf39;
+  --color-k-wrong: #f35;
+  --color-k-ink: #333333;
+  --color-k-gray: #f2f2f2;
+  --color-k-teal: #0aa3a3;
+  --color-k-orange: #ff8a00;
+  --color-k-gold: #ffc00a;
+  --color-k-silver: #c9ced6;
+  --color-k-bronze: #d6833a;
+
+  --animate-pop-in: pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-fade-up: fade-up 0.5s ease-out both;
+  --animate-float: float 14s ease-in-out infinite;
+  --animate-float-rev: float-rev 18s ease-in-out infinite;
+  --animate-rise: rise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shake: shake 0.5s ease-in-out both;
+  --animate-wiggle: wiggle 1.6s ease-in-out infinite;
+  --animate-spin-slow: spin 3s linear infinite;
+  --animate-bob: bob 2.4s ease-in-out infinite;
+  --animate-zoom-in: zoom-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-slide-down: slide-down 0.35s ease-out both;
+  --animate-tick: tick 1s ease-in-out infinite;
+  --animate-shine: shine 2.8s ease-in-out infinite;
+
+  @keyframes pop-in {
+    0% { opacity: 0; transform: scale(0.3); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes fade-up {
+    0% { opacity: 0; transform: translateY(16px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    50% { transform: translate(18px, -26px) rotate(12deg); }
+  }
+  @keyframes float-rev {
+    0%, 100% { transform: translate(0, 0) rotate(45deg); }
+    50% { transform: translate(-22px, 20px) rotate(30deg); }
+  }
+  @keyframes rise {
+    0% { transform: translateY(105%); }
+    100% { transform: translateY(0); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes zoom-in {
+    0% { opacity: 0; transform: scale(0.6); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes slide-down {
+    0% { opacity: 0; transform: translateY(-12px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes tick {
+    0%, 100% { transform: scale(1); }
+    15% { transform: scale(1.12); }
+  }
+  @keyframes shine {
+    0% { transform: translateX(-120%) skewX(-20deg); }
+    60%, 100% { transform: translateX(220%) skewX(-20deg); }
+  }
+}
+
+/* Chunky "pressable" buttons, Kahoot style */
+@utility btn-3d {
+  box-shadow: inset 0 -4px 0 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease, background-color 0.15s ease;
+  &:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  &:active:not(:disabled) {
+    box-shadow: inset 0 -1px 0 0 rgba(0, 0, 0, 0.25);
+    transform: translateY(2px);
+  }
+}
+
+@utility tile-3d {
+  box-shadow: inset 0 -6px 0 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease, opacity 0.3s ease;
+  &:active:not(:disabled) {
+    box-shadow: inset 0 -2px 0 0 rgba(0, 0, 0, 0.2);
+    transform: translateY(3px);
+  }
+}
+
+@utility card-shadow {
+  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.16);
+}
+
+@utility studio-canvas {
+  background-color: #f2f2f2;
+  background-image: radial-gradient(rgba(70, 23, 143, 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: #f2f2f2;
+  color: #333;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: #864cbf;
+  color: #fff;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+}
+
+input[type="range"] {
+  accent-color: #46178f;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(70, 23, 143, 0.35);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

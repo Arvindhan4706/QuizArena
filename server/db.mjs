@@ -41,6 +41,7 @@ const PERSISTED_KEYS = [
   'rewardLedger',
   'contentReports',
   'auditLogs',
+  'challenges',
 ];
 
 const DEFAULT_CATEGORIES = [
@@ -90,7 +91,7 @@ class LocalStore {
       'userProfiles', 'userAchievements', 'classrooms', 'classroomMembers', 'classroomAssignments',
       'classroomAssignmentProgress', 'auditLogs', 'contentReports', 'rewardLedger',
       'authTokens', 'analyticsEvents', 'errorLogs', 'quizVersions', 'tournaments', 'friendships', 'clans',
-      'matchCheckpoints',
+      'matchCheckpoints', 'challenges',
     ]) {
       if (!Array.isArray(this.data[key])) this.data[key] = [];
     }
@@ -533,6 +534,7 @@ class LocalStore {
       isPublished: quizData.isPublished ?? true,
       plays: prev ? prev.plays || 0 : 0,
       isArchived: prev ? Boolean(prev.isArchived) : false,
+      coverUrl: quizData.coverUrl !== undefined ? String(quizData.coverUrl || '') : (prev?.coverUrl || ''),
       shareToken: prev?.shareToken || null,
       createdAt: prev ? prev.createdAt : now,
       updatedAt: now,
@@ -546,10 +548,16 @@ class LocalStore {
       this.data.questions.push({
         id: q.id || `${quizId}-q${index + 1}`,
         quizId,
+        type: q.type || 'mcq',
         prompt: q.prompt,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        correctIndices: Array.isArray(q.correctIndices) && q.correctIndices.length > 0 ? q.correctIndices : [q.correctIndex],
+        options: Array.isArray(q.options) ? q.options : [],
+        correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : 0,
+        correctIndices: Array.isArray(q.correctIndices) && q.correctIndices.length > 0 ? q.correctIndices : [Number.isInteger(q.correctIndex) ? q.correctIndex : 0],
+        acceptedAnswers: Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : [],
+        ...(Number.isFinite(q.sliderMin) ? { sliderMin: q.sliderMin } : {}),
+        ...(Number.isFinite(q.sliderMax) ? { sliderMax: q.sliderMax } : {}),
+        ...(Number.isFinite(q.sliderCorrect) ? { sliderCorrect: q.sliderCorrect } : {}),
+        ...(Number.isFinite(q.sliderTolerance) ? { sliderTolerance: q.sliderTolerance } : {}),
         explanation: q.explanation || '',
         hints: q.hints || [],
         timeLimit: q.timeLimit || 20,
@@ -603,6 +611,7 @@ class LocalStore {
       id: newId,
       title: `${existing.title} (Copy)`,
       description: existing.description,
+      coverUrl: existing.coverUrl || '',
       categoryId: existing.categoryId,
       subject: existing.subject,
       difficulty: existing.difficulty,
@@ -612,6 +621,67 @@ class LocalStore {
       isPublished: true,
     });
     return { ok: true, quiz: cloned };
+  }
+
+  /* ==================== SELF-PACED CHALLENGES / HOMEWORK ==================== */
+  createChallenge({ quiz, title, creatorId, creatorName, deadlineAt = null, allowLate = false }) {
+    if (!Array.isArray(this.data.challenges)) this.data.challenges = [];
+    let code = String(randomInt(1000, 10000));
+    let tries = 0;
+    while (this.data.challenges.some((c) => c.code === code) && tries < 30) {
+      code = String(randomInt(1000, 10000));
+      tries += 1;
+    }
+    const now = new Date().toISOString();
+    const record = {
+      id: randomUUID(),
+      code,
+      quizId: quiz.id,
+      title: String(title || quiz.title || 'Self-Paced Challenge').trim().slice(0, 180),
+      creatorId,
+      creatorName: creatorName || 'Host',
+      deadlineAt: deadlineAt || null,
+      allowLate: Boolean(allowLate),
+      questions: (quiz.questions || []).map((q, idx) => ({ ...q, orderIndex: idx })),
+      attempts: [],
+      createdAt: now,
+    };
+    this.data.challenges.unshift(record);
+    this.save();
+    return record;
+  }
+
+  getChallengeByCode(rawCode) {
+    const code = String(rawCode || '').trim();
+    if (!Array.isArray(this.data.challenges)) return null;
+    return this.data.challenges.find((c) => c.code === code) || null;
+  }
+
+  listChallengesByCreator(creatorId) {
+    if (!Array.isArray(this.data.challenges)) return [];
+    return this.data.challenges
+      .filter((c) => c.creatorId === creatorId)
+      .map((c) => ({
+        id: c.id,
+        code: c.code,
+        quizId: c.quizId,
+        title: c.title,
+        deadlineAt: c.deadlineAt,
+        allowLate: Boolean(c.allowLate),
+        questionCount: (c.questions || []).length,
+        attemptCount: (c.attempts || []).length,
+        createdAt: c.createdAt,
+      }));
+  }
+
+  recordChallengeAttempt(code, attempt) {
+    const ch = this.getChallengeByCode(code);
+    if (!ch) return null;
+    if (!Array.isArray(ch.attempts)) ch.attempts = [];
+    const entry = { id: randomUUID(), submittedAt: new Date().toISOString(), ...attempt };
+    ch.attempts.push(entry);
+    this.save();
+    return entry;
   }
 
   archiveQuiz(quizId, actorId) {

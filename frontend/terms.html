@@ -12,6 +12,13 @@
   <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
+  <div id="page-loader" style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#46178F;transition:opacity .25s ease">
+    <div style="text-align:center;color:#fff;font-family:Montserrat,sans-serif">
+      <div style="font-size:2rem;font-weight:900;letter-spacing:-0.04em">Andzee<span style="color:#FFA602">!</span></div>
+      <div style="margin-top:8px;font-size:.8rem;font-weight:700;opacity:.8">Loading classroom…</div>
+    </div>
+  </div>
+  <script>(function(){function h(){var el=document.getElementById('page-loader');if(!el)return;el.style.opacity='0';el.style.pointerEvents='none';setTimeout(function(){el.remove();},260);}if(document.readyState!=='loading')h();else document.addEventListener('DOMContentLoaded',h);setTimeout(h,1500);})();</script>
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
   <header class="sticky top-0 z-50 border-b border-black/5 bg-white/95 backdrop-blur">
@@ -117,7 +124,7 @@
     <div class="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
       <span class="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider">Legal</span>
       <h1 class="mt-3 text-3xl font-black leading-tight sm:text-5xl">Terms of Use</h1>
-      <p class="mt-2 max-w-2xl text-base font-semibold text-white/85 sm:text-lg">Community guidelines for open-source trivia rooms.</p>
+      <p class="mt-2 max-w-2xl text-base font-semibold text-white/85 sm:text-lg">Community guidelines for free classroom trivia rooms.</p>
       
     </div>
   </section>
@@ -165,8 +172,10 @@
       <ul class="mt-4 space-y-2.5">
         <li><a href="/modes" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Modes &amp; rules</a></li>
         <li><a href="/profile" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Profile &amp; rankings</a></li>
-        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">FAQ</a></li>
-        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About</a></li>
+        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Help / FAQ</a></li>
+        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About &amp; Contact</a></li>
+        <li><a href="/privacy" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Privacy Policy</a></li>
+        <li><a href="/terms" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Terms of Use</a></li>
       </ul>
     </div>
   </div>

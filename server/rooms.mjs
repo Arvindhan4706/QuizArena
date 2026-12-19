@@ -117,6 +117,8 @@ export class RoomManager {
       cheatAlerts: [],
       lastCheatByPlayer: new Map(),
       kickedIds: new Set(),
+      kickedDeviceIds: new Set(),
+      questionStats: {},
       securityFlagCount: 0,
       seenNonces: new Set(),
       matchSeal: null,
@@ -169,21 +171,36 @@ export class RoomManager {
     const active = room.status === 'active' || room.status === 'paused';
     const revealed = room.status === 'results';
 
+    const qType = question.type || 'mcq';
+    const stat = room.questionStats?.[question.id] || null;
+    const responseBreakdown = revealed && stat?.responses
+      ? Object.entries(stat.responses)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 20)
+          .map(([label, count]) => ({ label, count }))
+      : null;
+
     return {
       id: question.id,
+      type: qType,
       prompt: question.prompt,
-      options: room.randomizeOptions
+      options: (room.randomizeOptions && (qType === 'mcq' || qType === 'ordering'))
         ? []
-        : question.options.map((text, index) => ({
+        : (question.options || []).map((text, index) => ({
             id: `${question.id}:${index}`,
             text,
           })),
-      optionsRandomized: Boolean(room.randomizeOptions),
-      optionCount: question.options.length,
+      optionsRandomized: Boolean(room.randomizeOptions && (qType === 'mcq' || qType === 'ordering')),
+      optionCount: (question.options || []).length,
       durationMs: question.timeLimit * 1000,
       points: 100,
       deadlineAt: active ? room.deadlineAt : null,
       hintsAvailable: (question.hints || []).length,
+      ...(qType === 'slider' ? {
+        sliderMin: Number.isFinite(question.sliderMin) ? question.sliderMin : 0,
+        sliderMax: Number.isFinite(question.sliderMax) ? question.sliderMax : 100,
+        sliderTolerance: Number.isFinite(question.sliderTolerance) ? question.sliderTolerance : 5,
+      } : {}),
       ...(question.mediaUrl
         ? {
             mediaType: question.mediaType || 'image',
@@ -195,6 +212,10 @@ export class RoomManager {
         correctIndex: getCorrectIndices(question)[0],
         correctIndices: getCorrectIndices(question),
         explanation: question.explanation || '',
+        ...(qType === 'type_answer' ? { acceptedAnswers: question.acceptedAnswers || [] } : {}),
+        ...(qType === 'slider' ? { sliderCorrect: Number.isFinite(question.sliderCorrect) ? question.sliderCorrect : 50 } : {}),
+        ...(qType === 'ordering' ? { correctOrder: (question.options || []).map((t) => t) } : {}),
+        ...(responseBreakdown ? { responseBreakdown } : {}),
       } : {}),
     };
   }
@@ -358,6 +379,39 @@ export class RoomManager {
       podiumAuto: Boolean(room.podiumAuto),
       revealedPodium,
       cheatAlertCount: Array.isArray(room.cheatAlerts) ? room.cheatAlerts.filter((a) => !a.dismissed).length : 0,
+      ...(room.status === 'completed' ? {
+        teacherReport: {
+          students: rawPlayers.map((p, idx) => {
+            const hist = Array.isArray(p.answerHistory) ? p.answerHistory : [];
+            const graded = hist.filter((h) => !h.isSurvey);
+            const correct = graded.filter((h) => h.isCorrect).length;
+            return {
+              rank: idx + 1,
+              nickname: p.nickname,
+              score: p.score || 0,
+              correct,
+              totalGraded: graded.length,
+              accuracyPct: graded.length ? Math.round((correct / graded.length) * 100) : 0,
+              violations: p.violationCount || 0,
+              status: p.disconnected ? 'Disconnected' : 'Online',
+            };
+          }),
+          questions: (room.quiz.questions || []).map((q, idx) => {
+            const st = room.questionStats?.[q.id] || { answered: 0, correct: 0, responses: {} };
+            const top = Object.entries(st.responses || {}).sort((a, b) => b[1] - a[1])[0];
+            return {
+              number: idx + 1,
+              id: q.id,
+              type: q.type || 'mcq',
+              prompt: q.prompt,
+              answered: st.answered || 0,
+              correct: st.correct || 0,
+              correctPct: st.answered ? Math.round((st.correct / st.answered) * 100) : 0,
+              topResponse: top ? `${top[0]} (${top[1]})` : '',
+            };
+          }),
+        },
+      } : {}),
       serverNow: Date.now(),
       lastActivityAt: room.lastActivityAt,
     };
