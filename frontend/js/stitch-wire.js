@@ -290,10 +290,10 @@
     if (!audioCtx) {
       audioCtx = new Ctx();
       const comp = audioCtx.createDynamicsCompressor();
-      comp.threshold.value = -12;
-      comp.ratio.value = 6;
+      comp.threshold.value = -4;
+      comp.ratio.value = 3;
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.98;
+      masterGain.gain.value = 1.55;
       masterGain.connect(comp);
       comp.connect(audioCtx.destination);
     }
@@ -305,9 +305,9 @@
     try {
       const raw = sessionStorage.getItem('andzee_settings');
       const parsed = raw ? JSON.parse(raw) : {};
-      return { sfx: parsed.sfx ?? 100, music: parsed.music ?? 85 };
+      return { sfx: parsed.sfx ?? 100, music: parsed.music ?? 100 };
     } catch {
-      return { sfx: 100, music: 85 };
+      return { sfx: 100, music: 100 };
     }
   }
 
@@ -336,17 +336,17 @@
       if (!ctx) return;
       const mult = Math.max(0.3, (prefs.sfx ?? 100) / 100);
       const seq = {
-        pop: [[540, 0.07, 0.24, 'triangle']],
-        join: [[523.25, 0.08, 0.28, 'triangle'], [783.99, 0.09, 0.3, 'triangle'], [1046.5, 0.14, 0.28, 'triangle']],
-        leave: [[587.33, 0.08, 0.24, 'triangle'], [440, 0.09, 0.24, 'triangle'], [329.63, 0.16, 0.22, 'triangle']],
-        next: [[523.25, 0.08, 0.26, 'square'], [659.25, 0.08, 0.26, 'square'], [783.99, 0.14, 0.28, 'triangle']],
-        tick: [[1050, 0.04, 0.16, 'square']],
-        urgentTick: [[1320, 0.045, 0.24, 'square'], [980, 0.045, 0.2, 'square']],
-        lock: [[440, 0.07, 0.26, 'triangle'], [659.25, 0.1, 0.3, 'triangle']],
-        correct: [[523.25, 0.08, 0.3, 'triangle'], [659.25, 0.09, 0.3, 'triangle'], [783.99, 0.1, 0.32, 'triangle'], [1046.5, 0.22, 0.34, 'triangle']],
-        wrong: [[340, 0.14, 0.26, 'sawtooth'], [220, 0.26, 0.28, 'sawtooth']],
-        podium: [[392, 0.1, 0.28, 'triangle'], [523.25, 0.1, 0.3, 'triangle'], [659.25, 0.12, 0.32, 'triangle'], [783.99, 0.14, 0.34, 'triangle'], [1046.5, 0.32, 0.36, 'triangle']],
-      }[kind] || [[480, 0.07, 0.22, 'triangle']];
+        pop: [[540, 0.07, 0.4, 'triangle']],
+        join: [[523.25, 0.08, 0.46, 'triangle'], [783.99, 0.09, 0.48, 'triangle'], [1046.5, 0.14, 0.46, 'triangle']],
+        leave: [[587.33, 0.08, 0.4, 'triangle'], [440, 0.09, 0.4, 'triangle'], [329.63, 0.16, 0.38, 'triangle']],
+        next: [[523.25, 0.08, 0.42, 'square'], [659.25, 0.08, 0.42, 'square'], [783.99, 0.14, 0.46, 'triangle']],
+        tick: [[1050, 0.04, 0.28, 'square']],
+        urgentTick: [[1320, 0.045, 0.4, 'square'], [980, 0.045, 0.35, 'square']],
+        lock: [[440, 0.07, 0.42, 'triangle'], [659.25, 0.1, 0.48, 'triangle']],
+        correct: [[523.25, 0.08, 0.48, 'triangle'], [659.25, 0.09, 0.48, 'triangle'], [783.99, 0.1, 0.5, 'triangle'], [1046.5, 0.22, 0.54, 'triangle']],
+        wrong: [[340, 0.14, 0.42, 'sawtooth'], [220, 0.26, 0.46, 'sawtooth']],
+        podium: [[392, 0.1, 0.46, 'triangle'], [523.25, 0.1, 0.48, 'triangle'], [659.25, 0.12, 0.5, 'triangle'], [783.99, 0.14, 0.52, 'triangle'], [1046.5, 0.32, 0.56, 'triangle']],
+      }[kind] || [[480, 0.07, 0.38, 'triangle']];
       let t = ctx.currentTime + 0.01;
       seq.forEach(([freq, dur, v, wave]) => {
         toneAt(freq, t, dur, wave || 'triangle', v * mult);
@@ -387,10 +387,10 @@
         if (!c || c.state !== 'running') return;
         while (nextTime < c.currentTime + 0.28) {
           const m = LOBBY_MELODY[lobbyStep % LOBBY_MELODY.length];
-          if (m) toneAt(NOTES[m], nextTime, 0.14, 'triangle', 0.18 * gainScale);
+          if (m) toneAt(NOTES[m], nextTime, 0.14, 'triangle', 0.34 * gainScale);
           if (lobbyStep % 4 === 0) {
             const b = LOBBY_BASS[Math.floor(lobbyStep / 4) % LOBBY_BASS.length];
-            toneAt(NOTES[b], nextTime, 0.26, 'sine', 0.24 * gainScale);
+            toneAt(NOTES[b], nextTime, 0.26, 'sine', 0.42 * gainScale);
           }
           lobbyStep += 1;
           nextTime += stepDur;
@@ -423,8 +423,8 @@
         if (!c || c.state !== 'running') return;
         while (nextTime < c.currentTime + 0.4) {
           const n = Q_GROOVE[questionStep % Q_GROOVE.length];
-          if (n) toneAt(NOTES[n], nextTime, 0.22, 'triangle', 0.14 * gainScale);
-          if (questionStep % 2 === 0) toneAt(NOTES.C3, nextTime, 0.24, 'sine', 0.18 * gainScale);
+          if (n) toneAt(NOTES[n], nextTime, 0.22, 'triangle', 0.28 * gainScale);
+          if (questionStep % 2 === 0) toneAt(NOTES.C3, nextTime, 0.24, 'sine', 0.34 * gainScale);
           questionStep += 1;
           nextTime += stepDur;
         }
@@ -578,14 +578,13 @@
         .then(({ data }) => {
           const rows = Array.isArray(data?.leaderboard) ? data.leaderboard : Array.isArray(data?.players) ? data.players : [];
           if (rows.length === 0) return;
-          const badges = ['bg-[#ffc00a] text-[#333333]', 'bg-[#c9ced6] text-[#333333]', 'bg-[#d6833a] text-white'];
+          const badges = ['bg-k-gold text-k-ink', 'bg-k-silver text-k-ink', 'bg-k-bronze text-white'];
           rankingsEl.innerHTML = rows.slice(0, 5).map((r, i) => `
-            <li class="flex items-center justify-between p-3 rounded-xl bg-[#f2f2f2] kahoot-pop-in" style="animation-delay:${i * 55}ms">
-              <div class="flex items-center gap-3">
-                <span class="w-7 h-7 rounded-full ${badges[i] || 'bg-white text-[#333333]'} font-black text-xs flex items-center justify-center">${i + 1}</span>
-                <span class="font-bold">${escHtml(r.name || r.nickname || 'Player')}</span>
-              </div>
-              <span class="font-black text-[#46178f]">${Number(r.totalPoints || r.xp || r.score || 0).toLocaleString()}</span>
+            <li class="flex items-center gap-3 rounded-md bg-k-gray px-3 py-2.5 kahoot-pop-in" style="animation-delay:${i * 55}ms">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${badges[i] || 'bg-white text-k-ink'} text-sm font-black">${i + 1}</span>
+              <img src="${escHtml(getAvatarUrl(r.avatar))}" alt="" class="h-8 w-8 rounded-full object-cover shadow-sm shrink-0"/>
+              <span class="flex-1 truncate font-extrabold">${escHtml(r.name || r.nickname || 'Player')}</span>
+              <span class="font-black tabular-nums">${Number(r.totalPoints || r.xp || r.score || 0).toLocaleString()}</span>
             </li>`).join('');
         })
         .catch(() => {});
@@ -603,7 +602,7 @@
     if (avatarsWrap && avatarsWrap.children.length === 0) {
       avatarsWrap.innerHTML = AVATAR_GALLERY.map((av, i) => `
         <button type="button" data-avatar="${av.id}" aria-pressed="${i === 0 ? 'true' : 'false'}" title="${escHtml(av.label)}"
-          class="avatar-pill relative h-11 w-11 rounded-full overflow-hidden border-2 cursor-pointer transition ${i === 0 ? 'border-k-purple ring-4 ring-k-purple/30 scale-105' : 'border-black/15 hover:border-k-purple'}">
+          class="avatar-pill relative h-11 w-11 shrink-0 rounded-full overflow-hidden border-2 cursor-pointer transition ${i === 0 ? 'border-k-purple ring-4 ring-k-purple/30 scale-105' : 'border-black/15 hover:border-k-purple'}">
           <img src="${escHtml(av.src)}" alt="${escHtml(av.label)}" class="h-full w-full object-cover"/>
         </button>`).join('');
     }
@@ -1523,28 +1522,48 @@
         return;
       }
 
+      const COVER_THEMES = [
+        'linear-gradient(135deg, #46178F 0%, #864CBF 100%)',
+        'linear-gradient(135deg, #E21B3C 0%, #FF6B8B 100%)',
+        'linear-gradient(135deg, #1368CE 0%, #36B5FF 100%)',
+        'linear-gradient(135deg, #D89E00 0%, #FFC94A 100%)',
+        'linear-gradient(135deg, #26890C 0%, #7ED957 100%)',
+        'linear-gradient(135deg, #0AA3A3 0%, #4FE0CF 100%)',
+        'linear-gradient(135deg, #FF6A00 0%, #FFB347 100%)',
+        'linear-gradient(135deg, #25076B 0%, #1368CE 100%)',
+      ];
+      const EMOJIS = ['🚀', '💻', '🏛️', '🎬', '🧪', '🌍', '⚡', '🎯'];
+      const diffCls = (d) => d === 'Easy' ? 'bg-green-100 text-k-green' : d === 'Hard' ? 'bg-red-100 text-k-red' : 'bg-amber-100 text-amber-700';
+
       grid.innerHTML = visible
-        .map((q) => {
+        .map((q, idx) => {
           const qCount = Array.isArray(q.questions) ? q.questions.length : q.questionCount || 0;
           const imgCount = Array.isArray(q.questions) ? q.questions.filter((x) => x.mediaUrl).length : 0;
+          const grad = COVER_THEMES[idx % COVER_THEMES.length];
+          const emo = EMOJIS[idx % EMOJIS.length];
           return `
-            <article class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg bg-white p-4 card-shadow">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="h-16 w-24 shrink-0 rounded-md bg-k-purple text-white flex items-center justify-center font-black text-lg">
-                  ${qCount} Qs
+            <article class="relative flex flex-col gap-3 rounded-lg bg-white p-3 card-shadow sm:flex-row sm:items-center">
+              <div class="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <div class="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-md" style="background:${grad}">
+                  <svg viewBox="0 0 32 32" class="absolute -right-4 -top-4 h-14 w-14 text-white/10" fill="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="13.5"/></svg>
+                  <svg viewBox="0 0 32 32" class="absolute -bottom-3 -left-3 h-12 w-12 text-black/10" fill="currentColor" aria-hidden="true"><path d="M16 3.5 29.5 27.5H2.5Z"/></svg>
+                  <span class="relative text-4xl drop-shadow-[0_6px_10px_rgba(0,0,0,0.25)]">${emo}</span>
                 </div>
                 <div class="min-w-0">
-                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-k-ink/50">
-                    ${escHtml(q.subject || 'General')} · ${escHtml(q.difficulty || 'Medium')} ${imgCount ? `· 🖼 ${imgCount} img` : ''}
+                  <div class="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-k-ink/50">
+                    ${escHtml(q.subject || 'General')}
+                    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold normal-case ${diffCls(q.difficulty)}">${escHtml(q.difficulty || 'Medium')}</span>
+                    ${imgCount ? `<span>· 🖼 ${imgCount} img</span>` : ''}
                   </div>
                   <h2 class="truncate text-lg font-black text-k-ink">${escHtml(q.title)}</h2>
+                  <div class="text-xs font-bold text-k-ink/55">${qCount} questions</div>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button type="button" data-action="host" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-purple h-9 px-3.5 rounded-md text-xs font-extrabold cursor-pointer">Host</button>
-                <button type="button" data-action="edit" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-lilac h-9 px-3.5 rounded-md text-xs font-extrabold cursor-pointer">Edit</button>
+                <button type="button" data-action="host" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-purple h-9 px-3.5 rounded-md text-xs font-bold cursor-pointer">Host</button>
+                <button type="button" data-action="edit" data-id="${escHtml(q.id)}" class="btn-3d btn-3d-lilac h-9 px-3.5 rounded-md text-xs font-bold cursor-pointer">Edit</button>
                 <a href="/api/quizzes/${encodeURIComponent(q.id)}/export" class="h-9 px-3 rounded-md border border-black/15 text-xs font-bold inline-flex items-center hover:bg-k-gray">Export CSV</a>
-                <button type="button" data-action="delete" data-id="${escHtml(q.id)}" class="h-9 px-3 rounded-md bg-k-red/10 text-k-red text-xs font-extrabold hover:bg-k-red/20 cursor-pointer">Delete</button>
+                <button type="button" data-action="delete" data-id="${escHtml(q.id)}" class="h-9 px-3 rounded-md bg-k-red/10 text-k-red text-xs font-bold hover:bg-k-red/20 cursor-pointer">Delete</button>
               </div>
             </article>`;
         })
@@ -2316,16 +2335,73 @@
   /* ==================== PAGE: DISCOVER & MODES ==================== */
   async function initDiscover() {
     const searchInput = qs('#quiz-search');
+    const sortSel = qs('#quiz-sort');
+    const headingEl = qs('#discover-heading');
     const filterWrap = qs('#category-filters');
     const grid = qs('#quizzes-grid');
     if (!grid) return;
 
-    const STARTERS = [
-      { id: 'starter-science', title: 'Cosmic Rocket Rush', subject: 'Science', difficulty: 'Easy', questions: [{}, {}, {}, {}, {}], plays: 4820, bg: 'bg-k-blue' },
-      { id: 'starter-code', title: 'Web Dev Arena', subject: 'Coding', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 4310, bg: 'bg-k-purple' },
-      { id: 'starter-history', title: 'World Landmarks & Eras', subject: 'History', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 3590, bg: 'bg-k-green' },
-      { id: 'starter-cinema', title: 'Cinema & Pop Trivia', subject: 'Cinema', difficulty: 'Easy', questions: [{}, {}, {}, {}], plays: 3120, bg: 'bg-k-red' },
+    const COVER_THEMES = [
+      'linear-gradient(135deg, #46178F 0%, #864CBF 100%)',
+      'linear-gradient(135deg, #E21B3C 0%, #FF6B8B 100%)',
+      'linear-gradient(135deg, #1368CE 0%, #36B5FF 100%)',
+      'linear-gradient(135deg, #D89E00 0%, #FFC94A 100%)',
+      'linear-gradient(135deg, #26890C 0%, #7ED957 100%)',
+      'linear-gradient(135deg, #0AA3A3 0%, #4FE0CF 100%)',
+      'linear-gradient(135deg, #FF6A00 0%, #FFB347 100%)',
+      'linear-gradient(135deg, #25076B 0%, #1368CE 100%)',
     ];
+    const STARTERS = [
+      { id: 'starter-science', title: 'Cosmic Rocket Rush', subject: 'Science', difficulty: 'Easy', questions: [{}, {}, {}, {}, {}], plays: 4820, theme: 2, emoji: '🚀', author: 'Andzee Team', isStarter: true, desc: 'Explore planets, rockets, and space physics at warp speed.' },
+      { id: 'starter-code', title: 'Web Dev Arena', subject: 'Coding', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 4310, theme: 0, emoji: '💻', author: 'Andzee Team', isStarter: true, desc: 'Test your HTML, CSS, JavaScript, and web architecture trivia.' },
+      { id: 'starter-history', title: 'World Landmarks & Eras', subject: 'History', difficulty: 'Medium', questions: [{}, {}, {}, {}], plays: 3590, theme: 4, emoji: '🏛️', author: 'Andzee Team', isStarter: true, desc: 'Journey through iconic monuments and ancient civilizations.' },
+      { id: 'starter-cinema', title: 'Cinema & Pop Trivia', subject: 'Cinema', difficulty: 'Easy', questions: [{}, {}, {}, {}], plays: 3120, theme: 1, emoji: '🎬', author: 'Andzee Team', isStarter: true, desc: 'Blockbuster movies, soundtracks, and pop culture classics.' },
+    ];
+    const SUBJ_EMOJI = { Science: '🧪', Coding: '💻', History: '🏛️', Cinema: '🎬', Math: '🧮', Music: '🎵', Geography: '🌍', General: '🎯' };
+    const compactNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n || 0);
+    const diffPill = (d) => `<span class="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold normal-case ${d === 'Easy' ? 'bg-green-100 text-k-green' : d === 'Hard' ? 'bg-red-100 text-k-red' : 'bg-amber-100 text-amber-700'}">${escHtml(d || 'Medium')}</span>`;
+
+    function openQuizModal(item, grad, emo) {
+      let existing = qs('#qa-quiz-modal');
+      if (existing) existing.remove();
+      const qCount = Array.isArray(item.questions) ? item.questions.length : item.questionCount || 4;
+      const modal = document.createElement('div');
+      modal.id = 'qa-quiz-modal';
+      modal.className = 'fixed inset-0 z-[150] flex items-end justify-center bg-black/60 sm:items-center sm:p-4';
+      modal.innerHTML = `
+        <div class="relative max-h-[92vh] w-full max-w-2xl animate-zoom-in overflow-y-auto rounded-t-2xl bg-white text-k-ink shadow-2xl sm:rounded-xl" role="dialog" aria-modal="true" aria-label="${escHtml(item.title)}">
+          <button type="button" data-close-modal class="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-1.5 text-k-ink shadow hover:bg-white cursor-pointer" aria-label="Close">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <div class="grid sm:grid-cols-[240px_1fr]">
+            <div class="relative flex h-44 sm:h-full sm:min-h-[240px] items-center justify-center overflow-hidden" style="background:${grad}">
+              <svg viewBox="0 0 32 32" class="absolute -right-6 -top-6 h-24 w-24 text-white/10" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
+              <svg viewBox="0 0 32 32" class="absolute -bottom-5 -left-4 h-20 w-20 text-black/10" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z"/></svg>
+              <span class="relative text-7xl drop-shadow-[0_6px_10px_rgba(0,0,0,0.25)]">${emo}</span>
+            </div>
+            <div class="p-5 sm:p-6">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-k-ink/50">
+                ${escHtml(item.subject || 'General')} ${diffPill(item.difficulty)}
+              </div>
+              <h2 class="mt-1.5 pr-8 text-2xl font-black leading-tight">${escHtml(item.title)}</h2>
+              <p class="mt-2 text-sm font-semibold text-k-ink/70">${escHtml(item.desc || item.description || 'Launch a live room or warm up solo against bots.')}</p>
+              <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-k-ink/60">
+                <span>${qCount} questions</span>
+                <span>${compactNum(item.plays || 0)} plays</span>
+                <span>by ${escHtml(item.author || item.creatorName || 'Andzee')}</span>
+              </div>
+              <div class="mt-5 grid grid-cols-2 gap-2">
+                <a href="/host?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-purple h-11 rounded-md text-sm font-bold inline-flex items-center justify-center">Host live</a>
+                <a href="/practice?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-green h-11 rounded-md text-sm font-bold inline-flex items-center justify-center">Solo practice</a>
+                ${!item.isStarter ? `<a href="/create?id=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-lilac h-11 rounded-md text-sm font-bold inline-flex items-center justify-center col-span-2">Edit in Quiz Studio</a>` : `<a href="/create" class="btn-3d btn-3d-lilac h-11 rounded-md text-sm font-bold inline-flex items-center justify-center col-span-2">Build your own version</a>`}
+              </div>
+            </div>
+          </div>
+        </div>`;
+      const close = () => modal.remove();
+      modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close-modal]')) close(); });
+      document.body.appendChild(modal);
+    }
 
     let quizzes = [];
     const me = await getMe(false).catch(() => ({ user: null }));
@@ -2335,12 +2411,13 @@
     }
     const allCards = [...quizzes, ...STARTERS];
     let selectedCat = 'All';
+    let sortMode = 'popular';
 
     if (filterWrap && filterWrap.children.length === 0) {
       const cats = ['All', ...new Set(allCards.map((q) => q.subject || 'General'))];
       filterWrap.innerHTML = cats.map((c, idx) => `
         <button type="button" data-cat="${escHtml(c)}" class="shrink-0 rounded-full px-4 py-2 text-sm font-extrabold transition cursor-pointer ${
-          idx === 0 ? 'bg-k-purple text-white card-shadow' : 'bg-white text-k-ink/70 card-shadow hover:text-k-purple'
+          idx === 0 ? 'bg-k-purple text-white shadow' : 'bg-white text-k-ink/70 card-shadow hover:text-k-purple'
         }">${escHtml(c)}</button>`).join('');
     }
 
@@ -2348,31 +2425,68 @@
       const q = (searchInput?.value || '').trim().toLowerCase();
       const filtered = allCards.filter((item) => {
         const catOk = selectedCat === 'All' || (item.subject || 'General').toLowerCase() === selectedCat.toLowerCase();
-        const qOk = !q || `${item.title} ${item.subject} ${item.difficulty}`.toLowerCase().includes(q);
+        const qOk = !q || `${item.title} ${item.subject} ${item.difficulty} ${item.creatorName || item.author || ''}`.toLowerCase().includes(q);
         return catOk && qOk;
+      }).sort((a, b) => {
+        if (sortMode === 'az') return String(a.title).localeCompare(String(b.title));
+        if (sortMode === 'short') return (a.questions?.length || 4) - (b.questions?.length || 4);
+        if (sortMode === 'newest') return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
+        return (b.plays || 0) - (a.plays || 0);
       });
+      if (headingEl) {
+        headingEl.textContent = (q || selectedCat !== 'All') ? `${filtered.length} result${filtered.length === 1 ? '' : 's'}` : 'All quizzes';
+      }
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full rounded-lg bg-white p-10 text-center card-shadow">
+            <div class="text-5xl">🔍</div>
+            <h3 class="mt-3 text-xl font-black">No quizzes found</h3>
+            <p class="mt-1 font-semibold text-k-ink/60">Try another search, or build exactly the quiz you want.</p>
+            <a href="/create" class="btn-3d btn-3d-purple mt-5 inline-flex h-11 px-5 rounded-md font-bold items-center">Open Quiz Studio</a>
+          </div>`;
+        return;
+      }
       grid.innerHTML = filtered.map((item, i) => {
         const qCount = Array.isArray(item.questions) ? item.questions.length : item.questionCount || 4;
-        const bgs = ['bg-k-purple', 'bg-k-blue', 'bg-k-red', 'bg-k-green'];
-        const headerBg = item.bg || bgs[i % bgs.length];
+        const grad = COVER_THEMES[(typeof item.theme === 'number' ? item.theme : i) % COVER_THEMES.length];
+        const emo = item.emoji || SUBJ_EMOJI[item.subject] || '🎯';
+        const author = item.author || item.creatorName || 'Andzee';
         return `
-          <article class="quiz-card group flex flex-col overflow-hidden rounded-lg bg-white text-left card-shadow transition hover:-translate-y-1">
-            <div class="relative h-28 ${headerBg} p-4 text-white flex flex-col justify-between">
-              <span class="self-start rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase">${escHtml(item.subject || 'General')}</span>
-              <span class="self-end rounded bg-black/50 px-2 py-0.5 text-xs font-extrabold">${qCount} Qs</span>
+          <button type="button" data-card-idx="${i}"
+            class="group flex flex-col overflow-hidden rounded-lg bg-white text-left card-shadow transition duration-200 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
+            <div class="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden" style="background:${grad}">
+              <svg viewBox="0 0 32 32" class="absolute -right-6 -top-6 h-24 w-24 text-white/10" fill="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="13.5"/></svg>
+              <svg viewBox="0 0 32 32" class="absolute -bottom-5 -left-4 h-20 w-20 text-black/10" fill="currentColor" aria-hidden="true"><path d="M16 3.5 29.5 27.5H2.5Z"/></svg>
+              <span class="relative text-6xl drop-shadow-[0_6px_10px_rgba(0,0,0,0.25)] transition-transform duration-300 group-hover:scale-110">${emo}</span>
+              <span class="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-0.5 text-xs font-bold text-white">${qCount} Qs</span>
+              ${!item.isStarter ? '<span class="absolute left-2 top-2 rounded bg-white px-2 py-0.5 text-[11px] font-extrabold text-k-purple shadow">Yours</span>' : ''}
             </div>
-            <div class="flex flex-1 flex-col p-4 space-y-3">
-              <div class="flex-1">
-                <span class="inline-block rounded-full bg-k-lilac px-2.5 py-0.5 text-[11px] font-extrabold text-k-purple mb-1">${escHtml(item.difficulty || 'Medium')}</span>
-                <h3 class="text-base font-black text-k-ink">${escHtml(item.title)}</h3>
+            <div class="flex flex-1 flex-col p-3.5 w-full">
+              <div class="mb-1 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-k-ink/50">
+                ${escHtml(item.subject || 'General')} ${diffPill(item.difficulty)}
               </div>
-              <div class="flex gap-2">
-                <a href="/host?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-purple flex-1 h-9 rounded-md text-xs font-extrabold inline-flex items-center justify-center">Host</a>
-                <a href="/practice?quiz=${encodeURIComponent(item.id)}" class="btn-3d btn-3d-green flex-1 h-9 rounded-md text-xs font-extrabold inline-flex items-center justify-center">Practice</a>
+              <h3 class="line-clamp-2 text-[15px] font-extrabold leading-snug text-k-ink">${escHtml(item.title)}</h3>
+              <div class="mt-auto flex items-center justify-between pt-3 text-xs font-bold text-k-ink/60">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-k-purple text-[10px] font-black text-white">${escHtml(author.charAt(0).toUpperCase())}</span>
+                  <span class="truncate">${escHtml(author)}</span>
+                </span>
+                <span class="shrink-0">${compactNum(item.plays || 0)} plays</span>
               </div>
             </div>
-          </article>`;
+          </button>`;
       }).join('');
+
+      qsa('[data-card-idx]', grid).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.cardIdx);
+          const item = filtered[idx];
+          if (!item) return;
+          const grad = COVER_THEMES[(typeof item.theme === 'number' ? item.theme : idx) % COVER_THEMES.length];
+          const emo = item.emoji || SUBJ_EMOJI[item.subject] || '🎯';
+          openQuizModal(item, grad, emo);
+        });
+      });
     }
 
     qsa('button', filterWrap || document.createElement('div')).forEach((btn) => {
@@ -2382,12 +2496,14 @@
           const on = b === btn;
           b.classList.toggle('bg-k-purple', on);
           b.classList.toggle('text-white', on);
+          b.classList.toggle('shadow', on);
           b.classList.toggle('bg-white', !on);
           b.classList.toggle('text-k-ink/70', !on);
         });
         renderGrid();
       });
     });
+    sortSel?.addEventListener('change', () => { sortMode = sortSel.value; renderGrid(); });
     searchInput?.addEventListener('input', renderGrid);
     renderGrid();
   }
@@ -2413,8 +2529,38 @@
     const summaryEl = qs('#profile-summary');
     const cosmeticsEl = qs('#cosmetics-grid');
     const historyListEl = qs('#history-list');
+    const rankingsListEl = qs('#profile-rankings-list');
+
+    if (rankingsListEl) {
+      apiJson('/api/leaderboard?limit=10', { method: 'GET' })
+        .then(({ data }) => {
+          const rows = Array.isArray(data?.leaderboard) ? data.leaderboard : Array.isArray(data?.players) ? data.players : [];
+          if (rows.length === 0) {
+            rankingsListEl.innerHTML = '<li class="rounded-md bg-k-gray p-4 text-center text-sm font-semibold text-k-ink/60">Play a live match to appear on the leaderboard!</li>';
+            return;
+          }
+          const badges = ['bg-k-gold text-k-ink', 'bg-k-silver text-k-ink', 'bg-k-bronze text-white'];
+          rankingsListEl.innerHTML = rows.slice(0, 10).map((r, i) => `
+            <li class="flex items-center gap-3 rounded-md px-3 py-2.5 ${i % 2 ? 'bg-white' : 'bg-k-gray'}">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${badges[i] || 'bg-black/5 text-k-ink'} text-sm font-black">${i + 1}</span>
+              <img src="${escHtml(getAvatarUrl(r.avatar))}" alt="" class="h-8 w-8 rounded-full object-cover shadow-sm shrink-0"/>
+              <span class="min-w-0 flex-1 truncate font-extrabold">${escHtml(r.name || r.nickname || 'Player')}</span>
+              <span class="w-20 text-right font-black tabular-nums">${Number(r.totalPoints || r.xp || r.score || 0).toLocaleString()}</span>
+            </li>`).join('');
+        })
+        .catch(() => {});
+    }
 
     const me = await getMe(true).catch(() => ({ user: null }));
+    if (me?.user) {
+      const setStat = (k, val) => { const el = qs(`[data-stat="${k}"]`); if (el) el.textContent = String(val); };
+      setStat('games', me.user.gamesPlayed || 0);
+      setStat('wins', me.user.gamesWon || 0);
+      setStat('level', me.user.level || 1);
+      setStat('points', Number(me.user.totalPoints || 0).toLocaleString());
+      setStat('streak', me.user.highestStreak || me.user.streak || 0);
+      setStat('xp', Number(me.user.xp || 0).toLocaleString());
+    }
     let chosenAvatar = me?.user?.avatar || 'kaelen';
     if (summaryEl) {
       if (me?.user) {

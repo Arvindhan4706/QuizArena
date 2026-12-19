@@ -7,16 +7,15 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/css/stitch-tailwind.css?v=20261218r1"/>
-  <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261218r1"/>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/stitch-tailwind.css?v=20261219r2"/>
+  <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
   
 <main id="main-content" class="flex-1 bg-k-gray">
-  <!-- Live Room Top Bar -->
   <div class="bg-k-purple text-white px-4 py-3 shadow-md">
     <div class="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -35,14 +34,12 @@
     </div>
   </div>
 
-  <!-- Player Warning Banner -->
   <div id="player-warning-banner" role="alert" class="hidden mx-auto max-w-4xl mt-4 px-4">
     <div class="rounded-lg bg-k-red text-white px-4 py-3 font-extrabold text-sm text-center shadow-lg"></div>
   </div>
 
-  <!-- Host Control Bar -->
   <div id="host-controls-bar" class="hidden mx-auto max-w-7xl px-4 pt-4">
-    <div class="rounded-xl bg-white p-3 card-shadow flex flex-wrap items-center justify-between gap-2">
+    <div class="rounded-lg bg-white p-3 card-shadow flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <button id="host-next-btn" type="button" class="btn-3d btn-3d-purple h-10 px-4 rounded-md text-xs font-black cursor-pointer">Start Quiz ▶</button>
         <button id="host-pause-btn" type="button" class="btn-3d btn-3d-gold h-10 px-3 rounded-md text-xs font-black cursor-pointer">Pause</button>
@@ -54,15 +51,14 @@
     </div>
   </div>
 
-  <!-- Main Stage + Sidebar (Standings & Host Anti-Cheat Alert Center) -->
   <div class="mx-auto max-w-7xl px-4 py-5 grid gap-5 lg:grid-cols-12">
     <div class="lg:col-span-8 space-y-4" id="room-stage-col">
-      <div id="room-question-card" class="rounded-2xl bg-white p-5 sm:p-8 card-shadow"></div>
+      <div id="room-question-card" class="rounded-xl bg-white p-5 sm:p-8 card-shadow"></div>
       <div id="room-answer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
     </div>
 
     <aside id="room-sidebar" class="lg:col-span-4 space-y-4 h-fit">
-      <section id="standings-panel" class="rounded-2xl bg-white p-4 card-shadow space-y-3">
+      <section id="standings-panel" class="rounded-xl bg-white p-4 card-shadow space-y-3">
         <div class="flex items-center justify-between border-b border-black/10 pb-2">
           <h2 class="font-black text-sm text-k-ink">Live Players</h2>
           <span id="players-count-pill" class="text-xs font-extrabold text-k-purple">0 Players</span>
@@ -70,8 +66,7 @@
         <div id="standings-list" class="space-y-2 max-h-[300px] overflow-y-auto"></div>
       </section>
 
-      <!-- Real-Time Host Anti-Cheat Alert Center -->
-      <section id="cheat-alert-center" class="hidden rounded-2xl bg-white p-4 card-shadow space-y-3">
+      <section id="cheat-alert-center" class="hidden rounded-xl bg-white p-4 card-shadow space-y-3">
         <div class="flex items-center justify-between border-b border-black/10 pb-2.5">
           <div class="flex items-center gap-2 font-black text-sm text-k-red">
             <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg> Anti-Cheat Alerts
@@ -89,6 +84,6 @@
   
   <div id="qa-toast-host" class="pointer-events-none fixed inset-x-0 bottom-5 z-[300] flex flex-col items-center gap-2 px-4"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/stitch-wire.js?v=20261218r1" defer></script>
+  <script src="/js/stitch-wire.js?v=20261219r2" defer></script>
 </body>
 </html>

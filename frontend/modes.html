@@ -7,192 +7,394 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/css/stitch-tailwind.css?v=20261218r1"/>
-  <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261218r1"/>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/stitch-tailwind.css?v=20261219r2"/>
+  <link rel="stylesheet" href="/css/kahoot-arena.css?v=20261219r2"/>
 </head>
 <body class="bg-k-gray text-k-ink flex flex-col min-h-screen antialiased">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-k-purple focus:text-white focus:rounded-md font-bold">Skip to main content</a>
   
-  <header class="sticky top-0 z-50 border-b border-black/10 bg-white">
-    <div class="mx-auto flex h-16 sm:h-[72px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+  <header class="sticky top-0 z-50 border-b border-black/5 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
       <div class="flex items-center gap-4 xl:gap-6 shrink-0">
-        <a href="/" aria-label="Andzee home" class="shrink-0"><span class="inline-block select-none font-black leading-none text-k-purple text-[28px] sm:text-[34px]" style="letter-spacing:-0.045em">Andzee<span class="text-k-red">!</span></span></a>
+        <a href="/" aria-label="Andzee home" class="shrink-0"><span class="inline-block select-none font-black leading-none text-k-purple text-[30px]" style="letter-spacing:-0.045em">Andzee<span class="text-k-red">!</span></span></a>
         <nav aria-label="Primary" class="hidden items-center gap-0.5 xl:gap-1 lg:flex">
           
-            <a href="/join" class="relative inline-flex h-[72px] shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-extrabold transition-colors hover:text-k-purple text-k-ink">
-              <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+            <a href="/join" class="relative inline-flex h-16 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-bold transition-colors hover:text-k-purple text-k-ink/80">
+              <svg width="20" height="20" viewBox="0 0 24 24" class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
               <span>Play</span>
               
             </a>
-            <a href="/host" class="relative inline-flex h-[72px] shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-extrabold transition-colors hover:text-k-purple text-k-ink">
-              <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+            <a href="/host" class="relative inline-flex h-16 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-bold transition-colors hover:text-k-purple text-k-ink/80">
+              <svg width="20" height="20" viewBox="0 0 24 24" class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
               <span>Host</span>
               
             </a>
-            <a href="/discover" class="relative inline-flex h-[72px] shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-extrabold transition-colors hover:text-k-purple text-k-ink">
-              <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            <a href="/discover" class="relative inline-flex h-16 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-bold transition-colors hover:text-k-purple text-k-ink/80">
+              <svg width="20" height="20" viewBox="0 0 24 24" class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
               <span>Discover</span>
               
             </a>
-            <a href="/modes" class="relative inline-flex h-[72px] shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-extrabold transition-colors hover:text-k-purple text-k-purple">
-              <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <a href="/modes" class="relative inline-flex h-16 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-bold transition-colors hover:text-k-purple text-k-purple">
+              <svg width="20" height="20" viewBox="0 0 24 24" class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
               <span>Modes</span>
               <span class="absolute inset-x-2 bottom-0 h-1 rounded-t bg-k-purple"></span>
             </a>
-            <a href="/create" class="relative inline-flex h-[72px] shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-extrabold transition-colors hover:text-k-purple text-k-ink">
-              <svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <a href="/create" class="relative inline-flex h-16 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 xl:px-3 text-[15px] font-bold transition-colors hover:text-k-purple text-k-ink/80">
+              <svg width="20" height="20" viewBox="0 0 24 24" class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               <span>Studio</span>
               
             </a>
           <div class="relative shrink-0">
             <button id="explore-menu-btn" type="button" aria-expanded="false"
-              class="relative inline-flex h-[72px] whitespace-nowrap items-center gap-1 px-2.5 xl:px-3 text-[15px] font-extrabold transition-colors hover:text-k-purple cursor-pointer text-k-ink">
-              <span>More</span>
+              class="relative inline-flex h-16 whitespace-nowrap items-center gap-1 px-2.5 xl:px-3 text-[15px] font-bold transition-colors hover:text-k-purple cursor-pointer text-k-ink/80">
+              <span>Explore</span>
               <svg width="16" height="16" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               
             </button>
-            <div id="explore-menu" class="hidden absolute left-0 top-[70px] z-50 w-72 rounded-xl border border-black/10 bg-white p-2 shadow-xl">
-              <a href="/library" class="flex items-center gap-3 rounded-lg p-2.5 hover:bg-k-lilac/50">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-k-blue text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg></span>
-                <span><span class="block text-sm font-extrabold text-k-ink">My Games</span><span class="block text-xs font-semibold text-k-ink/60">Your saved quizzes</span></span>
+            <div id="explore-menu" class="hidden absolute left-0 top-[60px] z-50 w-80 animate-slide-down rounded-lg border border-black/5 bg-white p-2 shadow-2xl">
+              <a href="/practice" class="flex items-center gap-3 rounded-md p-3 hover:bg-k-purple/5">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-k-red text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span>
+                <span><span class="block text-[15px] font-bold text-k-ink">Solo Practice</span><span class="block text-xs font-semibold text-k-ink/60">Warm up against bots</span></span>
               </a>
-              <a href="/practice" class="flex items-center gap-3 rounded-lg p-2.5 hover:bg-k-lilac/50">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-k-red text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span>
-                <span><span class="block text-sm font-extrabold text-k-ink">Solo Practice</span><span class="block text-xs font-semibold text-k-ink/60">Warm up against bots</span></span>
+              <a href="/library" class="flex items-center gap-3 rounded-md p-3 hover:bg-k-purple/5">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-k-blue text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg></span>
+                <span><span class="block text-[15px] font-bold text-k-ink">My Games</span><span class="block text-xs font-semibold text-k-ink/60">Your saved quizzes</span></span>
               </a>
-              <a href="/profile" class="flex items-center gap-3 rounded-lg p-2.5 hover:bg-k-lilac/50">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-k-yellow text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span>
-                <span><span class="block text-sm font-extrabold text-k-ink">Profile &amp; Rankings</span><span class="block text-xs font-semibold text-k-ink/60">Avatars, stats &amp; history</span></span>
+              <a href="/profile" class="flex items-center gap-3 rounded-md p-3 hover:bg-k-purple/5">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-k-yellow text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span>
+                <span><span class="block text-[15px] font-bold text-k-ink">Profile &amp; Rankings</span><span class="block text-xs font-semibold text-k-ink/60">Stats, history &amp; leaderboard</span></span>
               </a>
-              <a href="/settings" class="flex items-center gap-3 rounded-lg p-2.5 hover:bg-k-lilac/50">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-k-purple text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
-                <span><span class="block text-sm font-extrabold text-k-ink">Audio &amp; Theme</span><span class="block text-xs font-semibold text-k-ink/60">Music, SFX &amp; appearance</span></span>
+              <a href="/settings" class="flex items-center gap-3 rounded-md p-3 hover:bg-k-purple/5">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-k-purple text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+                <span><span class="block text-[15px] font-bold text-k-ink">Audio &amp; Theme</span><span class="block text-xs font-semibold text-k-ink/60">Music, SFX &amp; appearance</span></span>
               </a>
             </div>
           </div>
         </nav>
       </div>
-      <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-        <button id="audio-toggle-btn" type="button" aria-label="Toggle sound" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-k-ink hover:bg-k-purple/10 hover:text-k-purple cursor-pointer">
+      <div class="flex shrink-0 items-center gap-2">
+        <button id="audio-toggle-btn" type="button" aria-label="Toggle sound" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-k-ink/70 hover:bg-k-purple/10 hover:text-k-purple cursor-pointer transition-colors">
           <svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         </button>
-        <a href="/profile" id="nav-auth-slot" class="hidden sm:inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full py-1.5 px-3 text-sm font-extrabold text-k-ink hover:bg-k-purple/5 max-w-[155px]">
+        <a href="/profile" id="nav-auth-slot" class="hidden sm:inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full py-1 px-3 text-sm font-bold text-k-ink hover:bg-k-purple/5 max-w-[155px]">
           <span>Profile</span>
         </a>
-        <a href="/create" class="btn-3d btn-3d-green hidden sm:inline-flex shrink-0 whitespace-nowrap h-10 px-4 rounded-md font-extrabold text-sm items-center gap-1.5"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Create</a>
+        <a href="/join" class="btn-3d btn-3d-purple hidden xl:inline-flex shrink-0 whitespace-nowrap h-9 px-3.5 rounded-md font-bold text-sm items-center">Enter PIN</a>
+        <a href="/create" class="btn-3d btn-3d-green hidden sm:inline-flex shrink-0 whitespace-nowrap h-9 px-3.5 rounded-md font-bold text-sm items-center">Create</a>
         <button id="mobile-nav-btn" type="button" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-k-ink hover:bg-black/5 lg:hidden cursor-pointer" aria-label="Toggle menu" aria-expanded="false">
           <svg width="24" height="24" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
         </button>
       </div>
     </div>
-    <div id="mobile-drawer" class="hidden border-t border-black/5 bg-white px-4 pb-4 pt-2 lg:hidden">
-      <div class="grid gap-1">
-        <a href="/join" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg> Play</a><a href="/host" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg> Host</a><a href="/discover" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg> Discover</a><a href="/modes" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold bg-k-lilac text-k-purple"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Modes</a><a href="/create" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Studio</a>
-        <a href="/create" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Quiz Studio (Create)</a>
-        <a href="/library" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg> My Games</a>
-        <a href="/practice" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg> Solo Practice</a>
-        <a href="/profile" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Profile &amp; Rankings</a>
-        <a href="/settings" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-bold text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Audio &amp; Theme</a>
-        <a href="/login" id="mobile-auth-link" class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-extrabold text-k-purple bg-k-lilac">Account / Sign in</a>
+    <div id="mobile-drawer" class="hidden animate-slide-down border-t border-black/5 bg-white px-4 pb-5 pt-2 shadow-xl lg:hidden">
+      <div class="grid grid-cols-2 gap-2">
+        <a href="/join" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg> Play</a><a href="/host" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg> Host</a><a href="/discover" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg> Discover</a><a href="/modes" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 bg-k-purple/10 text-k-purple"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Modes</a><a href="/create" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Studio</a>
+        <a href="/practice" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg> Practice</a>
+        <a href="/library" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg> My Games</a>
+        <a href="/profile" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Profile</a>
+        <a href="/settings" class="flex items-center gap-2 rounded-md px-3 py-3 text-[15px] font-bold hover:bg-k-purple/5 text-k-ink"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Settings</a>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <a href="/join" class="btn-3d btn-3d-purple h-11 rounded-md font-bold text-sm inline-flex items-center justify-center">Enter PIN</a>
+        <a href="/login" id="mobile-auth-link" class="btn-3d btn-3d-lilac h-11 rounded-md font-bold text-sm inline-flex items-center justify-center">Sign in</a>
       </div>
     </div>
   </header>
   
-<main id="main-content" class="flex-1">
+<main id="main-content" class="flex-1 bg-k-gray">
   
   <section class="relative overflow-hidden bg-k-purple text-white">
     
 <div class="pointer-events-none absolute inset-0 overflow-hidden mobile-hide-shapes" aria-hidden="true">
-  <div class="absolute -left-28 -top-28 h-80 w-80 bg-black/10 animate-float-rev"></div>
-  <div class="absolute -right-24 top-[18%] h-72 w-72 rounded-full bg-white/[0.06] animate-float"></div>
-  <div class="absolute -bottom-36 left-[22%] h-96 w-96 rounded-full bg-black/10 animate-float"></div>
-  <svg width="20" height="20" viewBox="0 0 32 32" class="absolute -bottom-6 right-[10%] h-60 w-60 text-white/[0.05] animate-float-rev" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg>
-  <div class="absolute left-[6%] top-[52%] h-24 w-24 rotate-12 bg-white/[0.05]"></div>
-  <svg width="20" height="20" viewBox="0 0 32 32" class="absolute right-[34%] top-[6%] h-16 w-16 text-white/[0.07] animate-bob" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
+  <div class="absolute -left-28 -top-28 h-80 w-80 animate-float-rev bg-black/10"></div>
+  <div class="absolute -right-24 top-[18%] h-72 w-72 animate-float rounded-full bg-white/[0.06]"></div>
+  <div class="absolute -bottom-36 left-[22%] h-96 w-96 animate-float rounded-full bg-black/10"></div>
+  <svg width="20" height="20" viewBox="0 0 32 32" class="absolute -bottom-6 right-[10%] h-60 w-60 animate-float-rev text-white/[0.05]" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg>
+  <div class="absolute left-[6%] top-[52%] h-24 w-24 rotate-12 animate-float bg-white/[0.05]"></div>
+  <svg width="20" height="20" viewBox="0 0 32 32" class="absolute right-[34%] top-[6%] h-16 w-16 animate-bob text-white/[0.07]" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
 </div>
-    <div class="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12">
-      <div class="text-xs font-extrabold uppercase tracking-wider text-white/75">4 live multiplayer engines</div>
-      <h1 class="mt-2 text-3xl font-black sm:text-5xl">Game modes & rules</h1>
-      <p class="mt-2 max-w-2xl text-base font-semibold text-white/85 sm:text-lg">Every mode uses synchronized timers, speed-based scoring, and power-ups.</p>
+    <div class="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+      <span class="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider">4 live multiplayer engines</span>
+      <h1 class="mt-3 text-3xl font-black leading-tight sm:text-5xl">Game modes & rules</h1>
+      <p class="mt-2 max-w-2xl text-base font-semibold text-white/85 sm:text-lg">Every mode uses synchronized timers, speed-based scoring and power-ups. Pick the one that suits your crowd.</p>
       
+    <div class="mt-6 flex flex-wrap gap-2">
+      
+        <a href="#mode-speed" class="btn-3d inline-flex items-center gap-2 rounded-md px-4 py-2 font-extrabold text-white bg-k-red">
+          <svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg> Speed Rush
+        </a>
+        <a href="#mode-mystery" class="btn-3d inline-flex items-center gap-2 rounded-md px-4 py-2 font-extrabold text-white bg-k-blue">
+          <svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg> Mystery Quest
+        </a>
+        <a href="#mode-survival" class="btn-3d inline-flex items-center gap-2 rounded-md px-4 py-2 font-extrabold text-white bg-k-yellow">
+          <svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg> Survival Arena
+        </a>
+        <a href="#mode-team" class="btn-3d inline-flex items-center gap-2 rounded-md px-4 py-2 font-extrabold text-white bg-k-green">
+          <svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg> Team Clash
+        </a>
+    </div>
     </div>
   </section>
   <div class="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6">
     
-      <section id="mode-speed" class="overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
+      <section id="mode-speed" class="scroll-mt-24 overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
         <div class="relative flex flex-col justify-between overflow-hidden p-6 text-white sm:p-8 bg-k-red ">
-          <svg width="20" height="20" viewBox="0 0 32 32" class="absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg>
+          <svg width="20" height="20" viewBox="0 0 32 32" class="pointer-events-none absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg>
           <div class="relative">
             <span class="flex h-14 w-14 items-center justify-center rounded-lg bg-white/20"><svg width="20" height="20" viewBox="0 0 32 32" class="h-8 w-8" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg></span>
-            <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Classic race</div>
+            <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Streak multipliers</div>
             <h2 class="text-3xl font-black sm:text-4xl">Speed Rush</h2>
+            <p class="mt-1 text-lg font-bold opacity-90">Fastest finger wins</p>
           </div>
           <div class="relative mt-8 flex flex-wrap gap-2">
-            <a href="/host?mode=speed" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-extrabold text-sm inline-flex items-center">Host Speed Rush</a>
-            <a href="/practice?mode=speed" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-extrabold text-sm inline-flex items-center">Practice</a>
+            <a href="/host?mode=speed" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-bold text-sm inline-flex items-center text-k-ink">Host Speed Rush</a>
+            <a href="/practice?mode=speed" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold text-sm inline-flex items-center">Practice</a>
           </div>
         </div>
-        <div class="p-6 sm:p-8 flex flex-col justify-center">
-          <p class="text-lg font-semibold text-k-ink/80">Fast answers earn up to 1,000 pts. Streaks boost your score multiplier.</p>
+        <div class="p-6 sm:p-8">
+          <p class="text-lg font-semibold text-k-ink/80">Fastest correct answers stack combo multipliers up to 2.5x points.</p>
+          <h3 class="mt-5 text-sm font-extrabold uppercase tracking-wider text-k-ink/50">Rules</h3>
+          <ul class="mt-2 space-y-2.5">
+            
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#E21B3C">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Correct answers earn up to 1,000 pts. The faster you answer, the more you get.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#E21B3C">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Each correct answer in a row adds +0.25x to your streak multiplier, up to 2.5x.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#E21B3C">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                The fastest correct answer each round gets a +100 Fastest Finger bonus.
+              </li>
+          </ul>
+          <div class="mt-6 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Best for</div>
+              <div class="mt-1 font-bold">Quick-fire rounds, warm-ups, competitive groups</div>
+            </div>
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Example</div>
+              <div class="mt-1 font-bold">3 correct in a row = 1.5x multiplier on the next correct answer.</div>
+            </div>
+          </div>
         </div>
       </section>
-      <section id="mode-mystery" class="overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
+      <section id="mode-mystery" class="scroll-mt-24 overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
         <div class="relative flex flex-col justify-between overflow-hidden p-6 text-white sm:p-8 bg-k-blue lg:order-last">
-          <svg width="20" height="20" viewBox="0 0 32 32" class="absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg>
+          <svg width="20" height="20" viewBox="0 0 32 32" class="pointer-events-none absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg>
           <div class="relative">
             <span class="flex h-14 w-14 items-center justify-center rounded-lg bg-white/20"><svg width="20" height="20" viewBox="0 0 32 32" class="h-8 w-8" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg></span>
             <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Progressive clues</div>
             <h2 class="text-3xl font-black sm:text-4xl">Mystery Quest</h2>
+            <p class="mt-1 text-lg font-bold opacity-90">Deduce, then lock it in</p>
           </div>
           <div class="relative mt-8 flex flex-wrap gap-2">
-            <a href="/host?mode=mystery" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-extrabold text-sm inline-flex items-center">Host Mystery Quest</a>
-            <a href="/practice?mode=mystery" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-extrabold text-sm inline-flex items-center">Practice</a>
+            <a href="/host?mode=mystery" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-bold text-sm inline-flex items-center text-k-ink">Host Mystery Quest</a>
+            <a href="/practice?mode=mystery" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold text-sm inline-flex items-center">Practice</a>
           </div>
         </div>
-        <div class="p-6 sm:p-8 flex flex-col justify-center">
-          <p class="text-lg font-semibold text-k-ink/80">Start with higher stakes and reveal optional clues at a small point deduction.</p>
+        <div class="p-6 sm:p-8">
+          <p class="text-lg font-semibold text-k-ink/80">Reveal progressive clues mid-round (-35 pts each) before locking your guess.</p>
+          <h3 class="mt-5 text-sm font-extrabold uppercase tracking-wider text-k-ink/50">Rules</h3>
+          <ul class="mt-2 space-y-2.5">
+            
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#1368CE">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Unlock up to 3 progressive clues while the question is live.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#1368CE">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Every clue you reveal costs 35 pts, so only reveal what you need.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#1368CE">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Correct answers still get the normal speed-based points.
+              </li>
+          </ul>
+          <div class="mt-6 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Best for</div>
+              <div class="mt-1 font-bold">Tricky topics, study sessions, deduction fans</div>
+            </div>
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Example</div>
+              <div class="mt-1 font-bold">Revealing 2 clues on an 800-pt answer leaves you 730 pts.</div>
+            </div>
+          </div>
         </div>
       </section>
-      <section id="mode-survival" class="overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
+      <section id="mode-survival" class="scroll-mt-24 overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
         <div class="relative flex flex-col justify-between overflow-hidden p-6 text-white sm:p-8 bg-k-yellow ">
-          <svg width="20" height="20" viewBox="0 0 32 32" class="absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
+          <svg width="20" height="20" viewBox="0 0 32 32" class="pointer-events-none absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg>
           <div class="relative">
             <span class="flex h-14 w-14 items-center justify-center rounded-lg bg-white/20"><svg width="20" height="20" viewBox="0 0 32 32" class="h-8 w-8" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg></span>
-            <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Last player standing</div>
+            <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Elimination battle</div>
             <h2 class="text-3xl font-black sm:text-4xl">Survival Arena</h2>
+            <p class="mt-1 text-lg font-bold opacity-90">Last player standing</p>
           </div>
           <div class="relative mt-8 flex flex-wrap gap-2">
-            <a href="/host?mode=survival" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-extrabold text-sm inline-flex items-center">Host Survival Arena</a>
-            <a href="/practice?mode=survival" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-extrabold text-sm inline-flex items-center">Practice</a>
+            <a href="/host?mode=survival" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-bold text-sm inline-flex items-center text-k-ink">Host Survival Arena</a>
+            <a href="/practice?mode=survival" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold text-sm inline-flex items-center">Practice</a>
           </div>
         </div>
-        <div class="p-6 sm:p-8 flex flex-col justify-center">
-          <p class="text-lg font-semibold text-k-ink/80">Every player begins with 3 lives. Wrong or missed answers cost a life.</p>
+        <div class="p-6 sm:p-8">
+          <p class="text-lg font-semibold text-k-ink/80">Every player starts with 3 lives. Mistakes drain hearts until one player is left.</p>
+          <h3 class="mt-5 text-sm font-extrabold uppercase tracking-wider text-k-ink/50">Rules</h3>
+          <ul class="mt-2 space-y-2.5">
+            
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#D89E00">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Everyone starts with 3 lives. The host can set anywhere from 1 to 5.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#D89E00">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                A wrong answer, or no answer, costs 1 life.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#D89E00">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Players who are out keep watching. The last survivor wins.
+              </li>
+          </ul>
+          <div class="mt-6 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Best for</div>
+              <div class="mt-1 font-bold">Big groups, finales, high-stakes showdowns</div>
+            </div>
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Example</div>
+              <div class="mt-1 font-bold">With 3 lives, your third wrong answer knocks you out.</div>
+            </div>
+          </div>
         </div>
       </section>
-      <section id="mode-team" class="overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
+      <section id="mode-team" class="scroll-mt-24 overflow-hidden rounded-xl bg-white card-shadow lg:grid lg:grid-cols-[360px_1fr]">
         <div class="relative flex flex-col justify-between overflow-hidden p-6 text-white sm:p-8 bg-k-green lg:order-last">
-          <svg width="20" height="20" viewBox="0 0 32 32" class="absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg>
+          <svg width="20" height="20" viewBox="0 0 32 32" class="pointer-events-none absolute -bottom-12 -right-12 h-56 w-56 text-white/15" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg>
           <div class="relative">
             <span class="flex h-14 w-14 items-center justify-center rounded-lg bg-white/20"><svg width="20" height="20" viewBox="0 0 32 32" class="h-8 w-8" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg></span>
-            <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Squad battles</div>
+            <div class="mt-5 text-xs font-extrabold uppercase tracking-wider opacity-85">Squad combos</div>
             <h2 class="text-3xl font-black sm:text-4xl">Team Clash</h2>
+            <p class="mt-1 text-lg font-bold opacity-90">Crimson vs Cobalt</p>
           </div>
           <div class="relative mt-8 flex flex-wrap gap-2">
-            <a href="/host?mode=team" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-extrabold text-sm inline-flex items-center">Host Team Clash</a>
-            <a href="/practice?mode=team" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-extrabold text-sm inline-flex items-center">Practice</a>
+            <a href="/host?mode=team" class="btn-3d btn-3d-white h-10 px-4 rounded-md font-bold text-sm inline-flex items-center text-k-ink">Host Team Clash</a>
+            <a href="/practice?mode=team" class="h-10 px-4 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold text-sm inline-flex items-center">Practice</a>
           </div>
         </div>
-        <div class="p-6 sm:p-8 flex flex-col justify-center">
-          <p class="text-lg font-semibold text-k-ink/80">Crimson Phoenix vs. Azure Dragons — combine individual answers for squad glory.</p>
+        <div class="p-6 sm:p-8">
+          <p class="text-lg font-semibold text-k-ink/80">Auto-balanced Crimson vs Cobalt squads compete with synchronized team streaks.</p>
+          <h3 class="mt-5 text-sm font-extrabold uppercase tracking-wider text-k-ink/50">Rules</h3>
+          <ul class="mt-2 space-y-2.5">
+            
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#26890C">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Players are split evenly into Crimson and Cobalt squads.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#26890C">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                When at least half a squad answers correctly, that squad's streak grows.
+              </li>
+              <li class="flex items-start gap-2.5 font-semibold">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style="background:#26890C">
+                  <svg width="20" height="20" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                Each streak level gives every correct squad member +50 pts (max +250).
+              </li>
+          </ul>
+          <div class="mt-6 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Best for</div>
+              <div class="mt-1 font-bold">Classrooms, parties, office socials</div>
+            </div>
+            <div class="rounded-lg bg-k-gray p-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-k-ink/50">Example</div>
+              <div class="mt-1 font-bold">A squad on a 3-round streak gives each correct member +150 pts.</div>
+            </div>
+          </div>
         </div>
       </section>
+
+    <!-- Scoring + Power-ups -->
+    <section class="grid gap-5 lg:grid-cols-3">
+      <div class="rounded-xl bg-k-purple-dark p-6 text-white shadow-xl">
+        <span class="text-k-gold inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+        <h2 class="mt-3 text-2xl font-black">How points work</h2>
+        <div class="mt-4 rounded-md bg-black/25 p-3 font-mono text-sm font-bold">points = 1000 × (1 − (time ÷ limit) ÷ 2)</div>
+        <ul class="mt-4 space-y-2 text-sm font-semibold text-white/85">
+          <li>• An instant correct answer earns close to 1,000 pts.</li>
+          <li>• A correct answer at the buzzer still earns 500 pts.</li>
+          <li>• Wrong or missing answers earn 0.</li>
+          <li>• Streak bonuses multiply Speed Rush points up to 2.5x.</li>
+        </ul>
+      </div>
+      <div class="rounded-xl bg-white p-6 card-shadow">
+        <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-k-blue text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="1"/><line x1="5" y1="12" x2="19" y2="12"/><circle cx="12" cy="18" r="1"/></svg></span>
+        <h3 class="mt-3 text-xl font-black">50/50 power-up</h3>
+        <p class="mt-1 font-semibold text-k-ink/70">Removes two wrong answers (one on 3-answer questions). Usable once per game, before you answer.</p>
+      </div>
+      <div class="rounded-xl bg-white p-6 card-shadow">
+        <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-k-orange text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+        <h3 class="mt-3 text-xl font-black">2x Boost power-up</h3>
+        <p class="mt-1 font-semibold text-k-ink/70">Doubles your points for one question, after all other bonuses. Usable once per game.</p>
+      </div>
+    </section>
+
+    <!-- Fair-play controls -->
+    <section class="rounded-xl bg-white p-6 card-shadow sm:p-8">
+      <h2 class="text-2xl font-black">Fair-play controls</h2>
+      <p class="mt-1 font-semibold text-k-ink/60">Hosts pick a protection level when they launch a room.</p>
+      <div class="mt-5 grid gap-4 md:grid-cols-3">
+        <div class="rounded-lg border-2 border-black/5 p-5">
+          <span class="flex h-10 w-10 items-center justify-center rounded-md bg-k-green text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg></span>
+          <h3 class="mt-3 text-lg font-black">Standard</h3>
+          <p class="mt-1 text-sm font-semibold text-k-ink/65">Server checks every deadline, enforces one answer per question, and hides correct answers until reveal.</p>
+        </div>
+        <div class="rounded-lg border-2 border-black/5 p-5">
+          <span class="flex h-10 w-10 items-center justify-center rounded-md bg-k-blue text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg></span>
+          <h3 class="mt-3 text-lg font-black">Strict</h3>
+          <p class="mt-1 text-sm font-semibold text-k-ink/65">Everything in Standard, plus answer options are shuffled per player so nobody can memorize the order.</p>
+        </div>
+        <div class="rounded-lg border-2 border-black/5 p-5">
+          <span class="flex h-10 w-10 items-center justify-center rounded-md bg-k-red text-white"><svg width="20" height="20" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          <h3 class="mt-3 text-lg font-black">Tournament</h3>
+          <p class="mt-1 text-sm font-semibold text-k-ink/65">Full question and answer shuffle. Real-time tab-switch &amp; focus alerts reach the host immediately.</p>
+        </div>
+      </div>
+      <p class="mt-5 flex items-center gap-2 text-sm font-bold text-k-ink/60">
+        <span class="text-k-orange inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></span> Answer streaks are tracked in every mode and drive the Speed Rush multiplier.
+      </p>
+    </section>
+
     <div class="rounded-xl bg-white p-6 card-shadow space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-2xl font-black">Pick a quiz to launch in any mode</h2>
         <input id="quiz-search" type="search" placeholder="Filter quizzes…" aria-label="Filter quizzes"
-          class="h-10 rounded-md border-2 border-black/10 px-3 text-sm font-bold"/>
+          class="h-10 rounded-md border-2 border-black/10 px-3 text-sm font-bold focus:border-k-purple focus:outline-none"/>
       </div>
       <div id="category-filters" class="hidden"></div>
       <div id="quizzes-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"></div>
@@ -200,25 +402,59 @@
   </div>
 </main>
   
-<footer class="border-t border-black/5 bg-white mt-auto">
-  <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
-    <div class="flex flex-wrap items-center gap-3">
-      <span class="inline-block select-none font-black leading-none text-k-purple text-[28px] sm:text-[34px]" style="letter-spacing:-0.045em">Andzee<span class="text-k-red">!</span></span>
-      <span class="rounded-full bg-[#0f172a] text-[#34d399] px-2.5 py-0.5 text-xs font-extrabold">EdTech</span>
-      <span class="font-bold text-k-ink/75">The Future Classroom. · Learn. Play. Level Up.</span>
+<footer class="relative overflow-hidden bg-k-purple-deep text-white mt-auto">
+  <svg width="20" height="20" viewBox="0 0 32 32" class="pointer-events-none absolute -right-16 -top-16 h-64 w-64 text-white/[0.04]" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg>
+  <div class="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <div>
+      <div class="flex items-center gap-3">
+        <span class="inline-block select-none font-black leading-none text-white text-4xl" style="letter-spacing:-0.045em">Andzee<span class="text-k-gold">!</span></span>
+        <span class="rounded-full bg-white/10 text-[#34d399] px-2.5 py-0.5 text-xs font-extrabold">EdTech</span>
+      </div>
+      <p class="mt-4 max-w-sm text-sm font-medium leading-relaxed text-white/70">
+        The Future Classroom. Learn. Play. Level Up. Create quizzes, host live rooms with a 4-digit PIN, and battle it out across 4 competitive modes. No paywalls, ever.
+      </p>
+      <div class="mt-5 flex gap-2">
+        <span class="flex h-9 w-9 items-center justify-center rounded bg-k-red"><svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4 text-white" aria-hidden="true" fill="currentColor"><path d="M16 3.5 29.5 27.5H2.5Z" stroke-linejoin="round"/></svg></span>
+        <span class="flex h-9 w-9 items-center justify-center rounded bg-k-blue"><svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4 text-white" aria-hidden="true" fill="currentColor"><path d="M16 1.5 30.5 16 16 30.5 1.5 16Z"/></svg></span>
+        <span class="flex h-9 w-9 items-center justify-center rounded bg-k-yellow"><svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4 text-white" aria-hidden="true" fill="currentColor"><circle cx="16" cy="16" r="13.5"/></svg></span>
+        <span class="flex h-9 w-9 items-center justify-center rounded bg-k-green"><svg width="20" height="20" viewBox="0 0 32 32" class="h-4 w-4 text-white" aria-hidden="true" fill="currentColor"><rect x="3.5" y="3.5" width="25" height="25"/></svg></span>
+      </div>
     </div>
-    <nav class="flex flex-wrap items-center gap-4 font-bold text-k-ink/70">
-      <a href="/discover" class="hover:text-k-purple">Discover</a>
-      <a href="/modes" class="hover:text-k-purple">Modes</a>
-      <a href="/library" class="hover:text-k-purple">Library</a>
-      <a href="/settings" class="hover:text-k-purple">Settings</a>
-      <a href="/faq" class="hover:text-k-purple">FAQ</a>
-      <a href="/about" class="hover:text-k-purple">About</a>
-    </nav>
+    <div>
+      <h3 class="text-sm font-extrabold uppercase tracking-wider text-white/50">Play</h3>
+      <ul class="mt-4 space-y-2.5">
+        <li><a href="/join" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Join a game</a></li>
+        <li><a href="/host" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Host a room</a></li>
+        <li><a href="/practice" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Solo practice</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="text-sm font-extrabold uppercase tracking-wider text-white/50">Create</h3>
+      <ul class="mt-4 space-y-2.5">
+        <li><a href="/create" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Quiz Studio</a></li>
+        <li><a href="/library" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">My games</a></li>
+        <li><a href="/discover" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Discover</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="text-sm font-extrabold uppercase tracking-wider text-white/50">Learn</h3>
+      <ul class="mt-4 space-y-2.5">
+        <li><a href="/modes" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Modes &amp; rules</a></li>
+        <li><a href="/profile" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">Profile &amp; rankings</a></li>
+        <li><a href="/faq" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">FAQ</a></li>
+        <li><a href="/about" class="text-[15px] font-semibold text-white/85 hover:text-white hover:underline">About</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="relative border-t border-white/10">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs font-semibold text-white/50 sm:flex-row sm:px-6">
+      <span>&copy; 2026 Andzee! · Quiz • Compete • Discover</span>
+      <span>100% free · No ads · Made for classrooms, clubs &amp; friends</span>
+    </div>
   </div>
 </footer>
   <div id="qa-toast-host" class="pointer-events-none fixed inset-x-0 bottom-5 z-[300] flex flex-col items-center gap-2 px-4"></div>
   
-  <script src="/js/stitch-wire.js?v=20261218r1" defer></script>
+  <script src="/js/stitch-wire.js?v=20261219r2" defer></script>
 </body>
 </html>

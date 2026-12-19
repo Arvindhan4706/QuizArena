@@ -45,6 +45,7 @@ html, body {
 .bg-k-purple { background-color: #46178f; }
 .bg-k-purple-dark { background-color: #25076b; }
 .bg-k-purple-deep { background-color: #1a0548; }
+.bg-k-purple-mid { background-color: #381272; }
 .bg-k-purple-light { background-color: #864cbf; }
 .bg-k-lilac { background-color: #e9dff7; }
 .bg-k-red { background-color: #e21b3c; }
@@ -52,14 +53,27 @@ html, body {
 .bg-k-yellow { background-color: #d89e00; }
 .bg-k-green { background-color: #26890c; }
 .bg-k-correct { background-color: #66bf39; }
+.bg-k-wrong { background-color: #ff3355; }
 .bg-k-gray { background-color: #f2f2f2; }
 .bg-k-ink { background-color: #333333; }
+.bg-k-teal { background-color: #0aa3a3; }
 .bg-k-gold { background-color: #ffc00a; }
 .bg-k-silver { background-color: #c9ced6; }
 .bg-k-bronze { background-color: #d6833a; }
 .bg-k-orange { background-color: #ff8a00; }
 
+/* Subtle styled scrollbars matching reference */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(70, 23, 143, 0.35);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-track { background: transparent; }
+
 .text-k-purple { color: #46178f; }
+.text-k-purple-dark { color: #25076b; }
 .text-k-red { color: #e21b3c; }
 .text-k-blue { color: #1368ce; }
 .text-k-yellow { color: #d89e00; }
@@ -71,8 +85,8 @@ html, body {
 .border-k-purple { border-color: #46178f; }
 .border-k-blue { border-color: #1368ce; }
 
-/* Surfaces matching zip */
-.card-shadow { box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.14); }
+/* Surfaces matching arena.site reference */
+.card-shadow { box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.16); }
 .card-raised {
   background-color: #ffffff;
   box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.12);
