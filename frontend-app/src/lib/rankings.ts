@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import { normalizeAvatarEmoji } from "./meta";
 import { getHistory, getProfile } from "./store";
 
 export interface RankRow {
@@ -21,7 +22,7 @@ export async function refreshRankings(): Promise<RankRow[]> {
     if (res.ok && Array.isArray(res.data.leaderboard)) {
       cachedRows = res.data.leaderboard.map((r) => ({
         name: String(r.name || r.nickname || "Player"),
-        avatar: String(r.avatar || "🦊"),
+        avatar: normalizeAvatarEmoji(r.avatar),
         points: Number(r.totalScore ?? r.points ?? 0),
         games: Number(r.gamesPlayed ?? r.games ?? 0),
         me: Boolean(r.isMe),
