@@ -2,14 +2,43 @@ name: Supabase Keepalive
 
 on:
   schedule:
-    # Run every 3 days at 06:00 UTC to keep Supabase free-tier active (< 7-day pause window)
-    - cron: '0 6 */3 * *'
+    # Run every 2 days at 06:00 UTC to keep Supabase free-tier active (< 7-day pause window)
+    - cron: '0 6 */2 * *'
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Ping Andzee health endpoint (queries Supabase PostgreSQL)
+      - name: Ping Render health endpoint (queries Supabase PostgreSQL)
+        env:
+          HEALTH_URL: ${{ vars.APP_HEALTH_URL || 'https://andzee-is26.onrender.com/api/health' }}
         run: |
-          curl -fsS https://andzee.vercel.app/api/health
+          echo "Pinging $HEALTH_URL ..."
+          BODY=$(curl -fsSL --retry 3 --retry-delay 15 --retry-all-errors --max-time 90 "$HEALTH_URL")
+          echo "$BODY" | node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+            console.log('status:', data.status, '| engine:', data.engine, '| supabaseConnected:', data.telemetry?.supabaseConnected, '| latencyMs:', data.telemetry?.latencyMs);
+            if (!data.ok) process.exit(1);
+            if (data.telemetry?.supabaseConnected !== true) {
+              console.warn('WARNING: /api/health responded ok, but telemetry.supabaseConnected is not true.');
+            }
+          "
+
+      - name: Direct Supabase REST ping (optional backup if secrets are set)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "SUPABASE_URL / SUPABASE_ANON_KEY secrets not set; skipping optional direct REST ping."
+            exit 0
+          fi
+          echo "Sending direct keepalive ping to Supabase REST API..."
+          curl -fsS --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "${SUPABASE_URL%/}/rest/v1/" -o /dev/null
+          echo "Direct Supabase REST ping succeeded."
