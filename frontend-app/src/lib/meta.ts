@@ -131,6 +131,30 @@ export const AVATARS = [
   "🐝", "🐳", "🦖", "🐱", "🐶", "🐰", "🤖", "👾", "👻", "🦩", "🐢", "🦔",
 ];
 
+const LEGACY_AVATAR_MAP: Record<string, string> = {
+  kaelen: "🦊",
+  ananya: "🐼",
+  dev: "🦁",
+  freya: "🦉",
+  mateo: "🐯",
+  sora: "🐧",
+  jules: "🐙",
+  ren: "🐸",
+  valeria: "🤖",
+  aurelius: "🐲",
+  "dr-evelyn": "🦄",
+  tariq: "🐨",
+};
+
+export function normalizeAvatarEmoji(raw?: string | null): string {
+  const s = String(raw || "").trim();
+  if (!s) return AVATARS[0];
+  const mapped = LEGACY_AVATAR_MAP[s.toLowerCase()];
+  if (mapped) return mapped;
+  if (s.length <= 4 && !/^[a-z0-9_-]+$/i.test(s)) return s;
+  return AVATARS[0];
+}
+
 export const MEDIA_EMOJIS = [
   "🌍", "🗺️", "🏛️", "🚀", "🪐", "🔭", "🧪", "🧬", "💻", "🤖", "📱", "🧮",
   "📐", "➗", "🦁", "🐘", "🐋", "🦜", "🎬", "🎵", "🎮", "🏆", "⚽", "🏀",

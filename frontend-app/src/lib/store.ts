@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { SEED_QUIZZES } from "./seed";
 import { apiFetch, setSessionBearer, type AuthUser } from "./api";
 import type { Difficulty, HistoryEntry, Profile, Question, QuestionType, Quiz } from "./types";
-import { AVATARS, isVideoUrl, pick, uid } from "./meta";
+import { AVATARS, isVideoUrl, normalizeAvatarEmoji, pick, uid } from "./meta";
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -403,7 +403,7 @@ export function getProfile(): Profile {
   if (currentUser) {
     return {
       nickname: currentUser.name || currentUser.nickname || "Player",
-      avatar: currentUser.avatar && currentUser.avatar.length <= 4 ? currentUser.avatar : "🦊",
+      avatar: normalizeAvatarEmoji(currentUser.avatar),
     };
   }
   return readSession<Profile>("andzee:guest_profile", { nickname: "Student", avatar: AVATARS[0] });
