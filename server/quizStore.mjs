@@ -39,7 +39,8 @@ export function verifyHostQuizOwnership(quizId, user) {
   if (!quiz) {
     return { ok: false, error: 'Quiz not found. Please create or select an existing quiz.' };
   }
-  if (quiz.creatorId && quiz.creatorId !== user.id && user.role !== 'admin') {
+  const emailMatch = Boolean(user.email && quiz.creatorEmail && user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
+  if (quiz.creatorId && quiz.creatorId !== user.id && !emailMatch && user.role !== 'admin') {
     return { ok: false, error: 'Forbidden: You can only host quizzes you created.' };
   }
   if (!quiz.questions || quiz.questions.length === 0) {

@@ -1,16 +1,20 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/ui";
 import { PageBanner, SiteLayout } from "@/components/Layout";
 import { QuizCard, QuizDetailsModal } from "@/components/QuizCard";
-import { getAllQuizzes, useStoreVersion } from "@/lib/store";
+import { getAllQuizzes, getAuthUser, refreshQuizzes, useStoreVersion } from "@/lib/store";
 import type { Quiz } from "@/lib/types";
 
 type Sort = "popular" | "newest" | "az" | "short";
 
 export default function Discover({ params }: { params: URLSearchParams }) {
   useStoreVersion();
+  const user = getAuthUser();
+  useEffect(() => {
+    if (user) refreshQuizzes().catch(() => {});
+  }, [user?.id]);
   const all = getAllQuizzes();
   const [term, setTerm] = useState(params.get("q") || "");
   const [subject, setSubject] = useState("All");

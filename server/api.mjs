@@ -37,7 +37,7 @@ import { createDatabaseBackup, listBackups, restoreBackupFile } from './backups.
 import { escapeCsvCell, parseCsvRecords } from './csv.mjs';
 import { sendPasswordResetEmail, sendVerificationEmail } from './email.mjs';
 import { getAppBaseUrl, validateEnvironment } from './env.mjs';
-import { flushPendingPostgresSync, getDatabaseResourceTelemetry, getUserSyncStatus, syncUserProgressionToPostgres } from './postgres.mjs';
+import { flushPendingPostgresSync, getDatabaseResourceTelemetry, getUserSyncStatus, pgUpsertQuiz, pgUpsertUser, syncUserProgressionToPostgres } from './postgres.mjs';
 import { getServerCapacityTelemetry } from './telemetry.mjs';
 import { getAntiCheatTelemetry } from './antiCheat.mjs';
 import { handleServerlessRealtimePoll, handleServerlessRealtimeRpc } from './serverlessRealtime.mjs';
@@ -663,6 +663,7 @@ export async function handleApiRequest(req, res, urlObj) {
         user.emailVerified = Boolean(gUser.verified_email ?? true);
         user.accountLinked = true;
         localStore.save();
+        void pgUpsertUser(user, localStore.getProfile(user.id));
 
         const token = generateToken();
         const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
@@ -986,11 +987,13 @@ export async function handleApiRequest(req, res, urlObj) {
         const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
         if (!ctx) return sendJson(res, 200, { ok: true, quizzes: [], pagination: { page: 1, limit, total: 0, totalPages: 0 } });
         const creatorId = ctx.user.role === 'admin' && urlObj.searchParams.get('all') === '1' ? undefined : ctx.user.id;
+        const creatorEmail = creatorId ? (ctx.user.email || undefined) : undefined;
         const all = localStore.getQuizzes({
           subject: urlObj.searchParams.get('subject') || undefined,
           category: urlObj.searchParams.get('category') || undefined,
           search: urlObj.searchParams.get('search') || undefined,
           creatorId,
+          creatorEmail,
           includeArchived: urlObj.searchParams.get('archived') === '1',
         });
         const total = all.length;
@@ -1024,11 +1027,18 @@ export async function handleApiRequest(req, res, urlObj) {
         }
         if (data.id) {
           const existing = localStore.getQuizById(data.id);
-          if (existing && existing.creatorId !== ctx.user.id && ctx.user.role !== 'admin') {
+          const ownerEmailMatch = Boolean(ctx.user.email && existing?.creatorEmail && ctx.user.email.toLowerCase() === existing.creatorEmail.toLowerCase());
+          if (existing && existing.creatorId !== ctx.user.id && !ownerEmailMatch && ctx.user.role !== 'admin') {
             return sendJson(res, 403, { ok: false, error: 'Unauthorized: You can only modify quizzes you created.' });
           }
         }
-        const saved = localStore.saveQuiz({ ...data, creatorId: ctx.user.id, creatorName: ctx.user.name || 'Arena Host' });
+        const saved = localStore.saveQuiz({
+          ...data,
+          creatorId: ctx.user.id,
+          creatorEmail: ctx.user.email || null,
+          creatorName: ctx.user.name || 'Arena Host',
+        });
+        await pgUpsertQuiz(saved);
         localStore.logAudit(ctx.user.id, 'quiz_created', 'quiz', saved?.id || 'unknown', { title: data.title });
         if (!ctx.user.analyticsOptOut) localStore.recordAnalyticsEvent({ event: 'quiz_created', role: ctx.user.role });
         return sendJson(res, 200, { ok: true, quiz: saved });
@@ -1283,7 +1293,8 @@ export async function handleApiRequest(req, res, urlObj) {
       if (method === 'GET') {
         const quiz = localStore.getQuizById(quizId);
         if (!quiz) return sendJson(res, 404, { ok: false, error: 'Quiz not found' });
-        if (!ctx || (quiz.creatorId !== ctx.user.id && ctx.user.role !== 'admin')) {
+        const emailMatch = Boolean(ctx?.user?.email && quiz.creatorEmail && ctx.user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
+        if (!ctx || (quiz.creatorId !== ctx.user.id && !emailMatch && ctx.user.role !== 'admin')) {
           return sendJson(res, 403, { ok: false, error: 'Unauthorized: You can only access quizzes you created.' });
         }
         return sendJson(res, 200, { ok: true, quiz });
