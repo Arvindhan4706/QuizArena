@@ -15,7 +15,6 @@ import {
   Play,
   ShieldAlert,
   SkipForward,
-  Trophy,
   Users,
   Volume2,
   X,
@@ -37,7 +36,8 @@ import { navigate } from "@/lib/router";
 import { music, sfx } from "@/lib/sound";
 import { fmt, ordinal } from "@/lib/meta";
 import type { CheatAlert, DisplayMode, PublicGameState } from "@/lib/types";
-import { AnswerTile, ModeBadge, TeamChip, TimerCircle } from "@/game/parts";
+import { AnswerTile, ModeBadge, ResultsChart, ScoreboardList, TeamBar, TeamChip, TimerCircle } from "@/game/parts";
+import { TEAM_META } from "@/lib/meta";
 
 interface Props {
   code: string;
@@ -62,6 +62,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
   const [textAns, setTextAns] = useState("");
   const [sliderVal, setSliderVal] = useState(50);
   const [orderList, setOrderList] = useState<number[]>([]);
+  const [showScoreboard, setShowScoreboard] = useState(false);
   const lastRevealKey = useRef("");
   const lastQKey = useRef("");
   const lastPodiumStage = useRef(-1);
@@ -185,8 +186,12 @@ export default function LiveRoom({ code, roleParam }: Props) {
     else music.stop();
 
     const qKey = `${state.phase}:${state.qIndex}`;
+    if (state.phase !== "reveal") {
+      setShowScoreboard(false);
+    }
     if (state.phase === "answering" && lastQKey.current !== qKey) {
       lastQKey.current = qKey;
+      setShowScoreboard(false);
       setPicked(null);
       setTextAns("");
       const mn = state.question?.sliderMin ?? 0;
@@ -413,9 +418,14 @@ export default function LiveRoom({ code, roleParam }: Props) {
                   </Button>
                 </>
               )}
-              {state.phase === "reveal" && (
-                <Button variant="white" size="sm" className="text-k-ink" onClick={() => emitAck("game:next", { code })}>
-                  Next Question <ArrowRight className="h-4 w-4" />
+              {state.phase === "reveal" && !showScoreboard && (
+                <Button variant="white" size="sm" className="text-k-ink" onClick={() => setShowScoreboard(true)}>
+                  Scoreboard <ArrowRight className="h-4 w-4" />
+                </Button>
+              )}
+              {state.phase === "reveal" && showScoreboard && (
+                <Button variant="white" size="sm" className="text-k-ink" onClick={() => { setShowScoreboard(false); void emitAck("game:next", { code }); }}>
+                  {state.qIndex + 1 >= state.totalQuestions ? "Show Podium" : "Next Question"} <ArrowRight className="h-4 w-4" />
                 </Button>
               )}
               <Button variant="glass" size="sm" onClick={() => emitAck("host:end", { code })}>
@@ -525,199 +535,298 @@ export default function LiveRoom({ code, roleParam }: Props) {
           </div>
         )}
 
-        {/* ACTIVE / PAUSED / REVEAL */}
-        {(state.phase === "answering" || state.phase === "reveal") && q && (
-          <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2 px-2 pb-2 sm:gap-4 sm:px-5 sm:pb-5">
-            {/* QUESTION + TIMER CARD */}
-            <div className={cn("rounded-lg p-3 shadow-lg sm:p-5", feedbackBg ? "bg-transparent text-center text-white shadow-none" : "bg-white text-k-ink")}>
-              <div className="flex items-center gap-3">
-                {state.phase === "answering" && state.phaseEndsAt && (
-                  <TimerCircle endsAt={state.phaseEndsAt} className="h-12 w-12 shrink-0 text-xl sm:h-16 sm:w-16 sm:text-2xl" />
-                )}
-                <div className="min-w-0 flex-1 text-center">
-                  {state.paused && (
-                    <div className="mb-1 inline-block rounded-full bg-k-gold px-3 py-0.5 text-xs font-black text-k-ink">PAUSED BY HOST</div>
-                  )}
-                  <h1 className={cn("font-black leading-snug", bigFont ? "text-xl sm:text-4xl" : "text-base sm:text-3xl")}>
-                    {feedbackBg
-                      ? me?.lastCorrect ? "Correct! 🎉" : "Not quite!"
-                      : hideQuestionOnPlayer
-                        ? "Look at the Smartboard & tap your answer!"
-                        : q.text}
-                  </h1>
-                  {feedbackBg && (
-                    <div className="mt-1 text-sm font-extrabold opacity-90">
-                      Total score: {fmt(me?.score || 0)} pts {me?.rank ? `· Rank ${ordinal(me.rank)}` : ""}
-                    </div>
-                  )}
-                </div>
-                {!feedbackBg && (
-                  <div className="shrink-0 text-center">
-                    <div className="text-lg font-black sm:text-2xl">{state.answered}</div>
-                    <div className="text-[10px] font-extrabold uppercase opacity-60">of {state.players.length}</div>
-                  </div>
-                )}
-              </div>
-
-              {!hideQuestionOnPlayer && !feedbackBg && q.media && (
-                <div className="mt-2 flex justify-center sm:mt-3">
-                  <MediaView media={q.media} className="max-h-28 sm:max-h-56" />
-                </div>
-              )}
-
-              {state.phase === "reveal" && q.explanation && (
-                <div className={cn("mt-3 rounded-lg p-3 text-left", feedbackBg ? "bg-black/25 text-white" : "bg-k-lilac text-k-ink")}>
-                  <div className="text-[11px] font-black uppercase tracking-wider opacity-75">Explanation</div>
-                  <p className="text-sm font-bold">{q.explanation}</p>
-                </div>
-              )}
-
-              {/* Poll / Word Cloud Breakdown */}
-              {state.phase === "reveal" && q.responseBreakdown && q.responseBreakdown.length > 0 && (q.type === "poll" || q.type === "word_cloud") && (
-                <div className="mt-3 space-y-2 rounded-lg bg-k-gray p-3 text-left text-k-ink">
-                  <div className="text-xs font-black uppercase text-k-purple">{q.type === "word_cloud" ? "Class Word Cloud" : "Poll Results"}</div>
-                  {q.type === "word_cloud" ? (
-                    <div className="flex flex-wrap gap-2">
-                      {q.responseBreakdown.map((r) => (
-                        <span key={r.label} className="rounded-full bg-white px-3 py-1 font-black text-k-purple shadow-sm" style={{ fontSize: Math.min(28, 13 + r.count * 3) }}>
-                          {r.label} <span className="text-xs opacity-60">×{r.count}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    (() => {
-                      const mx = Math.max(1, ...q.responseBreakdown.map((x) => x.count));
-                      return q.responseBreakdown.map((r) => (
-                        <div key={r.label}>
-                          <div className="flex justify-between text-xs font-bold"><span>{r.label}</span><span>{r.count}</span></div>
-                          <div className="h-3 rounded-full bg-white"><div className="h-full rounded-full bg-k-purple" style={{ width: `${Math.round((r.count / mx) * 100)}%` }} /></div>
-                        </div>
-                      ));
-                    })()
-                  )}
-                </div>
-              )}
+        {/* SEPARATE FULL-SCREEN TOP 5 SCOREBOARD (matches Bot mode ScoreboardView) */}
+        {state.phase === "reveal" && (isHost || isSmartboard) && showScoreboard && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 px-3 py-4 sm:px-6 sm:py-6">
+            <div className="animate-zoom-in rounded-md bg-white px-8 py-3 text-2xl font-black text-k-ink shadow-xl sm:text-4xl">
+              Scoreboard
             </div>
-
-            {/* ANSWER AREA */}
-            {q.type === "type_answer" || q.type === "word_cloud" ? (
-              state.phase === "reveal" && q.type === "type_answer" && q.acceptedAnswers ? (
-                <div className="rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
-                  <div className="text-xs font-black uppercase text-k-green">Accepted Answers</div>
-                  <div className="mt-1 text-2xl font-black">{q.acceptedAnswers.join(" · ")}</div>
-                </div>
-              ) : (
-                <form
-                  className="mx-auto flex w-full max-w-xl flex-col gap-2 rounded-xl bg-white p-4 text-k-ink shadow-xl sm:flex-row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!textAns.trim()) return;
-                    void submitAnswer({ answerText: textAns.trim() });
-                  }}
-                >
-                  <input
-                    value={textAns}
-                    onChange={(e) => setTextAns(e.target.value)}
-                    disabled={isHost || isSmartboard || lockedIn || state.phase !== "answering"}
-                    placeholder={q.type === "word_cloud" ? "Type a word or short phrase…" : "Type your answer…"}
-                    className="h-12 flex-1 rounded-md border-2 border-black/15 px-3 font-bold focus:border-k-purple focus:outline-none"
-                  />
-                  <Button type="submit" variant="purple" disabled={isHost || isSmartboard || lockedIn || state.phase !== "answering"}>
-                    {lockedIn ? "Submitted ✓" : "Submit"}
-                  </Button>
-                </form>
-              )
-            ) : q.type === "slider" ? (
-              <div className="mx-auto w-full max-w-xl space-y-3 rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
-                <div className="text-4xl font-black text-k-purple">
-                  {state.phase === "reveal" && q.sliderCorrect !== undefined ? `Target: ${q.sliderCorrect}` : sliderVal}
-                </div>
-                <input
-                  type="range"
-                  min={q.sliderMin ?? 0}
-                  max={q.sliderMax ?? 100}
-                  value={sliderVal}
-                  onChange={(e) => setSliderVal(Number(e.target.value))}
-                  disabled={isHost || isSmartboard || lockedIn || state.phase !== "answering"}
-                  className="w-full accent-k-purple"
-                />
-                <div className="flex justify-between text-xs font-bold opacity-60">
-                  <span>{q.sliderMin ?? 0}</span><span>{q.sliderMax ?? 100}</span>
-                </div>
-                {!isHost && !isSmartboard && state.phase === "answering" && (
-                  <Button variant="purple" disabled={lockedIn} onClick={() => void submitAnswer({ answerNumber: sliderVal })}>
-                    {lockedIn ? "Locked in ✓" : "Lock in guess"}
-                  </Button>
-                )}
-              </div>
-            ) : q.type === "ordering" ? (
-              <div className="mx-auto w-full max-w-xl space-y-2 rounded-xl bg-white p-4 text-k-ink shadow-xl">
-                {state.phase === "reveal" && q.correctOrder ? (
-                  <>
-                    <div className="text-xs font-black uppercase text-k-green">Correct Order</div>
-                    {q.correctOrder.map((t, i) => <div key={i} className="rounded-md bg-k-gray px-3 py-2 font-bold">{i + 1}. {t}</div>)}
-                  </>
-                ) : (
-                  <>
-                    {orderList.map((orig, pos) => (
-                      <div key={`${orig}-${pos}`} className="flex items-center justify-between gap-2 rounded-md bg-k-gray p-3 font-bold">
-                        <span>{pos + 1}. {q.options[orig] || `Item ${orig + 1}`}</span>
-                        {!isHost && !isSmartboard && !lockedIn && (
-                          <div className="flex gap-1">
-                            <button type="button" disabled={pos === 0} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos - 1], c[pos]] = [c[pos], c[pos - 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↑</button>
-                            <button type="button" disabled={pos === orderList.length - 1} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos + 1], c[pos]] = [c[pos], c[pos + 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↓</button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    {!isHost && !isSmartboard && state.phase === "answering" && (
-                      <Button variant="purple" className="w-full" disabled={lockedIn} onClick={() => void submitAnswer({ answerOrder: orderList })}>
-                        {lockedIn ? "Submitted ✓" : "Submit Order"}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className={cn("grid min-h-0 flex-1 grid-cols-2 gap-2 sm:gap-3", !isHost && !isSmartboard && "min-h-[150px]")}>
-                {q.options.map((opt, idx) => {
-                  const isCorrect = state.phase === "reveal" && q.type === "quiz" && (q.correct || []).includes(idx);
-                  const isWrong = state.phase === "reveal" && q.type === "quiz" && !(q.correct || []).includes(idx);
-                  const tState = isCorrect ? "correct" : isWrong ? "dimmed" : picked?.q === state.qIndex && picked.choice === idx ? "selected" : "idle";
-                  const label = hideOptionsOnPlayer ? `Option ${["A", "B", "C", "D"][idx] || idx + 1}` : opt;
+            {state.mode === "team" && (
+              <div className="grid w-full max-w-3xl grid-cols-2 gap-3">
+                {(["crimson", "cobalt"] as const).map((t) => {
+                  const sc = state.teamBonus[t] || 0;
+                  const other = state.teamBonus[t === "crimson" ? "cobalt" : "crimson"] || 0;
+                  const leading = sc > other;
                   return (
-                    <AnswerTile
-                      key={idx}
-                      index={idx}
-                      type={q.type === "truefalse" ? "truefalse" : "quiz"}
-                      text={label}
-                      state={tState}
-                      kbd={idx + 1}
-                      textClass={bigFont ? "text-lg sm:text-3xl" : undefined}
-                      onClick={!isHost && !isSmartboard && state.phase === "answering" && !lockedIn ? () => void submitAnswer({ answerIndex: idx }, idx) : undefined}
-                      className="h-full min-h-[72px] sm:min-h-[96px]"
-                    />
+                    <div key={t} className={cn("rounded-md p-4 text-center shadow-lg", TEAM_META[t].bg, leading && "ring-4 ring-k-gold")}>
+                      <div className="text-sm font-extrabold uppercase tracking-wide opacity-90">
+                        {TEAM_META[t].name} {leading && "· leading"}
+                      </div>
+                      <div className="text-3xl font-black tabular-nums sm:text-4xl">{fmt(sc)}</div>
+                      <div className="text-xs font-bold opacity-80">Team streak {state.teamStreak[t] || 0}</div>
+                    </div>
                   );
                 })}
               </div>
             )}
+            <ScoreboardList players={state.players} mode={state.mode} maxLives={state.settings.lives} limit={5} />
+            {isHost && (
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                <Button variant="glass" size="sm" onClick={() => setShowScoreboard(false)}>
+                  Back to Graph
+                </Button>
+                <Button variant="green" size="md" onClick={() => { setShowScoreboard(false); void emitAck("game:next", { code }); }}>
+                  {state.qIndex + 1 >= state.totalQuestions ? "Show Final Podium" : "Next Question"} <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
 
-            {/* INTERMEDIATE LEADERBOARD ON HOST / BOARD */}
-            {state.phase === "reveal" && (isHost || isSmartboard) && (
-              <div className="mx-auto w-full max-w-3xl rounded-xl bg-white/95 p-4 text-k-ink shadow-xl">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-lg font-black"><Trophy className="h-5 w-5 text-k-yellow" /> Top Standings</span>
+        {/* ACTIVE / PAUSED / REVEAL (matches Bot mode LiveQuestion with Answer Distribution Bar Graph) */}
+        {(state.phase === "answering" || state.phase === "reveal") && q && !(state.phase === "reveal" && (isHost || isSmartboard) && showScoreboard) && (
+          <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 sm:gap-3 sm:px-5 sm:pb-4">
+            {/* HOST / SMARTBOARD STAGE — matches GameScreen.tsx exactly */}
+            {isHost || isSmartboard ? (
+              <>
+                <div className="rounded-md bg-white px-4 py-2.5 text-center text-lg font-black text-k-ink shadow-lg sm:py-3.5 sm:text-2xl lg:text-3xl">
+                  {state.paused && (
+                    <span className="mr-2 inline-block rounded-full bg-k-gold px-2.5 py-0.5 align-middle text-xs font-black text-k-ink">PAUSED</span>
+                  )}
+                  {q.text}
                 </div>
-                <div className="space-y-1.5">
-                  {state.players.slice(0, 5).map((p, i) => (
-                    <div key={p.id} className="flex items-center gap-3 rounded-md bg-k-gray px-3 py-2 text-lg font-black">
-                      <span className={cn("flex h-8 w-8 items-center justify-center rounded-full text-sm", i === 0 ? "bg-k-gold" : i === 1 ? "bg-k-silver" : i === 2 ? "bg-k-bronze text-white" : "bg-white")}>{p.rank}</span>
-                      <Avatar emoji={p.avatar} className="h-8 w-8 text-lg" />
-                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                      <span className="tabular-nums text-k-purple">{fmt(p.score)}</span>
+
+                <div className="relative flex min-h-[140px] flex-1 items-center gap-2 sm:min-h-[180px] sm:gap-4">
+                  <div className="flex w-16 shrink-0 justify-center sm:w-28">
+                    {state.phase === "answering" && state.phaseEndsAt && <TimerCircle endsAt={state.phaseEndsAt} sound />}
+                  </div>
+
+                  <div className="flex h-full min-h-[140px] flex-1 flex-col items-center justify-center py-1 sm:min-h-[180px]">
+                    {state.phase === "reveal" && (q.type === "quiz" || q.type === "truefalse" || q.type === "poll") && q.options.length > 0 ? (
+                      <div className="h-[170px] w-full pt-7 sm:h-[210px] lg:h-[235px]">
+                        <ResultsChart
+                          type={q.type === "truefalse" ? "truefalse" : "quiz"}
+                          options={q.options}
+                          correct={q.type === "poll" ? null : q.correct}
+                          players={state.players}
+                          qIndex={state.qIndex}
+                          countsOverride={q.optionCounts}
+                        />
+                      </div>
+                    ) : state.phase === "reveal" && q.type === "word_cloud" && q.responseBreakdown?.length ? (
+                      <div className="flex flex-wrap justify-center gap-2.5 rounded-xl bg-white/95 p-5 shadow-xl">
+                        {q.responseBreakdown.map((r) => (
+                          <span key={r.label} className="rounded-full bg-k-lilac px-4 py-1.5 font-black text-k-purple shadow-sm" style={{ fontSize: Math.min(34, 15 + r.count * 4) }}>
+                            {r.label} <span className="text-xs opacity-60">×{r.count}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : q.media ? (
+                      <MediaView media={q.media} className="max-h-[260px]" />
+                    ) : (
+                      <Logo light className="text-6xl opacity-30 sm:text-8xl" />
+                    )}
+                  </div>
+
+                  <div className="flex w-16 shrink-0 flex-col items-center sm:w-28">
+                    {state.phase === "answering" && (
+                      <>
+                        <span className="text-3xl font-black sm:text-5xl">{state.answered}</span>
+                        <span className="text-xs font-extrabold sm:text-sm">Answers</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {state.mode === "team" && <TeamBar players={state.players} streak={state.teamStreak} className="mx-auto max-w-3xl" />}
+
+                {state.phase === "reveal" && q.explanation && (
+                  <div className="mx-auto w-full max-w-4xl rounded-md bg-black/25 px-4 py-2 text-center text-sm font-bold text-white">
+                    💡 {q.explanation}
+                  </div>
+                )}
+
+                {q.type === "type_answer" && state.phase === "reveal" && q.acceptedAnswers && (
+                  <div className="mx-auto rounded-xl bg-white px-6 py-3 text-center text-k-ink shadow-xl">
+                    <span className="text-xs font-black uppercase text-k-green">Accepted: </span>
+                    <span className="text-lg font-black">{q.acceptedAnswers.join(" · ")}</span>
+                  </div>
+                )}
+
+                {q.type === "slider" && state.phase === "reveal" && q.sliderCorrect !== undefined && (
+                  <div className="mx-auto rounded-xl bg-white px-6 py-3 text-center text-k-ink shadow-xl">
+                    <span className="text-xs font-black uppercase text-k-purple">Target: </span>
+                    <span className="text-2xl font-black">{q.sliderCorrect}</span>
+                  </div>
+                )}
+
+                {q.type === "ordering" && state.phase === "reveal" && q.correctOrder && (
+                  <div className="mx-auto grid w-full max-w-3xl gap-1.5 sm:grid-cols-2">
+                    {q.correctOrder.map((t, i) => (
+                      <div key={i} className="rounded-md bg-white px-4 py-2 text-sm font-black text-k-ink shadow">
+                        {i + 1}. {t}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(q.type === "quiz" || q.type === "truefalse" || q.type === "poll") && (
+                  <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
+                    {q.options.map((opt, idx) => {
+                      const isCorrect = state.phase === "reveal" && q.type !== "poll" && (q.correct || []).includes(idx);
+                      const isWrong = state.phase === "reveal" && q.type !== "poll" && !(q.correct || []).includes(idx);
+                      return (
+                        <AnswerTile
+                          key={idx}
+                          index={idx}
+                          type={q.type === "truefalse" ? "truefalse" : "quiz"}
+                          text={opt}
+                          state={isCorrect ? "correct" : isWrong ? "wrong" : "idle"}
+                          className={cn("min-h-[60px] sm:min-h-[76px]", q.options.length <= 2 && "min-h-[88px] sm:min-h-[120px]")}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              /* STUDENT / PLAYER PHONE VIEW */
+              <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2 sm:gap-4">
+                <div className={cn("rounded-lg p-3 shadow-lg sm:p-5", feedbackBg ? "bg-transparent text-center text-white shadow-none" : "bg-white text-k-ink")}>
+                  <div className="flex items-center gap-3">
+                    {state.phase === "answering" && state.phaseEndsAt && (
+                      <TimerCircle endsAt={state.phaseEndsAt} className="h-12 w-12 shrink-0 text-xl sm:h-16 sm:w-16 sm:text-2xl" />
+                    )}
+                    <div className="min-w-0 flex-1 text-center">
+                      {state.paused && (
+                        <div className="mb-1 inline-block rounded-full bg-k-gold px-3 py-0.5 text-xs font-black text-k-ink">PAUSED BY HOST</div>
+                      )}
+                      <h1 className={cn("font-black leading-snug", bigFont ? "text-xl sm:text-4xl" : "text-base sm:text-3xl")}>
+                        {feedbackBg
+                          ? me?.lastCorrect ? "Correct! 🎉" : "Not quite!"
+                          : hideQuestionOnPlayer
+                            ? "Look at the Smartboard & tap your answer!"
+                            : q.text}
+                      </h1>
+                      {feedbackBg && (
+                        <div className="mt-1 text-sm font-extrabold opacity-90">
+                          Total score: {fmt(me?.score || 0)} pts {me?.rank ? `· Rank ${ordinal(me.rank)}` : ""}
+                        </div>
+                      )}
                     </div>
-                  ))}
+                    {!feedbackBg && (
+                      <div className="shrink-0 text-center">
+                        <div className="text-lg font-black sm:text-2xl">{state.answered}</div>
+                        <div className="text-[10px] font-extrabold uppercase opacity-60">of {state.players.length}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  {!hideQuestionOnPlayer && !feedbackBg && q.media && (
+                    <div className="mt-2 flex justify-center sm:mt-3">
+                      <MediaView media={q.media} className="max-h-28 sm:max-h-56" />
+                    </div>
+                  )}
+
+                  {state.phase === "reveal" && q.explanation && (
+                    <div className={cn("mt-3 rounded-lg p-3 text-left", feedbackBg ? "bg-black/25 text-white" : "bg-k-lilac text-k-ink")}>
+                      <div className="text-[11px] font-black uppercase tracking-wider opacity-75">Explanation</div>
+                      <p className="text-sm font-bold">{q.explanation}</p>
+                    </div>
+                  )}
                 </div>
+
+                {q.type === "type_answer" || q.type === "word_cloud" ? (
+                  state.phase === "reveal" && q.type === "type_answer" && q.acceptedAnswers ? (
+                    <div className="rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
+                      <div className="text-xs font-black uppercase text-k-green">Accepted Answers</div>
+                      <div className="mt-1 text-2xl font-black">{q.acceptedAnswers.join(" · ")}</div>
+                    </div>
+                  ) : (
+                    <form
+                      className="mx-auto flex w-full max-w-xl flex-col gap-2 rounded-xl bg-white p-4 text-k-ink shadow-xl sm:flex-row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!textAns.trim()) return;
+                        void submitAnswer({ answerText: textAns.trim() });
+                      }}
+                    >
+                      <input
+                        value={textAns}
+                        onChange={(e) => setTextAns(e.target.value)}
+                        disabled={lockedIn || state.phase !== "answering"}
+                        placeholder={q.type === "word_cloud" ? "Type a word or short phrase…" : "Type your answer…"}
+                        className="h-12 flex-1 rounded-md border-2 border-black/15 px-3 font-bold focus:border-k-purple focus:outline-none"
+                      />
+                      <Button type="submit" variant="purple" disabled={lockedIn || state.phase !== "answering"}>
+                        {lockedIn ? "Submitted ✓" : "Submit"}
+                      </Button>
+                    </form>
+                  )
+                ) : q.type === "slider" ? (
+                  <div className="mx-auto w-full max-w-xl space-y-3 rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
+                    <div className="text-4xl font-black text-k-purple">
+                      {state.phase === "reveal" && q.sliderCorrect !== undefined ? `Target: ${q.sliderCorrect}` : sliderVal}
+                    </div>
+                    <input
+                      type="range"
+                      min={q.sliderMin ?? 0}
+                      max={q.sliderMax ?? 100}
+                      value={sliderVal}
+                      onChange={(e) => setSliderVal(Number(e.target.value))}
+                      disabled={lockedIn || state.phase !== "answering"}
+                      className="w-full accent-k-purple"
+                    />
+                    <div className="flex justify-between text-xs font-bold opacity-60">
+                      <span>{q.sliderMin ?? 0}</span><span>{q.sliderMax ?? 100}</span>
+                    </div>
+                    {state.phase === "answering" && (
+                      <Button variant="purple" disabled={lockedIn} onClick={() => void submitAnswer({ answerNumber: sliderVal })}>
+                        {lockedIn ? "Locked in ✓" : "Lock in guess"}
+                      </Button>
+                    )}
+                  </div>
+                ) : q.type === "ordering" ? (
+                  <div className="mx-auto w-full max-w-xl space-y-2 rounded-xl bg-white p-4 text-k-ink shadow-xl">
+                    {state.phase === "reveal" && q.correctOrder ? (
+                      <>
+                        <div className="text-xs font-black uppercase text-k-green">Correct Order</div>
+                        {q.correctOrder.map((t, i) => <div key={i} className="rounded-md bg-k-gray px-3 py-2 font-bold">{i + 1}. {t}</div>)}
+                      </>
+                    ) : (
+                      <>
+                        {orderList.map((orig, pos) => (
+                          <div key={`${orig}-${pos}`} className="flex items-center justify-between gap-2 rounded-md bg-k-gray p-3 font-bold">
+                            <span>{pos + 1}. {q.options[orig] || `Item ${orig + 1}`}</span>
+                            {!lockedIn && (
+                              <div className="flex gap-1">
+                                <button type="button" disabled={pos === 0} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos - 1], c[pos]] = [c[pos], c[pos - 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↑</button>
+                                <button type="button" disabled={pos === orderList.length - 1} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos + 1], c[pos]] = [c[pos], c[pos + 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↓</button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {state.phase === "answering" && (
+                          <Button variant="purple" className="w-full" disabled={lockedIn} onClick={() => void submitAnswer({ answerOrder: orderList })}>
+                            {lockedIn ? "Submitted ✓" : "Submit Order"}
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid min-h-[150px] flex-1 grid-cols-2 gap-2 sm:gap-3">
+                    {q.options.map((opt, idx) => {
+                      const isCorrect = state.phase === "reveal" && q.type !== "poll" && (q.correct || []).includes(idx);
+                      const isWrong = state.phase === "reveal" && q.type !== "poll" && !(q.correct || []).includes(idx);
+                      const tState = isCorrect ? "correct" : isWrong ? "dimmed" : picked?.q === state.qIndex && picked.choice === idx ? "selected" : "idle";
+                      const label = hideOptionsOnPlayer ? `Option ${["A", "B", "C", "D"][idx] || idx + 1}` : opt;
+                      return (
+                        <AnswerTile
+                          key={idx}
+                          index={idx}
+                          type={q.type === "truefalse" ? "truefalse" : "quiz"}
+                          text={label}
+                          state={tState}
+                          kbd={idx + 1}
+                          textClass={bigFont ? "text-lg sm:text-3xl" : undefined}
+                          onClick={state.phase === "answering" && !lockedIn ? () => void submitAnswer({ answerIndex: idx }, idx) : undefined}
+                          className="h-full min-h-[72px] sm:min-h-[96px]"
+                        />
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
