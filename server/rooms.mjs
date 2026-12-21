@@ -116,6 +116,12 @@ export class RoomManager {
       podiumStage: 0,
       podiumAuto: false,
       podiumTimer: null,
+      withIntro: false,
+      introTimer: null,
+      introStartedAt: null,
+      introEndsAt: null,
+      previewStartedAt: null,
+      previewEndsAt: null,
       cheatAlerts: [],
       lastCheatByPlayer: new Map(),
       kickedIds: new Set(),
@@ -303,6 +309,9 @@ export class RoomManager {
       const currentRank = idx + 1;
       const prevRank = room.previousRanks instanceof Map ? room.previousRanks.get(player.id) : null;
       const rankDelta = typeof prevRank === 'number' ? prevRank - currentRank : 0;
+      const hist = Array.isArray(player.answerHistory) ? player.answerHistory : [];
+      const correctCount = hist.filter((h) => !h.isSurvey && h.isCorrect).length;
+      const ownAns = room.answers?.[player.id] || null;
       let pView = {
         id: player.id,
         nickname: player.nickname,
@@ -311,16 +320,20 @@ export class RoomManager {
         isHost: false,
         isBot: Boolean(player.isBot),
         score: player.score,
+        streak: player.streak || 0,
+        bestStreak: player.bestStreak || player.highestStreak || player.streak || 0,
+        correctCount,
+        lastPoints: ownAns ? Number(ownAns.points || 0) : 0,
         rank: currentRank,
         rankDelta,
-        answered: Boolean(room.answers[player.id]),
+        answered: Boolean(ownAns),
         disconnected: Boolean(player.disconnected),
         connectionState: player.disconnected ? 'reconnecting' : 'online',
         ready: Boolean(player.ready),
         violationCount: player.violationCount || 0,
         warned: Boolean(player.warned),
         ...(room.status === 'results' ? {
-          lastCorrect: room.answers[player.id]?.isCorrect ?? false,
+          lastCorrect: ownAns?.isCorrect ?? false,
         } : {}),
       };
       if (room.engine && typeof room.engine.decoratePlayer === 'function') {
@@ -328,6 +341,21 @@ export class RoomManager {
       }
       return pView;
     });
+
+    // Determine fastest correct respondent for this question (for yellow Fastest Finger badge)
+    let fastestId = null;
+    if (room.status === 'results' && room.answers) {
+      let bestTime = Infinity;
+      for (const [pid, ans] of Object.entries(room.answers)) {
+        if (ans && ans.isCorrect && !ans.isSurvey) {
+          const ts = Number(ans.submittedAt || Infinity);
+          if (ts < bestTime) {
+            bestTime = ts;
+            fastestId = pid;
+          }
+        }
+      }
+    }
 
     const stage = Math.max(0, Math.min(3, Number(room.podiumStage || 0)));
     const revealedPodium = [];
@@ -361,10 +389,16 @@ export class RoomManager {
       players,
       questionIndex: room.questionIndex,
       totalQuestions: room.quiz.questions.length,
-      currentQuestion: room.status === 'lobby' || room.status === 'completed'
+      currentQuestion: room.status === 'lobby' || room.status === 'intro' || room.status === 'completed'
         ? null
         : this.publicQuestion(room),
       answeredCount: Object.keys(room.answers).length,
+      fastestId,
+      introStartedAt: room.status === 'intro' ? (room.introStartedAt || null) : null,
+      introEndsAt: room.status === 'intro' ? (room.introEndsAt || null) : null,
+      previewStartedAt: room.status === 'question' ? (room.previewStartedAt || null) : null,
+      previewEndsAt: room.status === 'question' ? (room.previewEndsAt || null) : null,
+      currentQuestionStartedAt: room.status === 'active' ? (room.currentQuestionStartedAt || null) : null,
       spectatorCount: room.spectators ? room.spectators.size : 0,
       connected: true,
       hostDisconnected: Boolean(room.hostDisconnected),
@@ -566,9 +600,61 @@ export class RoomManager {
     return room.podiumAuto;
   }
 
+  clearIntroTimer(room) {
+    if (room?.introTimer) {
+      clearTimeout(room.introTimer);
+      room.introTimer = null;
+    }
+    if (room) {
+      room.introStartedAt = null;
+      room.introEndsAt = null;
+      room.previewStartedAt = null;
+      room.previewEndsAt = null;
+    }
+  }
+
+  startIntro(room, durationMs = 4200) {
+    this.clearAutoAdvance(room);
+    this.clearIntroTimer(room);
+    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    room.withIntro = true;
+    room.status = 'intro';
+    room.questionIndex = 0;
+    const now = Date.now();
+    room.introStartedAt = now;
+    room.introEndsAt = now + durationMs;
+    this.broadcast(room);
+    room.introTimer = setTimeout(() => {
+      room.introTimer = null;
+      if (!this.rooms.has(room.code) || room.status !== 'intro') return;
+      void this.startQuestion(room);
+    }, durationMs);
+  }
+
+  beginActiveQuestion(room) {
+    this.clearIntroTimer(room);
+    const question = room.quiz.questions[room.questionIndex];
+    if (!question) {
+      void this.finishMatch(room);
+      return;
+    }
+    room.status = 'active';
+    room.currentQuestionStartedAt = Date.now();
+    room.deadlineAt = room.currentQuestionStartedAt + question.timeLimit * 1000;
+    if (room.engine && typeof room.engine.onQuestionStart === 'function') {
+      room.engine.onQuestionStart();
+    }
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = setTimeout(() => this.lockQuestion(room), question.timeLimit * 1000);
+    this.saveCheckpoint(room);
+    this.emitPersonalizedQuestions(room);
+    this.broadcast(room);
+  }
+
   async finishMatch(room) {
     if (!room) return;
     if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    this.clearIntroTimer(room);
     this.clearAutoAdvance(room);
     this.clearPodiumTimer(room);
     room.status = 'completed';
@@ -584,6 +670,7 @@ export class RoomManager {
 
   async startQuestion(room) {
     this.clearAutoAdvance(room);
+    this.clearIntroTimer(room);
     const question = room.quiz.questions[room.questionIndex];
     if (!question) {
       await this.finishMatch(room);
@@ -593,24 +680,30 @@ export class RoomManager {
     const sortedBefore = [...room.players.values()].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
     room.previousRanks = new Map(sortedBefore.map((p, idx) => [p.id, idx + 1]));
 
-    room.status = 'active';
     room.resultsStage = null;
     room.resultsStageEndsAt = null;
     room.answers = {};
     room.hintsUsed = {};
     room.seenNonces = new Set();
-    room.currentQuestionStartedAt = Date.now();
-    room.deadlineAt = room.currentQuestionStartedAt + question.timeLimit * 1000;
 
-    if (room.engine && typeof room.engine.onQuestionStart === 'function') {
-      room.engine.onQuestionStart();
+    // When the room was launched with the Solo-matching intro/preview flow, show the question preview card first
+    if (room.withIntro) {
+      const previewMs = 3000;
+      const now = Date.now();
+      room.status = 'question';
+      room.previewStartedAt = now;
+      room.previewEndsAt = now + previewMs;
+      room.deadlineAt = null;
+      this.broadcast(room);
+      room.introTimer = setTimeout(() => {
+        room.introTimer = null;
+        if (!this.rooms.has(room.code) || room.status !== 'question') return;
+        this.beginActiveQuestion(room);
+      }, previewMs);
+      return;
     }
 
-    if (room.timer) clearTimeout(room.timer);
-    room.timer = setTimeout(() => this.lockQuestion(room), question.timeLimit * 1000);
-    this.saveCheckpoint(room);
-    this.emitPersonalizedQuestions(room);
-    this.broadcast(room);
+    this.beginActiveQuestion(room);
   }
 
   lockQuestion(room) {
@@ -863,6 +956,7 @@ export class RoomManager {
       clearTimeout(room.timer);
       room.timer = null;
     }
+    this.clearIntroTimer(room);
     this.clearAutoAdvance(room);
     this.clearPodiumTimer(room);
     room.status = 'lobby';
@@ -924,6 +1018,7 @@ export class RoomManager {
         clearTimeout(room.timer);
         room.timer = null;
       }
+      this.clearIntroTimer(room);
       this.clearAutoAdvance(room);
       this.clearPodiumTimer(room);
       if (room.broadcastTimer) {

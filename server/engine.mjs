@@ -554,10 +554,13 @@ export function setupSocketEngine(io) {
 
       room.questionIndex = 0;
       if (typeof ack === 'function') ack({ ok: true });
-      roomManager.startQuestion(room);
-
-      // Trigger realistic AI challenger answers if bots are in the room
-      simulateBotAnswers(room, io, roomManager);
+      if (raw?.withIntro === true) {
+        roomManager.startIntro(room);
+      } else {
+        roomManager.startQuestion(room);
+        // Trigger realistic AI challenger answers if bots are in the room
+        simulateBotAnswers(room, io, roomManager);
+      }
     });
 
     // 5. Game Answer (Player)
@@ -941,7 +944,17 @@ export function setupSocketEngine(io) {
         if (typeof ack === 'function') ack({ ok: true, alreadyRevealed: true });
         return;
       }
-      if (room.status !== 'active' && room.status !== 'question' && room.status !== 'paused') {
+      if (room.status === 'intro') {
+        void roomManager.startQuestion(room);
+        if (typeof ack === 'function') ack({ ok: true });
+        return;
+      }
+      if (room.status === 'question') {
+        roomManager.beginActiveQuestion(room);
+        if (typeof ack === 'function') ack({ ok: true });
+        return;
+      }
+      if (room.status !== 'active' && room.status !== 'paused') {
         return fail(ack, 'No active question to reveal.');
       }
       roomManager.lockQuestion(room);

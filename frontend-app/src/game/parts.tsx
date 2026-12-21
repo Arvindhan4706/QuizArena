@@ -189,9 +189,9 @@ export function ResultsChart({
       {options.map((_, i) => {
         const st = answerStyle(i, type);
         const ok = !!correct?.includes(i);
-        const pct = grown ? Math.max(5, (counts[i] / max) * 82) : 0;
+        const pct = grown ? Math.max(8, (counts[i] / max) * 86) : 0;
         return (
-          <div key={i} className={cn("flex w-14 flex-col sm:w-24 lg:w-28", correct && !ok && "opacity-40")}>
+          <div key={i} className={cn("flex w-16 flex-col sm:w-28 lg:w-32", correct && !ok && "opacity-40")}>
             <div className="relative flex flex-1 items-end">
               <div
                 className={cn("relative w-full rounded-t-md transition-[height] duration-700 ease-out", st.bg)}
@@ -255,6 +255,7 @@ function ScoreRow({
   mode,
   maxLives,
   me,
+  highlighted = false,
   delay,
 }: {
   p: Player;
@@ -262,6 +263,7 @@ function ScoreRow({
   mode: ModeId;
   maxLives: number;
   me: boolean;
+  highlighted?: boolean;
   delay: number;
 }) {
   const moved = p.prevRank && p.rank ? p.prevRank - p.rank : 0;
@@ -270,6 +272,7 @@ function ScoreRow({
       className={cn(
         "flex animate-fade-up items-center gap-2 rounded-md bg-white px-3 py-2.5 text-k-ink shadow-lg sm:gap-3 sm:px-5 sm:py-3.5",
         me && "bg-k-purple-dark text-white ring-4 ring-k-gold",
+        !me && highlighted && "ring-4 ring-k-gold",
         p.eliminated && "opacity-70"
       )}
       style={{ animationDelay: `${delay}ms` }}
@@ -300,12 +303,14 @@ export function ScoreboardList({
   mode,
   maxLives,
   highlightId,
+  highlightLeader = false,
   limit = 5,
 }: {
   players: Player[];
   mode: ModeId;
   maxLives: number;
   highlightId?: string;
+  highlightLeader?: boolean;
   limit?: number;
 }) {
   const ranked = rankPlayers(players, mode);
@@ -313,7 +318,16 @@ export function ScoreboardList({
   return (
     <div className="mx-auto w-full max-w-3xl space-y-2">
       {ranked.slice(0, limit).map((p, i) => (
-        <ScoreRow key={p.id} p={p} rank={i + 1} mode={mode} maxLives={maxLives} me={p.id === highlightId} delay={i * 90} />
+        <ScoreRow
+          key={p.id}
+          p={p}
+          rank={i + 1}
+          mode={mode}
+          maxLives={maxLives}
+          me={p.id === highlightId}
+          highlighted={highlightLeader && !highlightId && i === 0}
+          delay={i * 90}
+        />
       ))}
       {meIdx >= limit && (
         <>
@@ -591,7 +605,24 @@ export function Podium({
             </div>
           </div>
         ) : (
-          <div key={s.place} className="w-[30%] max-w-[13rem]" />
+          <div key={s.place} className="flex h-full w-[30%] max-w-[13rem] flex-col items-center justify-end overflow-hidden">
+            <div
+              className={cn(
+                "relative flex w-full flex-col items-center rounded-t-md bg-gradient-to-b from-k-purple-light/55 to-k-purple-mid/55 pt-4 shadow-xl",
+                s.h
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-12 w-12 items-center justify-center rounded-full text-xl font-black text-k-ink/80 opacity-80 shadow-md ring-4 ring-white/25 sm:h-16 sm:w-16 sm:text-2xl",
+                  s.medal
+                )}
+              >
+                {s.place}
+              </span>
+              <span className="mt-3 text-lg font-black text-white/45 sm:text-2xl">—</span>
+            </div>
+          </div>
         )
       )}
     </div>

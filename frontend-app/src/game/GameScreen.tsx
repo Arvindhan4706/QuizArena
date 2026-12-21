@@ -180,6 +180,7 @@ export function GameLobby({
   joinUrl,
   displayUrl,
   quizTitle,
+  subtitle,
   mode,
   questionCount,
   maxPlayers,
@@ -204,6 +205,7 @@ export function GameLobby({
   joinUrl: string;
   displayUrl: string;
   quizTitle: string;
+  subtitle?: string;
   mode: ModeId;
   questionCount: number;
   maxPlayers: number;
@@ -267,6 +269,11 @@ export function GameLobby({
       )}
 
       <div className="mt-6 flex flex-col items-center text-center">
+        {subtitle && (
+          <div className="mb-1 rounded-full bg-white/15 px-3.5 py-0.5 text-xs font-extrabold uppercase tracking-widest text-white/90">
+            {subtitle}
+          </div>
+        )}
         <Logo light className="text-5xl sm:text-7xl" />
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <ModeBadge mode={mode} />
@@ -387,9 +394,23 @@ function Lobby({ state, actions, role, localId }: { state: GameState; actions: G
 
 /* ---------------- intro & preview ---------------- */
 
-function Intro({ state, me }: { state: GameState; me?: Player }) {
-  const crimson = state.players.filter((p) => p.team === "crimson").length;
-  const cobalt = state.players.filter((p) => p.team === "cobalt").length;
+export function GameIntro({
+  quizTitle,
+  mode,
+  players,
+  me,
+  phaseStartedAt,
+  phaseEndsAt,
+}: {
+  quizTitle: string;
+  mode: ModeId;
+  players: Player[];
+  me?: Player;
+  phaseStartedAt: number;
+  phaseEndsAt: number | null;
+}) {
+  const crimson = players.filter((p) => p.team === "crimson").length;
+  const cobalt = players.filter((p) => p.team === "cobalt").length;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
       <div className="flex gap-3">
@@ -403,14 +424,14 @@ function Intro({ state, me }: { state: GameState; me?: Player }) {
           </span>
         ))}
       </div>
-      <h1 className="max-w-4xl animate-zoom-in text-3xl font-black sm:text-5xl">{state.quizTitle}</h1>
-      <ModeBadge mode={state.mode} className="px-4 py-1.5 text-sm" />
+      <h1 className="max-w-4xl animate-zoom-in text-3xl font-black sm:text-5xl">{quizTitle}</h1>
+      <ModeBadge mode={mode} className="px-4 py-1.5 text-sm" />
       <ul className="max-w-xl space-y-1 text-sm font-semibold text-white/85 sm:text-base">
-        {MODE_META[state.mode].rules.map((r) => (
+        {MODE_META[mode].rules.map((r) => (
           <li key={r}>• {r}</li>
         ))}
       </ul>
-      {state.mode === "team" && (
+      {mode === "team" && (
         <div className="flex gap-3">
           <span className="rounded-md bg-k-red px-4 py-2 font-black">Crimson · {crimson}</span>
           <span className="rounded-md bg-k-blue px-4 py-2 font-black">Cobalt · {cobalt}</span>
@@ -418,7 +439,57 @@ function Intro({ state, me }: { state: GameState; me?: Player }) {
       )}
       {me?.team && <p className="text-xl font-black">You're on Team {TEAM_META[me.team].name}!</p>}
       <div className="w-64">
-        <PhaseProgress start={state.phaseStartedAt} end={state.phaseEndsAt} />
+        <PhaseProgress start={phaseStartedAt} end={phaseEndsAt} />
+      </div>
+    </div>
+  );
+}
+
+function Intro({ state, me }: { state: GameState; me?: Player }) {
+  return (
+    <GameIntro
+      quizTitle={state.quizTitle}
+      mode={state.mode}
+      players={state.players}
+      me={me}
+      phaseStartedAt={state.phaseStartedAt}
+      phaseEndsAt={state.phaseEndsAt}
+    />
+  );
+}
+
+export function GameQuestionPreview({
+  qIndex,
+  totalQuestions,
+  qType,
+  qText,
+  points = "standard",
+  phaseStartedAt,
+  phaseEndsAt,
+}: {
+  qIndex: number;
+  totalQuestions: number;
+  qType: QuestionType;
+  qText: string;
+  points?: "standard" | "double" | "none";
+  phaseStartedAt: number;
+  phaseEndsAt: number | null;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 p-4 sm:p-8">
+      <span className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-extrabold">
+        Question {qIndex + 1} of {totalQuestions}
+        {qType === "truefalse" ? " · True or false" : ""}
+      </span>
+      {points === "double" && (
+        <span className="animate-wiggle rounded-md bg-k-gold px-5 py-2 text-xl font-black text-k-ink shadow-lg">2x Double points!</span>
+      )}
+      {points === "none" && <span className="rounded-md bg-black/30 px-4 py-1.5 font-extrabold">No points for this one</span>}
+      <div className="w-full max-w-5xl animate-zoom-in rounded-lg bg-white px-5 py-8 text-center text-2xl font-black text-k-ink shadow-2xl sm:px-10 sm:py-12 sm:text-4xl">
+        {qText}
+      </div>
+      <div className="w-full max-w-5xl">
+        <PhaseProgress start={phaseStartedAt} end={phaseEndsAt} />
       </div>
     </div>
   );
@@ -427,22 +498,15 @@ function Intro({ state, me }: { state: GameState; me?: Player }) {
 function QuestionPreview({ state }: { state: GameState }) {
   const q = state.questions[state.qIndex];
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-5 p-4 sm:p-8">
-      <span className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-extrabold">
-        Question {state.qIndex + 1} of {state.questions.length}
-        {q.type === "truefalse" ? " · True or false" : ""}
-      </span>
-      {q.points === "double" && (
-        <span className="animate-wiggle rounded-md bg-k-gold px-5 py-2 text-xl font-black text-k-ink shadow-lg">2x Double points!</span>
-      )}
-      {q.points === "none" && <span className="rounded-md bg-black/30 px-4 py-1.5 font-extrabold">No points for this one</span>}
-      <div className="w-full max-w-5xl animate-zoom-in rounded-lg bg-white px-5 py-8 text-center text-2xl font-black text-k-ink shadow-2xl sm:px-10 sm:py-12 sm:text-4xl">
-        {q.text}
-      </div>
-      <div className="w-full max-w-5xl">
-        <PhaseProgress start={state.phaseStartedAt} end={state.phaseEndsAt} />
-      </div>
-    </div>
+    <GameQuestionPreview
+      qIndex={state.qIndex}
+      totalQuestions={state.questions.length}
+      qType={q.type}
+      qText={q.text}
+      points={q.points}
+      phaseStartedAt={state.phaseStartedAt}
+      phaseEndsAt={state.phaseEndsAt}
+    />
   );
 }
 
@@ -456,9 +520,14 @@ export function GameLiveQuestion({
   media,
   optionCounts,
   qIndex,
+  totalQuestions,
   reveal,
   paused = false,
+  phaseStartedAt,
   phaseEndsAt,
+  timerStyle = "circle",
+  hideWatermark = false,
+  showTimesUpOverlay = false,
   players,
   mode,
   maxLives,
@@ -479,9 +548,14 @@ export function GameLiveQuestion({
   media?: string;
   optionCounts?: number[];
   qIndex: number;
+  totalQuestions?: number;
   reveal: boolean;
   paused?: boolean;
+  phaseStartedAt?: number;
   phaseEndsAt: number | null;
+  timerStyle?: "circle" | "bar";
+  hideWatermark?: boolean;
+  showTimesUpOverlay?: boolean;
   players: Player[];
   mode: ModeId;
   maxLives: number;
@@ -500,20 +574,40 @@ export function GameLiveQuestion({
   const [showFeedback, setShowFeedback] = useState(false);
 
   useEffect(() => {
-    if (!reveal || !me) return;
-    if (me.eliminated && me.eliminatedAt !== qIndex) return;
+    if (!reveal) {
+      setShowFeedback(false);
+      return;
+    }
+    if (!me && !showTimesUpOverlay) return;
+    if (me && me.eliminated && me.eliminatedAt !== qIndex) return;
     setShowFeedback(true);
     const t = window.setTimeout(() => setShowFeedback(false), 2600);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reveal, qIndex]);
+  }, [reveal, qIndex, showTimesUpOverlay]);
 
   const fastest = fastestId ? players.find((p) => p.id === fastestId) : undefined;
   const newlyOut = reveal ? players.filter((p) => p.eliminated && p.eliminatedAt === qIndex) : [];
   const aliveCount = players.filter((p) => !p.eliminated).length;
+  const rankedPlayers = useMemo(() => rankPlayers(players, mode), [players, mode]);
+  const leader = rankedPlayers[0];
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 sm:gap-3 sm:px-5 sm:pb-4">
+      {totalQuestions ? (
+        <div className="flex items-center justify-center gap-2">
+          <span className="rounded-full bg-white/15 px-4 py-1 text-xs font-extrabold sm:text-sm">
+            Question {qIndex + 1} of {totalQuestions}
+            {qType === "truefalse" ? " · True or false" : ""}
+          </span>
+          {!reveal && timerStyle === "bar" && (
+            <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold sm:text-sm">
+              {answered} {answered === 1 ? "Answer" : "Answers"}
+            </span>
+          )}
+        </div>
+      ) : null}
+
       <div className="rounded-md bg-white px-4 py-3 text-center text-lg font-black text-k-ink shadow-lg sm:py-5 sm:text-3xl">
         {paused && (
           <span className="mr-2 inline-block rounded-full bg-k-gold px-2.5 py-0.5 align-middle text-xs font-black text-k-ink">PAUSED</span>
@@ -521,13 +615,21 @@ export function GameLiveQuestion({
         {qText}
       </div>
 
+      {timerStyle === "bar" && !reveal && phaseEndsAt && (
+        <div className="w-full px-1">
+          <PhaseProgress start={phaseStartedAt ?? Date.now()} end={phaseEndsAt} className="h-3.5" />
+        </div>
+      )}
+
       <div className="relative flex min-h-[140px] flex-1 items-center gap-2 sm:min-h-[200px] sm:gap-4">
-        <div className="flex w-16 shrink-0 justify-center sm:w-28">{!reveal && phaseEndsAt && <TimerCircle endsAt={phaseEndsAt} sound />}</div>
+        {timerStyle === "circle" && (
+          <div className="flex w-16 shrink-0 justify-center sm:w-28">{!reveal && phaseEndsAt && <TimerCircle endsAt={phaseEndsAt} sound />}</div>
+        )}
         <div className="flex h-full min-h-[140px] flex-1 items-center justify-center py-2 sm:min-h-[200px]">
           {customCenter ? (
             customCenter
           ) : reveal && options.length > 0 && (qType === "quiz" || qType === "truefalse" || qType === "poll") ? (
-            <div className="h-[170px] w-full pt-8 sm:h-[250px] lg:h-[290px]">
+            <div className={cn("w-full pt-8", timerStyle === "bar" ? "h-[220px] sm:h-[300px] lg:h-[340px]" : "h-[170px] sm:h-[250px] lg:h-[290px]")}>
               <ResultsChart
                 type={qType === "truefalse" ? "truefalse" : "quiz"}
                 options={options}
@@ -539,18 +641,20 @@ export function GameLiveQuestion({
             </div>
           ) : media ? (
             <MediaView media={media} className="max-h-[260px]" />
-          ) : (
+          ) : !hideWatermark ? (
             <Logo light className="text-6xl opacity-30 sm:text-8xl" />
-          )}
+          ) : null}
         </div>
-        <div className="flex w-16 shrink-0 flex-col items-center sm:w-28">
-          {!reveal && (
-            <>
-              <span className="text-3xl font-black sm:text-5xl">{answered}</span>
-              <span className="text-xs font-extrabold sm:text-sm">Answers</span>
-            </>
-          )}
-        </div>
+        {timerStyle === "circle" && (
+          <div className="flex w-16 shrink-0 flex-col items-center sm:w-28">
+            {!reveal && (
+              <>
+                <span className="text-3xl font-black sm:text-5xl">{answered}</span>
+                <span className="text-xs font-extrabold sm:text-sm">Answers</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {autoBanner}
@@ -617,18 +721,38 @@ export function GameLiveQuestion({
         </div>
       )}
 
-      {showFeedback && me && (
+      {showFeedback && (me || showTimesUpOverlay) && (
         <div
           className="absolute inset-0 z-30 flex items-center justify-center bg-k-purple-deep/60 p-4 backdrop-blur-[2px]"
           onClick={() => setShowFeedback(false)}
         >
-          <FeedbackCard
-            player={me}
-            answered={!!myAnswer}
-            mode={mode}
-            maxLives={maxLives}
-            message={rankMessage(players, mode, me.id)}
-          />
+          {me ? (
+            <FeedbackCard
+              player={me}
+              answered={!!myAnswer}
+              mode={mode}
+              maxLives={maxLives}
+              message={rankMessage(players, mode, me.id)}
+            />
+          ) : (
+            <div className="flex w-full max-w-md animate-zoom-in flex-col items-center gap-4 rounded-xl bg-k-wrong p-6 text-center text-white shadow-2xl sm:p-8">
+              <h2 className="text-4xl font-black sm:text-5xl" style={{ textShadow: "0 2px 4px rgba(0,0,0,0.2)" }}>
+                Time's up
+              </h2>
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white">
+                <X className="h-12 w-12 text-k-wrong" strokeWidth={4} />
+              </span>
+              <div className="text-lg font-extrabold">
+                {answered} of {players.length} answered
+              </div>
+              {leader && (
+                <p className="text-base font-bold text-white/95">
+                  Leading: {leader.avatar} {leader.name} ({fmt(leader.score)} pts)
+                </p>
+              )}
+              <span className="text-xs font-bold opacity-75">Tap anywhere to view results</span>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -668,6 +792,7 @@ export function GameScoreboard({
   teamStreak,
   teamBonus,
   localId,
+  highlightLeader = false,
   autoBanner,
   footer,
 }: {
@@ -677,6 +802,7 @@ export function GameScoreboard({
   teamStreak: Record<"crimson" | "cobalt", number>;
   teamBonus: Record<"crimson" | "cobalt", number>;
   localId?: string;
+  highlightLeader?: boolean;
   autoBanner?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -709,7 +835,7 @@ export function GameScoreboard({
           {aliveCount} of {players.length} players still standing
         </div>
       )}
-      <ScoreboardList players={players} mode={mode} maxLives={maxLives} highlightId={localId} />
+      <ScoreboardList players={players} mode={mode} maxLives={maxLives} highlightId={localId} highlightLeader={highlightLeader} />
       {footer}
     </div>
   );
@@ -788,7 +914,7 @@ export function GamePodium({
       <div className="mt-4 h-[46vh] min-h-[300px] w-full max-w-3xl">
         <Podium players={players} mode={mode} highlightId={me?.id} controlledStage={controlledStage} />
       </div>
-      {me && (
+      {me ? (
         <div
           className="mt-4 w-full max-w-xl animate-fade-up rounded-md bg-white p-4 text-center text-k-ink shadow-xl"
           style={controlledStage === undefined ? { animationDelay: "3.2s" } : undefined}
@@ -800,7 +926,19 @@ export function GamePodium({
             {fmt(me.score)} pts · {me.correctCount}/{played} correct · best streak {me.bestStreak}
           </div>
         </div>
-      )}
+      ) : ranked[0] ? (
+        <div
+          className="mt-4 w-full max-w-xl animate-fade-up rounded-md bg-white p-4 text-center text-k-ink shadow-xl"
+          style={controlledStage === undefined ? { animationDelay: "0.4s" } : undefined}
+        >
+          <div className="text-lg font-black sm:text-xl">
+            🏆 {ranked[0].avatar} {ranked[0].name} finished 1st of {ranked.length}
+          </div>
+          <div className="mt-1 text-sm font-bold text-k-ink/70">
+            {fmt(ranked[0].score)} pts · {ranked[0].correctCount}/{played} correct · best streak {ranked[0].bestStreak}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-wrap justify-center gap-2 py-5 sm:gap-3">
         {extraActions}
         <Button variant="white" onClick={onPlayAgain} className="text-k-ink">
