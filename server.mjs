@@ -205,8 +205,11 @@ httpServer.on('error', (err) => {
   process.exit(1);
 });
 
+localStore.hydrateFromPostgres().catch((err) => {
+  logger.warn('postgres_startup_hydrate_failed', { error: err?.message });
+}).finally(() => {
 httpServer.listen(port, '0.0.0.0', 2048, () => {
-  logger.info('quizarena_server_ready', { port, mode: 'open-source-html-js', dataEngine: 'local_persistent_store' });
+  logger.info('quizarena_server_ready', { port, mode: 'open-source-html-js', dataEngine: 'postgres_plus_local' });
   const backupIntervalMinutes = Math.max(5, Number(process.env.BACKUP_INTERVAL_MINUTES || 360));
   const backupTimer = setInterval(() => {
     createDatabaseBackup(localStore, 'scheduled').catch((err) => {
@@ -242,4 +245,5 @@ httpServer.listen(port, '0.0.0.0', 2048, () => {
   process.on('unhandledRejection', (reason) => {
     logger.error('unhandled_rejection_guarded', { error: reason?.message || String(reason) });
   });
+});
 });

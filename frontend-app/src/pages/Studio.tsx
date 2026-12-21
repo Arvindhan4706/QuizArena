@@ -26,6 +26,7 @@ import {
   getProfile,
   getQuiz,
   getUserQuizzes,
+  initStore,
   newQuestion,
   newQuiz,
   questionIssues,
@@ -93,18 +94,22 @@ export default function Studio({ params }: { params: URLSearchParams }) {
 
   const editParam = params.get("id");
   useEffect(() => {
-    if (!getAuthUser()) return;
-    refreshQuizzes().then(() => {
-      if (editParam) {
-        fetchQuizById(editParam).then((found) => {
-          if (found && !found.isSeed) {
-            setQuiz({ ...found, questions: found.questions.map(padForEdit) });
-            setIsEdit(true);
-            setSettingsOpen(false);
-          }
-        }).catch(() => {});
+    let alive = true;
+    (async () => {
+      await initStore();
+      if (!alive || !getAuthUser()) return;
+      await refreshQuizzes().catch(() => {});
+      if (alive && editParam) {
+        const found = await fetchQuizById(editParam).catch(() => undefined);
+        if (alive && found && !found.isSeed) {
+          setQuiz({ ...found, questions: found.questions.map(padForEdit) });
+          setActive(0);
+          setIsEdit(true);
+          setSettingsOpen(false);
+        }
       }
-    }).catch(() => {});
+    })();
+    return () => { alive = false; };
   }, [editParam]);
 
   const q = quiz.questions[Math.min(active, quiz.questions.length - 1)];

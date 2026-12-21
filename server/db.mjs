@@ -12,6 +12,15 @@ function generateSecureCode(length = 6) {
 }
 import { hashToken } from './auth.mjs';
 import { getRuntimeDataDir } from './env.mjs';
+import {
+  pgDeleteQuiz,
+  pgDeleteSession,
+  pgLoadCloudAppState,
+  pgUpsertChallenge,
+  pgUpsertQuiz,
+  pgUpsertSession,
+  pgUpsertUser,
+} from './postgres.mjs';
 
 const DATA_DIR = getRuntimeDataDir();
 const DATA_FILE = path.join(DATA_DIR, 'local-quiz-arena.json');
@@ -76,6 +85,59 @@ class LocalStore {
     this.saveQueue = Promise.resolve();
     this.data = this.load();
     this.ensureDefaults();
+    this.hydratedFromCloud = false;
+  }
+
+  async hydrateFromPostgres() {
+    if (this.hydratedFromCloud) return;
+    const cloud = await pgLoadCloudAppState();
+    if (!cloud) return;
+    let changed = false;
+
+    for (const u of cloud.users || []) {
+      if (!u?.id) continue;
+      if (!this.data.users.some((x) => x.id === u.id || (u.email && x.email?.toLowerCase() === u.email.toLowerCase()))) {
+        this.data.users.push(u);
+        changed = true;
+      }
+    }
+    for (const p of cloud.profiles || []) {
+      if (!p?.userId) continue;
+      if (!this.data.userProfiles.some((x) => x.userId === p.userId)) {
+        this.data.userProfiles.push(p);
+        changed = true;
+      }
+    }
+    for (const s of cloud.sessions || []) {
+      if (!s?.tokenHash) continue;
+      if (!this.data.userSessions.some((x) => x.tokenHash === s.tokenHash)) {
+        this.data.userSessions.push(s);
+        changed = true;
+      }
+    }
+    for (const qz of cloud.quizzes || []) {
+      if (!qz?.id) continue;
+      const { questions, ...quizRow } = qz;
+      const idx = this.data.quizzes.findIndex((x) => x.id === qz.id);
+      if (idx < 0) {
+        this.data.quizzes.push(quizRow);
+        if (Array.isArray(questions)) {
+          this.data.questions = this.data.questions.filter((q) => q.quizId !== qz.id);
+          for (const q of questions) this.data.questions.push({ ...q, quizId: qz.id });
+        }
+        changed = true;
+      }
+    }
+    for (const ch of cloud.challenges || []) {
+      if (!ch?.id) continue;
+      if (!this.data.challenges.some((x) => x.id === ch.id)) {
+        this.data.challenges.push(ch);
+        changed = true;
+      }
+    }
+
+    this.hydratedFromCloud = true;
+    if (changed) this.save();
   }
 
   ensureDefaults() {
@@ -215,7 +277,7 @@ class LocalStore {
       updatedAt: now,
     };
     this.data.users.push(user);
-    this.data.userProfiles.push({
+    const prof = {
       userId: user.id,
       xp: 0,
       totalPoints: 0,
@@ -227,8 +289,10 @@ class LocalStore {
       gamesWon: 0,
       modeStats: {},
       lastActiveAt: now,
-    });
+    };
+    this.data.userProfiles.push(prof);
     this.save();
+    void pgUpsertUser(user, prof);
     return user;
   }
 
@@ -363,6 +427,7 @@ class LocalStore {
     };
     this.data.userSessions.push(session);
     this.save();
+    void pgUpsertSession(session);
     return session;
   }
 
@@ -385,6 +450,7 @@ class LocalStore {
     const hashed = hashToken(rawToken);
     this.data.userSessions = this.data.userSessions.filter((s) => s.tokenHash !== hashed && s.token !== rawToken);
     this.save();
+    void pgDeleteSession(hashed);
   }
 
   deleteAllUserSessions(userId) {
@@ -480,7 +546,13 @@ class LocalStore {
   // --- Quizzes & Versions ---
   getQuizzes(filter = {}) {
     let list = [...this.data.quizzes];
-    if (filter.creatorId) list = list.filter((q) => q.creatorId === filter.creatorId);
+    if (filter.creatorId || filter.creatorEmail) {
+      const em = filter.creatorEmail ? String(filter.creatorEmail).trim().toLowerCase() : null;
+      list = list.filter((q) =>
+        (filter.creatorId && q.creatorId === filter.creatorId) ||
+        (em && q.creatorEmail && q.creatorEmail.toLowerCase() === em)
+      );
+    }
     if (!filter.includeArchived) list = list.filter((q) => !q.isArchived);
     if (filter.subject && filter.subject !== 'All games' && filter.subject !== 'All') {
       list = list.filter((q) => q.subject?.toLowerCase() === filter.subject.toLowerCase());
@@ -530,6 +602,7 @@ class LocalStore {
       subject: quizData.subject || 'Science',
       difficulty: quizData.difficulty || 'Medium',
       creatorId: prev ? (prev.creatorId ?? quizData.creatorId ?? null) : (quizData.creatorId || null),
+      creatorEmail: prev ? (prev.creatorEmail ?? quizData.creatorEmail ?? null) : (quizData.creatorEmail || null),
       creatorName: prev ? (prev.creatorName ?? quizData.creatorName ?? 'Arena Host') : (quizData.creatorName || 'Arena Host'),
       isPublished: quizData.isPublished ?? true,
       plays: prev ? prev.plays || 0 : 0,
@@ -583,19 +656,23 @@ class LocalStore {
     });
 
     this.save();
-    return this.getQuizById(quizId);
+    const fullQuiz = this.getQuizById(quizId);
+    void pgUpsertQuiz(fullQuiz);
+    return fullQuiz;
   }
 
   deleteQuiz(quizId, actorId) {
     const quiz = this.data.quizzes.find((q) => q.id === quizId);
     if (!quiz) return { ok: false, error: 'Quiz not found' };
     const user = actorId ? this.findUserById(actorId) : null;
-    if (actorId && quiz.creatorId !== actorId && user?.role !== 'admin') {
+    const emailMatch = Boolean(user?.email && quiz.creatorEmail && user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
+    if (actorId && quiz.creatorId !== actorId && !emailMatch && user?.role !== 'admin') {
       return { ok: false, error: 'Unauthorized to delete this quiz' };
     }
     this.data.quizzes = this.data.quizzes.filter((q) => q.id !== quizId);
     this.data.questions = this.data.questions.filter((q) => q.quizId !== quizId);
     this.save();
+    void pgDeleteQuiz(quizId);
     return { ok: true };
   }
 
@@ -648,6 +725,7 @@ class LocalStore {
     };
     this.data.challenges.unshift(record);
     this.save();
+    void pgUpsertChallenge(record);
     return record;
   }
 
@@ -681,6 +759,7 @@ class LocalStore {
     const entry = { id: randomUUID(), submittedAt: new Date().toISOString(), ...attempt };
     ch.attempts.push(entry);
     this.save();
+    void pgUpsertChallenge(ch);
     return entry;
   }
 

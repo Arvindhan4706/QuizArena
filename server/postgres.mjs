@@ -331,6 +331,179 @@ export async function flushPendingPostgresSync(resolveBundle) {
   return { flushed, remaining: pendingSyncUserIds.size };
 }
 
+let cloudTablesEnsured = false;
+
+export async function ensureCloudAppTables() {
+  if (!isPostgresConfigured() || cloudTablesEnsured) return isPostgresConfigured();
+  await pgQuery(`
+    CREATE TABLE IF NOT EXISTS app_users (
+      id TEXT PRIMARY KEY,
+      email TEXT,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_app_users_email ON app_users (LOWER(email));
+
+    CREATE TABLE IF NOT EXISTS app_sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      payload JSONB NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS app_quizzes (
+      id TEXT PRIMARY KEY,
+      creator_id TEXT,
+      creator_email TEXT,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_app_quizzes_creator ON app_quizzes (creator_id);
+
+    CREATE TABLE IF NOT EXISTS app_challenges (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL,
+      creator_id TEXT,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+  cloudTablesEnsured = true;
+  return true;
+}
+
+export async function pgUpsertUser(user, profile = null) {
+  if (!isPostgresConfigured() || !user?.id) return false;
+  try {
+    await ensureCloudAppTables();
+    const payload = { user, ...(profile ? { profile } : {}) };
+    await pgQuery(
+      `INSERT INTO app_users (id, email, payload, updated_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         email = EXCLUDED.email,
+         payload = EXCLUDED.payload,
+         updated_at = NOW()`,
+      [user.id, user.email || null, JSON.stringify(payload)]
+    );
+    return true;
+  } catch (err) {
+    logger.warn('pg_upsert_user_failed', { userId: user?.id, error: err?.message });
+    return false;
+  }
+}
+
+export async function pgUpsertSession(session) {
+  if (!isPostgresConfigured() || !session?.tokenHash) return false;
+  try {
+    await ensureCloudAppTables();
+    await pgQuery(
+      `INSERT INTO app_sessions (token_hash, user_id, payload, expires_at)
+       VALUES ($1, $2, $3::jsonb, $4::timestamptz)
+       ON CONFLICT (token_hash) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
+         payload = EXCLUDED.payload,
+         expires_at = EXCLUDED.expires_at`,
+      [session.tokenHash, session.userId, JSON.stringify(session), session.expiresAt]
+    );
+    return true;
+  } catch (err) {
+    logger.warn('pg_upsert_session_failed', { error: err?.message });
+    return false;
+  }
+}
+
+export async function pgDeleteSession(tokenHash) {
+  if (!isPostgresConfigured() || !tokenHash) return false;
+  try {
+    await ensureCloudAppTables();
+    await pgQuery(`DELETE FROM app_sessions WHERE token_hash = $1`, [tokenHash]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function pgUpsertQuiz(quizWithQuestions) {
+  if (!isPostgresConfigured() || !quizWithQuestions?.id) return false;
+  try {
+    await ensureCloudAppTables();
+    await pgQuery(
+      `INSERT INTO app_quizzes (id, creator_id, creator_email, payload, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         creator_id = EXCLUDED.creator_id,
+         creator_email = COALESCE(EXCLUDED.creator_email, app_quizzes.creator_email),
+         payload = EXCLUDED.payload,
+         updated_at = NOW()`,
+      [
+        quizWithQuestions.id,
+        quizWithQuestions.creatorId || null,
+        quizWithQuestions.creatorEmail || null,
+        JSON.stringify(quizWithQuestions),
+      ]
+    );
+    return true;
+  } catch (err) {
+    logger.warn('pg_upsert_quiz_failed', { quizId: quizWithQuestions?.id, error: err?.message });
+    return false;
+  }
+}
+
+export async function pgDeleteQuiz(quizId) {
+  if (!isPostgresConfigured() || !quizId) return false;
+  try {
+    await ensureCloudAppTables();
+    await pgQuery(`DELETE FROM app_quizzes WHERE id = $1`, [quizId]);
+    return true;
+  } catch (err) {
+    logger.warn('pg_delete_quiz_failed', { quizId, error: err?.message });
+    return false;
+  }
+}
+
+export async function pgUpsertChallenge(challenge) {
+  if (!isPostgresConfigured() || !challenge?.id) return false;
+  try {
+    await ensureCloudAppTables();
+    await pgQuery(
+      `INSERT INTO app_challenges (id, code, creator_id, payload, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         payload = EXCLUDED.payload,
+         updated_at = NOW()`,
+      [challenge.id, challenge.code, challenge.creatorId || null, JSON.stringify(challenge)]
+    );
+    return true;
+  } catch (err) {
+    logger.warn('pg_upsert_challenge_failed', { error: err?.message });
+    return false;
+  }
+}
+
+export async function pgLoadCloudAppState() {
+  if (!isPostgresConfigured()) return null;
+  try {
+    await ensureCloudAppTables();
+    const [uRes, sRes, qRes, cRes] = await Promise.all([
+      pgQuery(`SELECT payload FROM app_users`),
+      pgQuery(`SELECT payload FROM app_sessions WHERE expires_at > NOW()`),
+      pgQuery(`SELECT payload FROM app_quizzes ORDER BY updated_at DESC`),
+      pgQuery(`SELECT payload FROM app_challenges ORDER BY updated_at DESC`),
+    ]);
+    return {
+      users: uRes.rows.map((r) => r.payload?.user).filter(Boolean),
+      profiles: uRes.rows.map((r) => r.payload?.profile).filter(Boolean),
+      sessions: sRes.rows.map((r) => r.payload).filter(Boolean),
+      quizzes: qRes.rows.map((r) => r.payload).filter(Boolean),
+      challenges: cRes.rows.map((r) => r.payload).filter(Boolean),
+    };
+  } catch (err) {
+    logger.warn('pg_load_cloud_state_failed', { error: err?.message });
+    return null;
+  }
+}
+
 export async function closePostgresPool() {
   if (sharedPool) {
     await sharedPool.end().catch(() => {});
