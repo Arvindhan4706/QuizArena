@@ -91,6 +91,10 @@ export default function LiveRoom({ code, roleParam }: Props) {
 
   const myPlayerId = playerCreds?.participantId || "";
   const me = !isHost && !isSmartboard ? state?.players.find((p) => p.id === myPlayerId) : undefined;
+  const leader = useMemo(() => {
+    if (!state?.players?.length) return undefined;
+    return [...state.players].sort((a, b) => b.score - a.score || (a.rank || 999) - (b.rank || 999))[0];
+  }, [state?.players]);
 
   useEffect(() => {
     const socket = getLiveSocket();
@@ -404,11 +408,6 @@ export default function LiveRoom({ code, roleParam }: Props) {
       {autoCountdownText}
     </div>
   ) : null;
-
-  const leader = useMemo(() => {
-    if (!state?.players?.length) return undefined;
-    return [...state.players].sort((a, b) => b.score - a.score || (a.rank || 999) - (b.rank || 999))[0];
-  }, [state?.players]);
 
   const handleNext = () => {
     if (!showScoreboard) {
