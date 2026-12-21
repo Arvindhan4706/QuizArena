@@ -663,7 +663,7 @@ export async function handleApiRequest(req, res, urlObj) {
         user.emailVerified = Boolean(gUser.verified_email ?? true);
         user.accountLinked = true;
         localStore.save();
-        void pgUpsertUser(user, localStore.getProfile(user.id));
+        await pgUpsertUser(user, localStore.getUserProfile(user.id));
 
         const token = generateToken();
         const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
@@ -676,7 +676,8 @@ export async function handleApiRequest(req, res, urlObj) {
           Location: '/profile',
         });
         return res.end();
-      } catch {
+      } catch (err) {
+        logger.warn('google_oauth_callback_failed', { error: err?.message || String(err) });
         res.writeHead(302, { Location: '/login?oauth_error=google_auth_failed' });
         return res.end();
       }
