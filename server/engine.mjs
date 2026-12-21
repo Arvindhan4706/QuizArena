@@ -219,7 +219,7 @@ export function setupSocketEngine(io) {
           smartBoardMode: parsed.data.smartBoardMode !== false,
           displayMode: parsed.data.displayMode || 'smartboard_only',
           progressionMode: parsed.data.progressionMode || 'manual',
-          autoAdvanceDelayMs: parsed.data.autoAdvanceDelayMs || 5000,
+          autoAdvanceDelayMs: parsed.data.autoAdvanceDelayMs || 10000,
           randomizeQuestions: parsed.data.randomizeQuestions,
           randomizeOptions: parsed.data.randomizeOptions,
         };
@@ -985,8 +985,24 @@ export function setupSocketEngine(io) {
       } else if (room.status === 'results') {
         roomManager.scheduleAutoAdvance(room);
       }
-      if (typeof ack === 'function') ack({ ok: true, progressionMode: room.progressionMode, autoAdvanceAt: room.autoAdvanceAt });
+      if (typeof ack === 'function') ack({ ok: true, progressionMode: room.progressionMode, autoAdvanceAt: room.autoAdvanceAt, resultsStage: room.resultsStage, resultsStageEndsAt: room.resultsStageEndsAt });
       roomManager.broadcast(room);
+    });
+
+    // Host Results Stage Sync (Answer Poll Graph <-> Top 5 Scoreboard)
+    socket.on('host:results_stage', (raw, ack) => {
+      const room = roomManager.getRoom(raw?.code);
+      if (!room || !isAuthorizedHost(socket, room)) {
+        return fail(ack, 'Only the host can change the results view.');
+      }
+      if (room.status !== 'results') {
+        return fail(ack, 'Results are not currently displayed.');
+      }
+      const stage = raw?.stage === 'scoreboard' ? 'scoreboard' : 'graph';
+      roomManager.setResultsStage(room, stage);
+      if (typeof ack === 'function') {
+        ack({ ok: true, resultsStage: room.resultsStage, resultsStageEndsAt: room.resultsStageEndsAt, autoAdvanceAt: room.autoAdvanceAt });
+      }
     });
 
     // Host Sequential Top-3 Winner Reveal Controls
