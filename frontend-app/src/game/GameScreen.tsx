@@ -621,15 +621,15 @@ export function GameLiveQuestion({
         </div>
       )}
 
-      <div className="relative flex min-h-[140px] flex-1 items-center gap-2 sm:min-h-[200px] sm:gap-4">
+      <div className="relative flex min-h-0 flex-1 items-center gap-2 sm:gap-4">
         {timerStyle === "circle" && (
           <div className="flex w-16 shrink-0 justify-center sm:w-28">{!reveal && phaseEndsAt && <TimerCircle endsAt={phaseEndsAt} sound />}</div>
         )}
-        <div className="flex h-full min-h-[140px] flex-1 items-center justify-center py-2 sm:min-h-[200px]">
+        <div className="flex h-full min-h-0 flex-1 items-center justify-center py-1 sm:py-2">
           {customCenter ? (
             customCenter
           ) : reveal && options.length > 0 && (qType === "quiz" || qType === "truefalse" || qType === "poll") ? (
-            <div className={cn("w-full pt-8", timerStyle === "bar" ? "h-[220px] sm:h-[300px] lg:h-[340px]" : "h-[170px] sm:h-[250px] lg:h-[290px]")}>
+            <div className={cn("w-full pt-8", timerStyle === "bar" ? "h-full max-h-[260px] min-h-[160px]" : "h-[170px] sm:h-[250px] lg:h-[290px]")}>
               <ResultsChart
                 type={qType === "truefalse" ? "truefalse" : "quiz"}
                 options={options}
