@@ -215,6 +215,10 @@ export interface PublicGameState {
   smartBoardMode?: boolean;
   displayMode?: DisplayMode;
   progressionMode?: ProgressionMode;
+  autoAdvanceDelayMs?: number;
+  autoAdvanceAt?: number | null;
+  resultsStage?: "graph" | "scoreboard" | null;
+  resultsStageEndsAt?: number | null;
   podiumStage?: number;
   podiumAuto?: boolean;
   paused?: boolean;

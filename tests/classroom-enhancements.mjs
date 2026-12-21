@@ -171,10 +171,20 @@ async function run() {
     assert.equal(q1Results.currentQuestion.correctIndex, 1);
     assert.equal(q1Results.players[0].score > 0, true);
 
-    // 4. Switch Progression Mode Mid-Quiz (Manual -> Auto) & Auto-Advance to Q2
+    // 4. Switch Progression Mode Mid-Quiz (Manual -> Auto) & verify Answer Poll Graph -> Top 5 Scoreboard -> Auto-Advance to Q2
+    const scoreboardPromise = waitForEvent(
+      smartboard,
+      'room:state',
+      (s) => s.status === 'results' && s.questionIndex === 0 && s.resultsStage === 'scoreboard',
+      2500
+    );
     const progRes = await emitAck(host, 'host:progression', { code, progressionMode: 'auto', autoAdvanceDelayMs: 2000 });
     assert.equal(progRes.ok, true);
     assert.equal(progRes.progressionMode, 'auto');
+    assert.equal(progRes.resultsStage, 'graph', 'Auto progression must start on answer poll graph stage');
+
+    const sbStage = await scoreboardPromise;
+    assert.equal(sbStage.resultsStage, 'scoreboard', 'Auto progression must show Top 5 scoreboard before next question');
 
     // Wait for automatic transition to Question 2
     const q2Active = await waitForEvent(smartboard, 'room:state', (s) => s.status === 'active' && s.questionIndex === 1, 3500);
@@ -185,10 +195,22 @@ async function run() {
     await emitAck(p1, 'game:answer', { code, answerIndex: 1, questionId: 'q2' });
     await emitAck(host, 'host:reveal', { code });
 
-    // Confirm Manual holds at results
+    // Confirm Manual holds at graph stage and syncs manual switch to scoreboard
     await new Promise((r) => setTimeout(r, 400));
     const heldState = (await emitAck(host, 'room:request_state', { code })).state;
     assert.equal(heldState.status, 'results', 'Manual progression must wait for host');
+    assert.equal(heldState.resultsStage, 'graph', 'Manual reveal starts on answer poll graph');
+
+    const manualSbPromise = waitForEvent(
+      smartboard,
+      'room:state',
+      (s) => s.status === 'results' && s.questionIndex === 1 && s.resultsStage === 'scoreboard',
+      2000
+    );
+    const stageRes = await emitAck(host, 'host:results_stage', { code, stage: 'scoreboard' });
+    assert.equal(stageRes.ok, true);
+    const manualSb = await manualSbPromise;
+    assert.equal(manualSb.resultsStage, 'scoreboard', 'Manual scoreboard toggle must sync to smartboard');
 
     // End quiz to test Sequential Top 3 Winner Reveal
     const endRes = await emitAck(host, 'host:end', { code });

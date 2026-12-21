@@ -504,20 +504,47 @@ function fireConfetti() {
   frame();
 }
 
-export function Podium({ players, mode, highlightId }: { players: Player[]; mode: ModeId; highlightId?: string }) {
+export function Podium({
+  players,
+  mode,
+  highlightId,
+  controlledStage,
+}: {
+  players: Player[];
+  mode: ModeId;
+  highlightId?: string;
+  controlledStage?: number;
+}) {
   const ranked = rankPlayers(players, mode);
-  const [stage, setStage] = useState(0);
+  const [autoStage, setAutoStage] = useState(0);
+  const prevControlled = useRef<number>(-1);
+  const isControlled = typeof controlledStage === "number";
+  const stage = isControlled ? controlledStage : autoStage;
+
   useEffect(() => {
+    if (isControlled) {
+      if (controlledStage !== prevControlled.current) {
+        const prev = prevControlled.current;
+        prevControlled.current = controlledStage;
+        if (controlledStage === 0 && prev < 0) sfx.drumroll();
+        else if (controlledStage === 1 || controlledStage === 2) sfx.whoosh();
+        else if (controlledStage >= 3) {
+          sfx.fanfare();
+          fireConfetti();
+        }
+      }
+      return;
+    }
     sfx.drumroll();
-    const t1 = window.setTimeout(() => setStage(1), 500);
-    const t2 = window.setTimeout(() => setStage(2), 1500);
+    const t1 = window.setTimeout(() => setAutoStage(1), 500);
+    const t2 = window.setTimeout(() => setAutoStage(2), 1500);
     const t3 = window.setTimeout(() => {
-      setStage(3);
+      setAutoStage(3);
       sfx.fanfare();
       fireConfetti();
     }, 2800);
     return () => [t1, t2, t3].forEach((t) => window.clearTimeout(t));
-  }, []);
+  }, [isControlled, controlledStage]);
 
   const slots = [
     { p: ranked[1], place: 2, h: "h-[58%]", show: stage >= 2, medal: "bg-k-silver", label: "2nd" },

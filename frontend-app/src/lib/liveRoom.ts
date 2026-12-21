@@ -99,20 +99,24 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
       }
     : null;
 
+  const report = snap.teacherReport as TeacherReport | undefined;
+  const reportByName = new Map((report?.students || []).map((s) => [s.nickname.toLowerCase(), s]));
   const rawPlayers = Array.isArray(snap.players) ? (snap.players as Record<string, unknown>[]) : [];
   const players: Player[] = rawPlayers.map((p, idx) => {
     const rank = Number(p.rank || idx + 1);
     const delta = Number(p.rankDelta || 0);
+    const name = String(p.nickname || p.name || "Player");
+    const rStud = reportByName.get(name.toLowerCase());
     return {
       id: String(p.id),
-      name: String(p.nickname || p.name || "Player"),
+      name,
       avatar: normalizeAvatarEmoji(String(p.avatar || "")),
       isBot: Boolean(p.isBot),
       team: p.teamId === "crimson" || p.teamId === "cobalt" ? (p.teamId as TeamId) : undefined,
       score: Number(p.score || 0),
       streak: Number(p.streak || 0),
       bestStreak: Number(p.bestStreak || 0),
-      correctCount: Number(p.correctCount || 0),
+      correctCount: Number(p.correctCount ?? rStud?.correct ?? 0),
       lives: Number(p.lives ?? 3),
       eliminated: Boolean(p.eliminated),
       answers: p.answered ? { [Number(snap.questionIndex || 0)]: { choice: 0, timeMs: 0, correct: Boolean(p.lastCorrect) } } : {},
@@ -167,6 +171,10 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
     smartBoardMode: snap.smartBoardMode !== false,
     displayMode: (snap.displayMode || "smartboard_only") as DisplayMode,
     progressionMode: (snap.progressionMode === "auto" ? "auto" : "manual") as ProgressionMode,
+    autoAdvanceDelayMs: Number(snap.autoAdvanceDelayMs || 10000),
+    autoAdvanceAt: typeof snap.autoAdvanceAt === "number" ? snap.autoAdvanceAt : null,
+    resultsStage: snap.resultsStage === "scoreboard" ? "scoreboard" : snap.resultsStage === "graph" ? "graph" : null,
+    resultsStageEndsAt: typeof snap.resultsStageEndsAt === "number" ? snap.resultsStageEndsAt : null,
     podiumStage: Number(snap.podiumStage || 0),
     podiumAuto: Boolean(snap.podiumAuto),
     paused: status === "paused",

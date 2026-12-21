@@ -81,7 +81,7 @@ export const createRoomSchema = z.object({
   smartBoardMode: z.boolean().optional().default(true),
   displayMode: z.enum(['smartboard_only', 'player_and_smartboard', 'smartboard_question_private_options']).optional().default('smartboard_only'),
   progressionMode: z.enum(['manual', 'auto']).optional().default('manual'),
-  autoAdvanceDelayMs: z.number().int().min(2000).max(30000).optional().default(5000),
+  autoAdvanceDelayMs: z.number().int().min(2000).max(30000).optional().default(10000),
   modeSettings: z.object({
     initialLives: z.number().int().min(1).max(5).optional().default(3),
     teamCount: z.number().int().min(2).max(4).optional().default(2),

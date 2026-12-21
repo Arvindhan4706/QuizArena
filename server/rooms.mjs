@@ -71,7 +71,7 @@ export class RoomManager {
     throw new Error('All 4-digit room PINs are currently active.');
   }
 
-  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions, smartBoardMode = true, displayMode = 'smartboard_only', progressionMode = 'manual', autoAdvanceDelayMs = 5000 }) {
+  createRoom({ quiz, mode, maxPlayers, hostName, hostAvatar, modeSettings, antiCheatMode, randomizeQuestions, randomizeOptions, smartBoardMode = true, displayMode = 'smartboard_only', progressionMode = 'manual', autoAdvanceDelayMs = 10000 }) {
     let code = this.generatePin();
     let attempts = 0;
     while (this.rooms.has(code) && attempts < 20) {
@@ -107,9 +107,11 @@ export class RoomManager {
       smartBoardMode: smartBoardMode !== false,
       displayMode: ['smartboard_only', 'player_and_smartboard', 'smartboard_question_private_options'].includes(displayMode) ? displayMode : 'smartboard_only',
       progressionMode: progressionMode === 'auto' ? 'auto' : 'manual',
-      autoAdvanceDelayMs: Math.max(2000, Math.min(30000, Number(autoAdvanceDelayMs) || 5000)),
+      autoAdvanceDelayMs: Math.max(2000, Math.min(30000, Number(autoAdvanceDelayMs) || 10000)),
       autoAdvanceAt: null,
       autoAdvanceTimer: null,
+      resultsStage: null,
+      resultsStageEndsAt: null,
       previousRanks: new Map(),
       podiumStage: 0,
       podiumAuto: false,
@@ -379,8 +381,10 @@ export class RoomManager {
       smartBoardMode: Boolean(room.smartBoardMode),
       displayMode: room.displayMode || 'smartboard_only',
       progressionMode: room.progressionMode || 'manual',
-      autoAdvanceDelayMs: room.autoAdvanceDelayMs || 5000,
+      autoAdvanceDelayMs: room.autoAdvanceDelayMs || 10000,
       autoAdvanceAt: room.autoAdvanceAt || null,
+      resultsStage: room.status === 'results' ? (room.resultsStage || 'graph') : null,
+      resultsStageEndsAt: room.status === 'results' ? (room.resultsStageEndsAt || null) : null,
       podiumStage: Number(room.podiumStage || 0),
       podiumAuto: Boolean(room.podiumAuto),
       revealedPodium,
@@ -454,22 +458,75 @@ export class RoomManager {
       clearTimeout(room.autoAdvanceTimer);
       room.autoAdvanceTimer = null;
     }
-    if (room) room.autoAdvanceAt = null;
+    if (room) {
+      room.autoAdvanceAt = null;
+      room.resultsStageEndsAt = null;
+    }
   }
 
   scheduleAutoAdvance(room) {
     this.clearAutoAdvance(room);
     if (!room || room.status !== 'results' || room.progressionMode !== 'auto') return;
-    const delay = Math.max(2000, Math.min(30000, Number(room.autoAdvanceDelayMs) || 5000));
-    room.autoAdvanceAt = Date.now() + delay;
-    room.autoAdvanceTimer = setTimeout(async () => {
+    const totalDelay = Math.max(2000, Math.min(30000, Number(room.autoAdvanceDelayMs) || 10000));
+
+    // If already on the Top 5 scoreboard stage, count down to the next question
+    if (room.resultsStage === 'scoreboard') {
+      const scoreboardMs = Math.max(1000, Math.ceil(totalDelay / 2));
+      const endsAt = Date.now() + scoreboardMs;
+      room.resultsStageEndsAt = endsAt;
+      room.autoAdvanceAt = endsAt;
+      room.autoAdvanceTimer = setTimeout(async () => {
+        room.autoAdvanceTimer = null;
+        room.autoAdvanceAt = null;
+        room.resultsStageEndsAt = null;
+        if (!this.rooms.has(room.code)) return;
+        if (room.status !== 'results' || room.progressionMode !== 'auto') return;
+        room.questionIndex += 1;
+        await this.startQuestion(room);
+      }, scoreboardMs);
+      return;
+    }
+
+    // Stage 1: Show answer distribution poll / graph, then transition to Top 5 scoreboard
+    const graphMs = Math.max(1000, Math.floor(totalDelay / 2));
+    const scoreboardMs = Math.max(1000, totalDelay - graphMs);
+    const now = Date.now();
+    room.resultsStage = 'graph';
+    room.resultsStageEndsAt = now + graphMs;
+    room.autoAdvanceAt = now + graphMs + scoreboardMs;
+    room.autoAdvanceTimer = setTimeout(() => {
       room.autoAdvanceTimer = null;
-      room.autoAdvanceAt = null;
       if (!this.rooms.has(room.code)) return;
       if (room.status !== 'results' || room.progressionMode !== 'auto') return;
-      room.questionIndex += 1;
-      await this.startQuestion(room);
-    }, delay);
+      const stageEndsAt = Date.now() + scoreboardMs;
+      room.resultsStage = 'scoreboard';
+      room.resultsStageEndsAt = stageEndsAt;
+      room.autoAdvanceAt = stageEndsAt;
+      this.broadcast(room);
+      // Stage 2: After Top 5 scoreboard, advance to the next question (or final podium)
+      room.autoAdvanceTimer = setTimeout(async () => {
+        room.autoAdvanceTimer = null;
+        room.autoAdvanceAt = null;
+        room.resultsStageEndsAt = null;
+        if (!this.rooms.has(room.code)) return;
+        if (room.status !== 'results' || room.progressionMode !== 'auto') return;
+        room.questionIndex += 1;
+        await this.startQuestion(room);
+      }, scoreboardMs);
+    }, graphMs);
+  }
+
+  setResultsStage(room, stage) {
+    if (!room || room.status !== 'results') return false;
+    const nextStage = stage === 'scoreboard' ? 'scoreboard' : 'graph';
+    room.resultsStage = nextStage;
+    if (room.progressionMode === 'auto') {
+      this.scheduleAutoAdvance(room);
+    } else {
+      this.clearAutoAdvance(room);
+    }
+    this.broadcast(room);
+    return true;
   }
 
   clearPodiumTimer(room) {
@@ -517,6 +574,8 @@ export class RoomManager {
     room.status = 'completed';
     room.currentQuestionStartedAt = null;
     room.deadlineAt = null;
+    room.resultsStage = null;
+    room.resultsStageEndsAt = null;
     room.podiumStage = 0;
     room.podiumAuto = false;
     await this.persistCompletedGame(room);
@@ -535,6 +594,8 @@ export class RoomManager {
     room.previousRanks = new Map(sortedBefore.map((p, idx) => [p.id, idx + 1]));
 
     room.status = 'active';
+    room.resultsStage = null;
+    room.resultsStageEndsAt = null;
     room.answers = {};
     room.hintsUsed = {};
     room.seenNonces = new Set();
@@ -561,6 +622,8 @@ export class RoomManager {
 
     room.status = 'results';
     room.lockedAt = Date.now();
+    room.resultsStage = 'graph';
+    room.resultsStageEndsAt = null;
 
     if (room.engine && typeof room.engine.onQuestionLock === 'function') {
       room.engine.onQuestionLock();
@@ -808,6 +871,8 @@ export class RoomManager {
     room.questionIndex = 0;
     room.currentQuestionStartedAt = null;
     room.deadlineAt = null;
+    room.resultsStage = null;
+    room.resultsStageEndsAt = null;
     room.answers = {};
     room.hintsUsed = {};
     room.podiumStage = 0;

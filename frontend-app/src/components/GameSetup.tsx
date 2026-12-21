@@ -209,7 +209,7 @@ export function SettingsPanel({
               className="mt-2 h-11 w-full rounded-md border-2 border-black/10 bg-white px-3 text-sm font-bold focus:border-k-purple focus:outline-none"
             >
               <option value="manual">Manual (host clicks Next Question)</option>
-              <option value="auto">Automatic (advances after timer)</option>
+              <option value="auto">Automatic (poll → Top 5 → next question)</option>
             </select>
           </div>
         </>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Copy,
@@ -21,9 +21,9 @@ import {
 import { cn } from "@/utils/cn";
 import { Avatar, Button, Logo, MediaView, Modal, Shape, ShapesBackground, toast } from "@/components/ui";
 import { SoundToggle } from "@/components/Layout";
-import type { GameState, Player } from "@/lib/types";
+import type { GameState, ModeId, Player, QuestionType } from "@/lib/types";
 import type { GameActions } from "@/lib/useGame";
-import { activePlayers, answeredCount, canUsePowerUps, getClues, rankPlayers, teamScore } from "@/lib/engine";
+import { answeredCount, canUsePowerUps, getClues, rankPlayers, teamScore } from "@/lib/engine";
 import { fmt, MODE_META, ordinal, TEAM_META } from "@/lib/meta";
 import { music, sfx } from "@/lib/sound";
 import {
@@ -175,10 +175,56 @@ export function GameScreen({ state, actions, role, localId, onExit, onPlayAgain 
 
 /* ---------------- lobby ---------------- */
 
-function Lobby({ state, actions, role, localId }: { state: GameState; actions: GameActions; role: "host" | "solo"; localId?: string }) {
-  const joinUrl = `${window.location.origin}${window.location.pathname}#/join?pin=${state.pin}`;
-  const displayUrl = `${window.location.host || "andzee"}/#/join`;
-  const m = MODE_META[state.mode];
+export function GameLobby({
+  pin,
+  joinUrl,
+  displayUrl,
+  quizTitle,
+  mode,
+  questionCount,
+  maxPlayers,
+  lives,
+  antiCheat,
+  players,
+  locked,
+  role,
+  localId,
+  showJoinCard,
+  showBotButton = true,
+  showStartButton = true,
+  onToggleLock,
+  onAddBot,
+  onStart,
+  onKick,
+  onOpenPlayerTab,
+  tipText,
+  statusStrip,
+}: {
+  pin: string;
+  joinUrl: string;
+  displayUrl: string;
+  quizTitle: string;
+  mode: ModeId;
+  questionCount: number;
+  maxPlayers: number;
+  lives: number;
+  antiCheat: string;
+  players: Player[];
+  locked: boolean;
+  role: "host" | "solo";
+  localId?: string;
+  showJoinCard: boolean;
+  showBotButton?: boolean;
+  showStartButton?: boolean;
+  onToggleLock?: () => void;
+  onAddBot?: () => void;
+  onStart?: () => void;
+  onKick?: (id: string) => void;
+  onOpenPlayerTab?: () => void;
+  tipText?: string;
+  statusStrip?: ReactNode;
+}) {
+  const m = MODE_META[mode];
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(joinUrl);
@@ -190,7 +236,7 @@ function Lobby({ state, actions, role, localId }: { state: GameState; actions: G
 
   return (
     <div className="flex flex-1 flex-col px-3 pb-6 sm:px-6">
-      {role === "host" ? (
+      {showJoinCard ? (
         <div className="mx-auto flex w-full max-w-4xl animate-slide-down flex-col overflow-hidden rounded-lg bg-white text-k-ink shadow-2xl sm:flex-row">
           <div className="flex-1 border-b border-black/10 p-4 sm:border-b-0 sm:border-r sm:p-5">
             <div className="text-sm font-bold text-k-ink/60">Join at</div>
@@ -199,89 +245,97 @@ function Lobby({ state, actions, role, localId }: { state: GameState; actions: G
               <Button size="sm" variant="lilac" onClick={copy}>
                 <Copy className="h-4 w-4" /> Copy link
               </Button>
-              <Button size="sm" variant="lilac" onClick={() => window.open(joinUrl, "_blank")}>
-                <ExternalLink className="h-4 w-4" /> Open player tab
-              </Button>
+              {onOpenPlayerTab && (
+                <Button size="sm" variant="lilac" onClick={onOpenPlayerTab}>
+                  <ExternalLink className="h-4 w-4" /> Open player tab
+                </Button>
+              )}
             </div>
           </div>
           <div className="flex flex-col justify-center p-4 text-center sm:min-w-[300px] sm:p-5 sm:text-left">
             <div className="text-sm font-bold text-k-ink/60">Game PIN:</div>
             <div className="font-black leading-none tracking-[0.06em] text-k-ink" style={{ fontSize: "clamp(2.8rem, 7vw, 4.75rem)" }}>
-              {state.pin}
+              {pin}
             </div>
           </div>
         </div>
       ) : (
         <div className="mx-auto w-full max-w-2xl animate-slide-down rounded-lg bg-white px-5 py-4 text-center text-k-ink shadow-2xl">
           <div className="text-sm font-bold text-k-ink/60">Solo practice arena</div>
-          <div className="text-xl font-black sm:text-2xl">{state.quizTitle}</div>
+          <div className="text-xl font-black sm:text-2xl">{quizTitle}</div>
         </div>
       )}
 
       <div className="mt-6 flex flex-col items-center text-center">
         <Logo light className="text-5xl sm:text-7xl" />
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <ModeBadge mode={state.mode} />
-          <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">{state.questions.length} questions</span>
-          {state.mode === "survival" && (
+          <ModeBadge mode={mode} />
+          <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">{questionCount} questions</span>
+          {mode === "survival" && (
             <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">
-              <Heart className="h-3.5 w-3.5 fill-k-red text-k-red" /> {state.settings.lives} lives
+              <Heart className="h-3.5 w-3.5 fill-k-red text-k-red" /> {lives} lives
             </span>
           )}
           <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold capitalize">
-            <Shield className="h-3.5 w-3.5" /> {state.settings.antiCheat}
+            <Shield className="h-3.5 w-3.5" /> {antiCheat}
           </span>
         </div>
         <p className="mt-2 max-w-lg text-sm font-semibold text-white/75">{m.desc}</p>
+        {statusStrip && <div className="mt-3 flex flex-wrap items-center justify-center gap-2">{statusStrip}</div>}
       </div>
 
       <div className="mx-auto mt-6 flex w-full max-w-5xl items-center justify-between gap-3">
         <div className="flex items-center gap-2 rounded-md bg-black/30 px-4 py-2 text-xl font-black sm:text-2xl">
-          <Users className="h-6 w-6" /> {state.players.length}
+          <Users className="h-6 w-6" /> {players.length}
         </div>
         <div className="flex items-center gap-2">
-          {role === "host" && (
+          {role === "host" && onToggleLock && (
             <button
               type="button"
-              onClick={actions.toggleLock}
+              onClick={onToggleLock}
               className={cn(
                 "inline-flex h-11 w-11 items-center justify-center rounded-md transition-colors",
-                state.locked ? "bg-white text-k-purple" : "bg-black/30 text-white hover:bg-black/40"
+                locked ? "bg-white text-k-purple" : "bg-black/30 text-white hover:bg-black/40"
               )}
-              title={state.locked ? "Unlock room" : "Lock room"}
-              aria-label={state.locked ? "Unlock room" : "Lock room"}
+              title={locked ? "Unlock room" : "Lock room"}
+              aria-label={locked ? "Unlock room" : "Lock room"}
             >
-              {state.locked ? <Lock className="h-5 w-5" /> : <LockOpen className="h-5 w-5" />}
+              {locked ? <Lock className="h-5 w-5" /> : <LockOpen className="h-5 w-5" />}
             </button>
           )}
-          <Button variant="glass" onClick={actions.addBot} disabled={state.players.length >= state.settings.maxPlayers}>
-            <Plus className="h-4 w-4" /> Bot
-          </Button>
-          <Button variant="white" size="lg" onClick={actions.start} disabled={state.players.length === 0} className="px-8 text-k-ink">
-            Start
-          </Button>
+          {showBotButton && onAddBot && (
+            <Button variant="glass" onClick={onAddBot} disabled={players.length >= maxPlayers}>
+              <Plus className="h-4 w-4" /> Bot
+            </Button>
+          )}
+          {showStartButton && onStart && (
+            <Button variant="white" size="lg" onClick={onStart} disabled={players.length === 0} className="px-8 text-k-ink">
+              Start
+            </Button>
+          )}
         </div>
       </div>
 
       <div className="mx-auto mt-6 w-full max-w-5xl flex-1">
-        {state.players.length === 0 ? (
+        {players.length === 0 ? (
           <div className="mx-auto mt-6 w-fit animate-bob rounded-md bg-black/30 px-6 py-4 text-lg font-extrabold sm:text-xl">
             Waiting for players…
           </div>
         ) : (
           <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
-            {state.players.map((p) => {
+            {players.map((p) => {
               const mine = p.id === localId;
+              const removable = !mine && Boolean(onKick);
               return (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => !mine && actions.kick(p.id)}
-                  disabled={mine}
-                  title={mine ? "That's you!" : "Click to remove"}
+                  onClick={() => removable && onKick?.(p.id)}
+                  disabled={!removable}
+                  title={mine ? "That's you!" : removable ? "Click to remove" : p.name}
                   className={cn(
                     "inline-flex animate-pop-in items-center gap-2 rounded-md px-4 py-2 text-base font-extrabold text-white sm:text-lg",
-                    mine ? "bg-white text-k-purple" : "bg-black/30 hover:line-through"
+                    mine ? "bg-white text-k-purple" : cn("bg-black/30", removable && "hover:line-through")
                   )}
                 >
                   <span className="text-xl leading-none">{p.avatar}</span> {p.name}
@@ -290,16 +344,44 @@ function Lobby({ state, actions, role, localId }: { state: GameState; actions: G
             })}
           </div>
         )}
-        {state.mode === "team" && state.players.length > 0 && (
+        {mode === "team" && players.length > 0 && (
           <p className="mt-5 text-center text-sm font-bold text-white/70">Crimson vs Cobalt squads are auto-balanced when the game starts.</p>
         )}
         {role === "host" && (
           <p className="mt-6 text-center text-xs font-semibold text-white/55">
-            Tip: open the player tab (or share the link) to join from another browser tab. Click a name to remove it.
+            {tipText || "Tip: open the player tab (or share the link) to join from another browser tab. Click a name to remove it."}
           </p>
         )}
       </div>
     </div>
+  );
+}
+
+function Lobby({ state, actions, role, localId }: { state: GameState; actions: GameActions; role: "host" | "solo"; localId?: string }) {
+  const joinUrl = `${window.location.origin}${window.location.pathname}#/join?pin=${state.pin}`;
+  const displayUrl = `${window.location.host || "andzee"}/#/join`;
+  return (
+    <GameLobby
+      pin={state.pin}
+      joinUrl={joinUrl}
+      displayUrl={displayUrl}
+      quizTitle={state.quizTitle}
+      mode={state.mode}
+      questionCount={state.questions.length}
+      maxPlayers={state.settings.maxPlayers}
+      lives={state.settings.lives}
+      antiCheat={state.settings.antiCheat}
+      players={state.players}
+      locked={state.locked}
+      role={role}
+      localId={localId}
+      showJoinCard={role === "host"}
+      onToggleLock={actions.toggleLock}
+      onAddBot={actions.addBot}
+      onStart={actions.start}
+      onKick={actions.kick}
+      onOpenPlayerTab={() => window.open(joinUrl, "_blank")}
+    />
   );
 }
 
@@ -366,39 +448,97 @@ function QuestionPreview({ state }: { state: GameState }) {
 
 /* ---------------- live question ---------------- */
 
-function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameActions; me?: Player }) {
-  const q = state.questions[state.qIndex];
-  const reveal = state.phase === "reveal";
-  const myAnswer = me?.answers[state.qIndex];
-  const canAnswer = !!me && !reveal && !myAnswer && !me.eliminated;
-  const count = answeredCount(state);
+export function GameLiveQuestion({
+  qText,
+  qType,
+  options,
+  correct,
+  media,
+  optionCounts,
+  qIndex,
+  reveal,
+  paused = false,
+  phaseEndsAt,
+  players,
+  mode,
+  maxLives,
+  teamStreak,
+  fastestId,
+  answered,
+  me,
+  onAnswer,
+  autoBanner,
+  customCenter,
+  extraAboveTiles,
+  showAnswerTiles = true,
+}: {
+  qText: string;
+  qType: QuestionType;
+  options: string[];
+  correct: number[] | null;
+  media?: string;
+  optionCounts?: number[];
+  qIndex: number;
+  reveal: boolean;
+  paused?: boolean;
+  phaseEndsAt: number | null;
+  players: Player[];
+  mode: ModeId;
+  maxLives: number;
+  teamStreak: Record<"crimson" | "cobalt", number>;
+  fastestId: string | null;
+  answered: number;
+  me?: Player;
+  onAnswer?: (playerId: string, choice: number) => void;
+  autoBanner?: ReactNode;
+  customCenter?: ReactNode;
+  extraAboveTiles?: ReactNode;
+  showAnswerTiles?: boolean;
+}) {
+  const myAnswer = me?.answers[qIndex];
+  const canAnswer = !!me && !!onAnswer && !reveal && !myAnswer && !me.eliminated;
   const [showFeedback, setShowFeedback] = useState(false);
 
   useEffect(() => {
     if (!reveal || !me) return;
-    if (me.eliminated && me.eliminatedAt !== state.qIndex) return;
+    if (me.eliminated && me.eliminatedAt !== qIndex) return;
     setShowFeedback(true);
     const t = window.setTimeout(() => setShowFeedback(false), 2600);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reveal, state.qIndex]);
+  }, [reveal, qIndex]);
 
-  const fastest = state.fastestId ? state.players.find((p) => p.id === state.fastestId) : undefined;
-  const newlyOut = reveal ? state.players.filter((p) => p.eliminated && p.eliminatedAt === state.qIndex) : [];
+  const fastest = fastestId ? players.find((p) => p.id === fastestId) : undefined;
+  const newlyOut = reveal ? players.filter((p) => p.eliminated && p.eliminatedAt === qIndex) : [];
+  const aliveCount = players.filter((p) => !p.eliminated).length;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 sm:gap-3 sm:px-5 sm:pb-4">
-      <div className="rounded-md bg-white px-4 py-3 text-center text-lg font-black text-k-ink shadow-lg sm:py-5 sm:text-3xl">{q.text}</div>
+      <div className="rounded-md bg-white px-4 py-3 text-center text-lg font-black text-k-ink shadow-lg sm:py-5 sm:text-3xl">
+        {paused && (
+          <span className="mr-2 inline-block rounded-full bg-k-gold px-2.5 py-0.5 align-middle text-xs font-black text-k-ink">PAUSED</span>
+        )}
+        {qText}
+      </div>
 
       <div className="relative flex min-h-[140px] flex-1 items-center gap-2 sm:min-h-[200px] sm:gap-4">
-        <div className="flex w-16 shrink-0 justify-center sm:w-28">{!reveal && <TimerCircle endsAt={state.phaseEndsAt} sound />}</div>
+        <div className="flex w-16 shrink-0 justify-center sm:w-28">{!reveal && phaseEndsAt && <TimerCircle endsAt={phaseEndsAt} sound />}</div>
         <div className="flex h-full min-h-[140px] flex-1 items-center justify-center py-2 sm:min-h-[200px]">
-          {reveal ? (
+          {customCenter ? (
+            customCenter
+          ) : reveal && options.length > 0 && (qType === "quiz" || qType === "truefalse" || qType === "poll") ? (
             <div className="h-[170px] w-full pt-8 sm:h-[250px] lg:h-[290px]">
-              <ResultsChart type={q.type} options={q.options} correct={q.correct} players={state.players} qIndex={state.qIndex} />
+              <ResultsChart
+                type={qType === "truefalse" ? "truefalse" : "quiz"}
+                options={options}
+                correct={qType === "poll" ? null : correct}
+                players={players}
+                qIndex={qIndex}
+                countsOverride={optionCounts}
+              />
             </div>
-          ) : q.media ? (
-            <MediaView media={q.media} className="max-h-[260px]" />
+          ) : media ? (
+            <MediaView media={media} className="max-h-[260px]" />
           ) : (
             <Logo light className="text-6xl opacity-30 sm:text-8xl" />
           )}
@@ -406,19 +546,21 @@ function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameA
         <div className="flex w-16 shrink-0 flex-col items-center sm:w-28">
           {!reveal && (
             <>
-              <span className="text-3xl font-black sm:text-5xl">{count}</span>
+              <span className="text-3xl font-black sm:text-5xl">{answered}</span>
               <span className="text-xs font-extrabold sm:text-sm">Answers</span>
             </>
           )}
         </div>
       </div>
 
+      {autoBanner}
+
       {/* mode strips */}
-      {state.mode === "team" && <TeamBar players={state.players} streak={state.teamStreak} className="mx-auto max-w-3xl" />}
-      {state.mode === "survival" && (
+      {mode === "team" && <TeamBar players={players} streak={teamStreak} className="mx-auto max-w-3xl" />}
+      {mode === "survival" && (
         <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-extrabold">
           <span className="rounded-full bg-black/30 px-3 py-1">
-            {activePlayers(state).length} of {state.players.length} still standing
+            {aliveCount} of {players.length} still standing
           </span>
           {newlyOut.length > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-k-wrong px-3 py-1">
@@ -432,14 +574,14 @@ function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameA
           )}
         </div>
       )}
-      {state.mode === "speed" && reveal && fastest && (
+      {mode === "speed" && reveal && fastest && (
         <div className="flex justify-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-k-gold px-4 py-1 text-sm font-black text-k-ink">
             <Zap className="h-4 w-4" /> Fastest finger: {fastest.avatar} {fastest.name}
           </span>
         </div>
       )}
-      {state.mode === "mystery" && me && <ClueList clues={me.revealedClues} className="mx-auto w-full max-w-3xl" />}
+      {mode === "mystery" && me && <ClueList clues={me.revealedClues} className="mx-auto w-full max-w-3xl" />}
       {me?.eliminated && !reveal && (
         <div className="mx-auto rounded-md bg-black/40 px-4 py-2 text-sm font-extrabold">
           <Skull className="mr-1 inline h-4 w-4" /> You're out. Spectating the rest of the game…
@@ -449,27 +591,31 @@ function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameA
         <div className="mx-auto animate-slide-down rounded-md bg-black/40 px-4 py-2 text-sm font-extrabold">Answer locked in! Waiting for others…</div>
       )}
 
-      <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
-        {q.options.map((opt, i) => {
-          let st: TileState = "idle";
-          if (reveal) st = q.correct.includes(i) ? "correct" : "wrong";
-          else if (me?.fiftyRemoved.includes(i)) st = "removed";
-          else if (myAnswer) st = myAnswer.choice === i ? "selected" : "dimmed";
-          else if (me?.eliminated) st = "dimmed";
-          return (
-            <AnswerTile
-              key={i}
-              index={i}
-              type={q.type}
-              text={opt}
-              state={st}
-              kbd={me ? i + 1 : undefined}
-              onClick={canAnswer ? () => actions.answer(me!.id, i) : undefined}
-              className={cn("min-h-[64px] sm:min-h-[92px]", q.options.length <= 2 && "min-h-[96px] sm:min-h-[140px]")}
-            />
-          );
-        })}
-      </div>
+      {extraAboveTiles}
+
+      {showAnswerTiles && (
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
+          {options.map((opt, i) => {
+            let st: TileState = "idle";
+            if (reveal && qType !== "poll") st = (correct || []).includes(i) ? "correct" : "wrong";
+            else if (me?.fiftyRemoved.includes(i)) st = "removed";
+            else if (myAnswer) st = myAnswer.choice === i ? "selected" : "dimmed";
+            else if (me?.eliminated) st = "dimmed";
+            return (
+              <AnswerTile
+                key={i}
+                index={i}
+                type={qType === "truefalse" ? "truefalse" : "quiz"}
+                text={opt}
+                state={st}
+                kbd={me ? i + 1 : undefined}
+                onClick={canAnswer ? () => onAnswer!(me!.id, i) : undefined}
+                className={cn("min-h-[64px] sm:min-h-[92px]", options.length <= 2 && "min-h-[96px] sm:min-h-[140px]")}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {showFeedback && me && (
         <div
@@ -479,9 +625,9 @@ function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameA
           <FeedbackCard
             player={me}
             answered={!!myAnswer}
-            mode={state.mode}
-            maxLives={state.settings.lives}
-            message={rankMessage(state.players, state.mode, me.id)}
+            mode={mode}
+            maxLives={maxLives}
+            message={rankMessage(players, mode, me.id)}
           />
         </div>
       )}
@@ -489,15 +635,59 @@ function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameA
   );
 }
 
+function LiveQuestion({ state, actions, me }: { state: GameState; actions: GameActions; me?: Player }) {
+  const q = state.questions[state.qIndex];
+  return (
+    <GameLiveQuestion
+      qText={q.text}
+      qType={q.type}
+      options={q.options}
+      correct={q.correct}
+      media={q.media}
+      qIndex={state.qIndex}
+      reveal={state.phase === "reveal"}
+      phaseEndsAt={state.phaseEndsAt}
+      players={state.players}
+      mode={state.mode}
+      maxLives={state.settings.lives}
+      teamStreak={state.teamStreak}
+      fastestId={state.fastestId}
+      answered={answeredCount(state)}
+      me={me}
+      onAnswer={actions.answer}
+    />
+  );
+}
+
 /* ---------------- scoreboard ---------------- */
 
-function ScoreboardView({ state, localId }: { state: GameState; localId?: string }) {
-  const crimson = teamScore(state, "crimson");
-  const cobalt = teamScore(state, "cobalt");
+export function GameScoreboard({
+  players,
+  mode,
+  maxLives,
+  teamStreak,
+  teamBonus,
+  localId,
+  autoBanner,
+  footer,
+}: {
+  players: Player[];
+  mode: ModeId;
+  maxLives: number;
+  teamStreak: Record<"crimson" | "cobalt", number>;
+  teamBonus: Record<"crimson" | "cobalt", number>;
+  localId?: string;
+  autoBanner?: ReactNode;
+  footer?: ReactNode;
+}) {
+  const crimson = teamScore({ players }, "crimson");
+  const cobalt = teamScore({ players }, "cobalt");
+  const aliveCount = players.filter((p) => !p.eliminated).length;
   return (
     <div className="flex flex-1 flex-col items-center gap-5 px-3 py-4 sm:px-6 sm:py-6">
       <div className="animate-zoom-in rounded-md bg-white px-8 py-3 text-2xl font-black text-k-ink shadow-xl sm:text-4xl">Scoreboard</div>
-      {state.mode === "team" && (
+      {autoBanner}
+      {mode === "team" && (
         <div className="grid w-full max-w-3xl grid-cols-2 gap-3">
           {(["crimson", "cobalt"] as const).map((t) => {
             const score = t === "crimson" ? crimson : cobalt;
@@ -508,47 +698,86 @@ function ScoreboardView({ state, localId }: { state: GameState; localId?: string
                   {TEAM_META[t].name} {leading && "· leading"}
                 </div>
                 <div className="text-3xl font-black tabular-nums sm:text-4xl">{fmt(score)}</div>
-                <div className="text-xs font-bold opacity-80">Team streak {state.teamStreak[t]} · bonus +{state.teamBonus[t]}</div>
+                <div className="text-xs font-bold opacity-80">Team streak {teamStreak[t]} · bonus +{teamBonus[t]}</div>
               </div>
             );
           })}
         </div>
       )}
-      {state.mode === "survival" && (
+      {mode === "survival" && (
         <div className="rounded-full bg-black/30 px-4 py-1.5 text-sm font-extrabold">
-          {activePlayers(state).length} of {state.players.length} players still standing
+          {aliveCount} of {players.length} players still standing
         </div>
       )}
-      <ScoreboardList players={state.players} mode={state.mode} maxLives={state.settings.lives} highlightId={localId} />
+      <ScoreboardList players={players} mode={mode} maxLives={maxLives} highlightId={localId} />
+      {footer}
     </div>
+  );
+}
+
+function ScoreboardView({ state, localId }: { state: GameState; localId?: string }) {
+  return (
+    <GameScoreboard
+      players={state.players}
+      mode={state.mode}
+      maxLives={state.settings.lives}
+      teamStreak={state.teamStreak}
+      teamBonus={state.teamBonus}
+      localId={localId}
+    />
   );
 }
 
 /* ---------------- podium ---------------- */
 
-function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?: Player; onExit: () => void; onPlayAgain: () => void }) {
+export function GamePodium({
+  quizTitle,
+  mode,
+  players,
+  played,
+  endedEarly = false,
+  maxLives,
+  me,
+  controlledStage,
+  onExit,
+  onPlayAgain,
+  playAgainLabel = "Play again",
+  extraActions,
+}: {
+  quizTitle: string;
+  mode: ModeId;
+  players: Player[];
+  played: number;
+  endedEarly?: boolean;
+  maxLives: number;
+  me?: Player;
+  controlledStage?: number;
+  onExit: () => void;
+  onPlayAgain: () => void;
+  playAgainLabel?: string;
+  extraActions?: ReactNode;
+}) {
   const [showAll, setShowAll] = useState(false);
-  const ranked = useMemo(() => rankPlayers(state.players, state.mode), [state.players, state.mode]);
+  const ranked = useMemo(() => rankPlayers(players, mode), [players, mode]);
   const myRank = me ? ranked.findIndex((p) => p.id === me.id) + 1 : 0;
-  const crimson = teamScore(state, "crimson");
-  const cobalt = teamScore(state, "cobalt");
+  const crimson = teamScore({ players }, "crimson");
+  const cobalt = teamScore({ players }, "cobalt");
   const winner = crimson === cobalt ? null : crimson > cobalt ? "crimson" : "cobalt";
-  const played = state.qIndex + 1;
 
   return (
     <div className="flex flex-1 flex-col items-center px-3 pt-2 sm:px-6">
       <div className="text-center">
         <div className="text-sm font-extrabold uppercase tracking-widest text-white/60">Podium</div>
-        <h2 className="text-2xl font-black sm:text-4xl">{state.quizTitle}</h2>
-        {state.mode === "survival" && state.endedEarly && <p className="mt-1 font-bold text-white/80">Last player standing! The arena ended early.</p>}
+        <h2 className="text-2xl font-black sm:text-4xl">{quizTitle}</h2>
+        {mode === "survival" && endedEarly && <p className="mt-1 font-bold text-white/80">Last player standing! The arena ended early.</p>}
       </div>
-      {state.mode === "team" && (
+      {mode === "team" && (
         <div
           className={cn(
             "mt-3 animate-zoom-in rounded-md px-6 py-2 text-center text-xl font-black shadow-lg sm:text-2xl",
             winner ? TEAM_META[winner].bg : "bg-black/30"
           )}
-          style={{ animationDelay: "3s" }}
+          style={controlledStage === undefined ? { animationDelay: "3s" } : undefined}
         >
           {winner ? `Team ${TEAM_META[winner].name} wins!` : "It's a tie!"}{" "}
           <span className="text-base font-bold opacity-90">
@@ -557,10 +786,13 @@ function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?:
         </div>
       )}
       <div className="mt-4 h-[46vh] min-h-[300px] w-full max-w-3xl">
-        <Podium players={state.players} mode={state.mode} highlightId={me?.id} />
+        <Podium players={players} mode={mode} highlightId={me?.id} controlledStage={controlledStage} />
       </div>
       {me && (
-        <div className="mt-4 w-full max-w-xl animate-fade-up rounded-md bg-white p-4 text-center text-k-ink shadow-xl" style={{ animationDelay: "3.2s" }}>
+        <div
+          className="mt-4 w-full max-w-xl animate-fade-up rounded-md bg-white p-4 text-center text-k-ink shadow-xl"
+          style={controlledStage === undefined ? { animationDelay: "3.2s" } : undefined}
+        >
           <div className="text-lg font-black sm:text-xl">
             {myRank === 1 ? "🏆 You won!" : myRank <= 3 ? `🎉 You made the podium in ${ordinal(myRank)}!` : `You finished ${ordinal(myRank)} of ${ranked.length}`}
           </div>
@@ -570,8 +802,9 @@ function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?:
         </div>
       )}
       <div className="flex flex-wrap justify-center gap-2 py-5 sm:gap-3">
+        {extraActions}
         <Button variant="white" onClick={onPlayAgain} className="text-k-ink">
-          <RotateCcw className="h-4 w-4" /> Play again
+          <RotateCcw className="h-4 w-4" /> {playAgainLabel}
         </Button>
         <Button variant="glass" onClick={() => setShowAll(true)}>
           <Trophy className="h-4 w-4" /> Full results
@@ -591,7 +824,7 @@ function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?:
                 <th className="px-2 py-2 text-right">Score</th>
                 <th className="px-2 py-2 text-right">Correct</th>
                 <th className="hidden px-2 py-2 text-right sm:table-cell">Best streak</th>
-                {state.mode === "survival" && <th className="px-2 py-2 text-right">Lives</th>}
+                {mode === "survival" && <th className="px-2 py-2 text-right">Lives</th>}
               </tr>
             </thead>
             <tbody>
@@ -611,9 +844,9 @@ function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?:
                     {p.correctCount}/{played} <span className="text-k-ink/40">({Math.round((p.correctCount / Math.max(1, played)) * 100)}%)</span>
                   </td>
                   <td className="hidden px-2 py-2.5 text-right sm:table-cell">{p.bestStreak}</td>
-                  {state.mode === "survival" && (
+                  {mode === "survival" && (
                     <td className="px-2 py-2.5 text-right">
-                      <Lives lives={p.lives} max={state.settings.lives} eliminated={p.eliminated} className="justify-end" />
+                      <Lives lives={p.lives} max={maxLives} eliminated={p.eliminated} className="justify-end" />
                     </td>
                   )}
                 </tr>
@@ -623,6 +856,22 @@ function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?:
         </div>
       </Modal>
     </div>
+  );
+}
+
+function PodiumView({ state, me, onExit, onPlayAgain }: { state: GameState; me?: Player; onExit: () => void; onPlayAgain: () => void }) {
+  return (
+    <GamePodium
+      quizTitle={state.quizTitle}
+      mode={state.mode}
+      players={state.players}
+      played={state.qIndex + 1}
+      endedEarly={state.endedEarly}
+      maxLives={state.settings.lives}
+      me={me}
+      onExit={onExit}
+      onPlayAgain={onPlayAgain}
+    />
   );
 }
 

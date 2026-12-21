@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import {
   ArrowRight,
-  Copy,
   Download,
   Flag,
   Home,
@@ -15,12 +14,12 @@ import {
   Play,
   ShieldAlert,
   SkipForward,
-  Users,
+  SlidersHorizontal,
   Volume2,
   X,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { Avatar, Button, Logo, MediaView, Modal, ShapesBackground, Spinner, toast } from "@/components/ui";
+import { Button, Logo, MediaView, Modal, ShapesBackground, Spinner, toast, useNow } from "@/components/ui";
 import { SoundToggle } from "@/components/Layout";
 import {
   downloadTeacherReportCsv,
@@ -36,13 +35,19 @@ import { navigate } from "@/lib/router";
 import { music, sfx } from "@/lib/sound";
 import { fmt, ordinal } from "@/lib/meta";
 import type { CheatAlert, DisplayMode, PublicGameState } from "@/lib/types";
-import { AnswerTile, ModeBadge, ResultsChart, ScoreboardList, TeamBar, TeamChip, TimerCircle } from "@/game/parts";
-import { TEAM_META } from "@/lib/meta";
+import { GameLiveQuestion, GameLobby, GamePodium, GameScoreboard } from "@/game/GameScreen";
+import { AnswerTile, ModeBadge, Podium, TeamChip, TimerCircle } from "@/game/parts";
 
 interface Props {
   code: string;
   roleParam?: string | null;
 }
+
+const DISPLAY_LABEL: Record<DisplayMode, string> = {
+  smartboard_only: "Smartboard Q",
+  player_and_smartboard: "Player + Board",
+  smartboard_question_private_options: "Private Opts",
+};
 
 export default function LiveRoom({ code, roleParam }: Props) {
   const hostCreds = useMemo(() => loadHostCreds(code), [code]);
@@ -56,6 +61,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
   const [error, setError] = useState("");
   const [alerts, setAlerts] = useState<CheatAlert[]>([]);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [bigFont, setBigFont] = useState(false);
   const [picked, setPicked] = useState<{ q: number; choice: number; submitted: boolean } | null>(null);
@@ -66,6 +72,20 @@ export default function LiveRoom({ code, roleParam }: Props) {
   const lastRevealKey = useRef("");
   const lastQKey = useRef("");
   const lastPodiumStage = useRef(-1);
+
+  const isLastQuestion = (state?.qIndex ?? 0) + 1 >= (state?.totalQuestions ?? 1);
+  const autoTick = useNow(
+    state?.phase === "reveal" && state?.progressionMode === "auto" && Boolean(state?.resultsStageEndsAt),
+    250
+  );
+  const autoStageSeconds = state?.resultsStageEndsAt ? Math.max(0, Math.ceil((state.resultsStageEndsAt - autoTick) / 1000)) : 0;
+
+  const setResultsStage = (stage: "graph" | "scoreboard") => {
+    setShowScoreboard(stage === "scoreboard");
+    if (isHost) {
+      void emitAck("host:results_stage", { code, stage });
+    }
+  };
 
   const myPlayerId = playerCreds?.participantId || "";
   const me = !isHost && !isSmartboard ? state?.players.find((p) => p.id === myPlayerId) : undefined;
@@ -84,7 +104,6 @@ export default function LiveRoom({ code, roleParam }: Props) {
       setRawSnap(snap);
       setState((prev) => {
         const next = mapServerSnapshot(snap, null);
-        // keep personal question options if same question index
         if (prev && prev.qIndex === next.qIndex && next.question && next.question.options.length === 0 && prev.question?.options.length) {
           next.question.options = prev.question.options;
         }
@@ -135,7 +154,6 @@ export default function LiveRoom({ code, roleParam }: Props) {
         })
       : () => {};
 
-    // Authenticate into room
     (async () => {
       if (isHost) {
         if (!hostCreds) {
@@ -179,7 +197,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, isHost, isSmartboard]);
 
-  // Reset per-question inputs & trigger sounds
+  // Reset per-question inputs, sync server resultsStage & trigger sounds
   useEffect(() => {
     if (!state) return;
     if (state.phase === "lobby") music.start();
@@ -188,6 +206,8 @@ export default function LiveRoom({ code, roleParam }: Props) {
     const qKey = `${state.phase}:${state.qIndex}`;
     if (state.phase !== "reveal") {
       setShowScoreboard(false);
+    } else if (state.resultsStage === "graph" || state.resultsStage === "scoreboard") {
+      setShowScoreboard(state.resultsStage === "scoreboard");
     }
     if (state.phase === "answering" && lastQKey.current !== qKey) {
       lastQKey.current = qKey;
@@ -215,10 +235,6 @@ export default function LiveRoom({ code, roleParam }: Props) {
     }
     if (state.phase === "podium" && (state.podiumStage ?? 0) > lastPodiumStage.current) {
       lastPodiumStage.current = state.podiumStage ?? 0;
-      if ((state.podiumStage ?? 0) >= 3) {
-        sfx.fanfare();
-        confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
-      }
     }
   }, [state, me]);
 
@@ -228,6 +244,31 @@ export default function LiveRoom({ code, roleParam }: Props) {
       setState(mapServerSnapshot(rawSnap, personalQ));
     }
   }, [personalQ, rawSnap]);
+
+  // Keyboard shortcuts matching Solo Practice
+  useEffect(() => {
+    if (!isHost || !state) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      if (e.key === "Enter" || e.key === " ") {
+        if (state.phase === "lobby" && state.players.length > 0) {
+          e.preventDefault();
+          void emitAck("game:start", { code });
+        } else if (state.phase === "reveal") {
+          e.preventDefault();
+          if (!showScoreboard) setResultsStage("scoreboard");
+          else {
+            setShowScoreboard(false);
+            void emitAck("game:next", { code });
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHost, state?.phase, state?.players.length, showScoreboard, code]);
 
   // Anti-cheat browser tab / fullscreen monitoring for students
   useEffect(() => {
@@ -311,6 +352,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
   const q = state.question;
   const activeAlerts = alerts.filter((a) => !a.dismissed);
   const joinUrl = `${window.location.origin}/join?pin=${state.pin}`;
+  const displayUrl = `${window.location.host}/join`;
   const sbOff = isSmartboard && state.smartBoardMode === false;
 
   if (sbOff) {
@@ -332,41 +374,106 @@ export default function LiveRoom({ code, roleParam }: Props) {
   const lockedIn = picked?.q === state.qIndex || Boolean(me?.answers?.[state.qIndex]);
   const rootBg = feedbackBg ? (me?.lastCorrect ? "bg-k-correct" : "bg-k-wrong") : "bg-k-purple";
 
+  const autoCountdownText =
+    state.phase === "reveal" && state.progressionMode === "auto" && state.resultsStageEndsAt
+      ? state.resultsStage === "scoreboard"
+        ? isLastQuestion
+          ? `Final podium in ${autoStageSeconds}s…`
+          : `Next question in ${autoStageSeconds}s…`
+        : `Top 5 scoreboard in ${autoStageSeconds}s…`
+      : null;
+
+  const autoBanner = autoCountdownText ? (
+    <div className="mx-auto inline-flex items-center gap-2 rounded-full bg-black/30 px-4 py-1 text-xs font-extrabold text-white sm:text-sm">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-k-gold" />
+      {autoCountdownText}
+    </div>
+  ) : null;
+
+  const handleNext = () => {
+    if (!showScoreboard) {
+      setResultsStage("scoreboard");
+    } else {
+      setShowScoreboard(false);
+      void emitAck("game:next", { code });
+    }
+  };
+
   return (
     <div className={cn("relative flex min-h-[100dvh] flex-col overflow-hidden text-white transition-colors", rootBg)}>
       <ShapesBackground />
 
-      {/* TOP BAR */}
-      <div className="relative z-20 flex h-13 shrink-0 items-center gap-1.5 px-3 sm:h-16 sm:gap-2.5 sm:px-5">
-        <Logo light className="text-xl sm:text-3xl" />
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-black/25 px-2.5 py-0.5 text-[11px] font-extrabold sm:text-sm">
-          {state.pin}
-        </span>
+      {/* TOP BAR — matches Solo Practice GameScreen */}
+      <div className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-5">
+        <Logo light className="text-2xl sm:text-3xl" />
         {state.phase !== "lobby" && state.phase !== "podium" && (
-          <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-extrabold sm:text-sm">
-            {state.qIndex + 1}/{state.totalQuestions}
+          <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold sm:text-sm">
+            {state.qIndex + 1} of {state.totalQuestions}
           </span>
         )}
-        <ModeBadge mode={state.mode} className="hidden md:inline-flex" />
+        <ModeBadge mode={state.mode} className="hidden sm:inline-flex" />
+        {(state.phase !== "lobby" || !isHost) && (
+          <span className="hidden rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold tracking-wider md:inline-flex">
+            PIN {state.pin}
+          </span>
+        )}
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {isHost && state.phase === "answering" && (
+            <>
+              <Button
+                variant="glass"
+                size="sm"
+                onClick={() => emitAck(state.paused ? "game:resume" : "game:pause", { code })}
+                title={state.paused ? "Resume timer" : "Pause timer"}
+              >
+                {state.paused ? <><Play className="h-4 w-4" /> <span className="hidden sm:inline">Resume</span></> : <><Pause className="h-4 w-4" /> <span className="hidden sm:inline">Pause</span></>}
+              </Button>
+              <Button variant="glass" size="sm" onClick={() => emitAck("host:reveal", { code })}>
+                <SkipForward className="h-4 w-4" /> Skip
+              </Button>
+            </>
+          )}
+          {isHost && state.phase === "reveal" && (
+            <Button variant="white" size="sm" onClick={handleNext} className="text-k-ink sm:h-10 sm:px-5 sm:text-base">
+              {showScoreboard && isLastQuestion ? "Podium" : "Next"} <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
           {isHost && (
-            <button
-              type="button"
-              onClick={() => setAlertsOpen(true)}
-              className={cn(
-                "inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-extrabold",
-                activeAlerts.length > 0 ? "animate-pulse bg-k-red text-white" : "bg-white/15 hover:bg-white/25"
+            <>
+              <button
+                type="button"
+                onClick={() => setAlertsOpen(true)}
+                className={cn(
+                  "inline-flex h-10 items-center gap-1 rounded-full px-3 text-xs font-extrabold",
+                  activeAlerts.length > 0 ? "animate-pulse bg-k-red text-white" : "bg-white/15 hover:bg-white/25"
+                )}
+                title="Anti-cheat alerts"
+                aria-label="Anti-cheat alerts"
+              >
+                <ShieldAlert className="h-4 w-4" />
+                {activeAlerts.length > 0 && <span>{activeAlerts.length}</span>}
+              </button>
+              {state.phase !== "podium" && (
+                <button
+                  type="button"
+                  onClick={() => setControlsOpen((v) => !v)}
+                  aria-expanded={controlsOpen}
+                  title="Host controls"
+                  aria-label="Host controls"
+                  className={cn(
+                    "inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors",
+                    controlsOpen ? "bg-white text-k-purple" : "bg-white/15 hover:bg-white/25"
+                  )}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </button>
               )}
-              title="Anti-cheat alerts"
-            >
-              <ShieldAlert className="h-4 w-4" />
-              <span>{activeAlerts.length}</span>
-            </button>
+            </>
           )}
           {!isHost && (
             <>
-              <button type="button" onClick={speakQuestion} title="Read aloud" aria-label="Read aloud" className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25">
+              <button type="button" onClick={speakQuestion} title="Read aloud" aria-label="Read aloud" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25">
                 <Volume2 className="h-4 w-4" />
               </button>
               <button
@@ -374,71 +481,36 @@ export default function LiveRoom({ code, roleParam }: Props) {
                 onClick={() => setBigFont((v) => !v)}
                 title="Bigger font"
                 aria-pressed={bigFont}
-                className={cn("inline-flex h-9 items-center justify-center rounded-full px-2.5 text-xs font-black", bigFont ? "bg-white text-k-purple" : "bg-white/15 hover:bg-white/25")}
+                className={cn("inline-flex h-10 items-center justify-center rounded-full px-2.5 text-xs font-black", bigFont ? "bg-white text-k-purple" : "bg-white/15 hover:bg-white/25")}
               >
                 A+
               </button>
             </>
           )}
-          <button type="button" onClick={toggleFs} title="Fullscreen" aria-label="Fullscreen" className="hidden h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 sm:inline-flex">
+          <button type="button" onClick={toggleFs} title="Fullscreen" aria-label="Fullscreen" className="hidden h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 sm:inline-flex">
             <Maximize2 className="h-4 w-4" />
           </button>
-          <SoundToggle light className="h-9 w-9" />
+          <SoundToggle light />
           <button
             type="button"
             onClick={() => (isHost && state.phase !== "podium" ? setConfirmEnd(true) : navigate("/"))}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
-            aria-label="Exit"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+            aria-label="Exit game"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
       </div>
 
-      {/* HOST CONTROL STRIP */}
-      {isHost && state.phase !== "podium" && (
-        <div className="relative z-20 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 px-3 pb-2">
-          {state.phase === "lobby" ? (
-            <Button variant="green" size="sm" onClick={() => emitAck("game:start", { code })} disabled={state.players.length < 1}>
-              <Play className="h-4 w-4" /> Start game ({state.players.length})
-            </Button>
-          ) : (
-            <>
-              {state.phase === "answering" && (
-                <>
-                  <Button variant="blue" size="sm" onClick={() => emitAck("host:reveal", { code })}>
-                    Reveal Answer
-                  </Button>
-                  <Button
-                    variant="yellow"
-                    size="sm"
-                    onClick={() => emitAck(state.paused ? "game:resume" : "game:pause", { code })}
-                  >
-                    {state.paused ? <><Play className="h-4 w-4" /> Resume</> : <><Pause className="h-4 w-4" /> Pause</>}
-                  </Button>
-                </>
-              )}
-              {state.phase === "reveal" && !showScoreboard && (
-                <Button variant="white" size="sm" className="text-k-ink" onClick={() => setShowScoreboard(true)}>
-                  Scoreboard <ArrowRight className="h-4 w-4" />
-                </Button>
-              )}
-              {state.phase === "reveal" && showScoreboard && (
-                <Button variant="white" size="sm" className="text-k-ink" onClick={() => { setShowScoreboard(false); void emitAck("game:next", { code }); }}>
-                  {state.qIndex + 1 >= state.totalQuestions ? "Show Podium" : "Next Question"} <ArrowRight className="h-4 w-4" />
-                </Button>
-              )}
-              <Button variant="glass" size="sm" onClick={() => emitAck("host:end", { code })}>
-                <SkipForward className="h-4 w-4" /> End Quiz
-              </Button>
-            </>
-          )}
+      {/* COMPACT COLLAPSIBLE HOST CONTROLS DRAWER */}
+      {isHost && controlsOpen && state.phase !== "podium" && (
+        <div className="relative z-20 mx-auto mb-2 flex w-[calc(100%-1.5rem)] max-w-4xl animate-slide-down flex-wrap items-center justify-center gap-2 rounded-xl bg-k-purple-deep/90 p-3 shadow-2xl backdrop-blur">
           <Button
             variant={state.locked ? "red" : "glass"}
             size="sm"
             onClick={() => emitAck("room:lock", { code, locked: !state.locked })}
           >
-            {state.locked ? <><Lock className="h-4 w-4" /> Locked</> : <><LockOpen className="h-4 w-4" /> Unlocked</>}
+            {state.locked ? <><Lock className="h-4 w-4" /> Room Locked</> : <><LockOpen className="h-4 w-4" /> Room Unlocked</>}
           </Button>
           <Button
             variant="glass"
@@ -464,430 +536,408 @@ export default function LiveRoom({ code, roleParam }: Props) {
           >
             Flow: {state.progressionMode === "auto" ? "Auto" : "Manual"}
           </Button>
+          {state.phase === "reveal" && showScoreboard && (
+            <Button variant="glass" size="sm" onClick={() => setResultsStage("graph")}>
+              Back to Graph
+            </Button>
+          )}
+          {state.phase !== "lobby" && (
+            <Button variant="red" size="sm" onClick={() => { setControlsOpen(false); setConfirmEnd(true); }}>
+              <Flag className="h-4 w-4" /> End Quiz
+            </Button>
+          )}
         </div>
       )}
 
       {/* MAIN STAGE */}
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         {/* LOBBY */}
-        {state.phase === "lobby" && (
-          <div className="flex flex-1 flex-col px-3 pb-6 sm:px-6">
-            {isHost || isSmartboard ? (
-              <>
-                <div className="mx-auto flex w-full max-w-4xl animate-slide-down flex-col overflow-hidden rounded-lg bg-white text-k-ink shadow-2xl sm:flex-row">
-                  <div className="flex-1 border-b border-black/10 p-4 sm:border-b-0 sm:border-r sm:p-5">
-                    <div className="text-sm font-bold text-k-ink/60">Join from any phone or computer at</div>
-                    <div className="break-all text-lg font-black sm:text-2xl">{window.location.host}/join</div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button size="sm" variant="lilac" onClick={() => { navigator.clipboard?.writeText(joinUrl).catch(() => {}); toast("Join link copied!", "success"); }}>
-                        <Copy className="h-4 w-4" /> Copy link
-                      </Button>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-k-gray px-3 py-1 text-xs font-extrabold">
-                        <Users className="h-3.5 w-3.5" /> {state.players.length} joined
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center p-4 text-center sm:min-w-[260px] sm:p-5">
-                    <div className="text-sm font-bold text-k-ink/60">Game PIN:</div>
-                    <div className="font-black leading-none tracking-[0.12em] text-k-ink" style={{ fontSize: "clamp(3rem, 7vw, 4.75rem)" }}>
-                      {state.pin}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mx-auto mt-8 flex w-full max-w-5xl flex-wrap justify-center gap-3">
-                  {state.players.length === 0 ? (
-                    <div className="rounded-xl bg-black/20 px-6 py-4 text-lg font-extrabold">Waiting for players to join with PIN {state.pin}…</div>
-                  ) : (
-                    state.players.map((p) => (
-                      <div key={p.id} className="group flex animate-pop-in items-center gap-2 rounded-md bg-white px-4 py-2.5 text-k-ink shadow-lg">
-                        <Avatar emoji={p.avatar} className="h-7 w-7 text-lg" />
-                        <span className="font-black">{p.name}</span>
-                        {isHost && (
-                          <button
-                            type="button"
-                            onClick={() => emitAck("player:kick", { code, participantId: p.id })}
-                            className="ml-1 rounded p-0.5 text-k-ink/40 hover:bg-red-50 hover:text-k-red"
-                            title={`Remove ${p.name}`}
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-                <h1 className="text-4xl font-black sm:text-5xl">You're in!</h1>
-                <p className="text-lg font-bold text-white/85">See your name on the screen?</p>
-                <div className="mt-2 flex animate-pop-in items-center gap-3 rounded-md bg-white px-6 py-3 text-k-ink shadow-xl">
-                  <span className="text-3xl">{me?.avatar || playerCreds?.avatar || "🦊"}</span>
-                  <span className="text-2xl font-black">{me?.name || playerCreds?.nickname || "Player"}</span>
-                </div>
-                <div className="mt-3 flex flex-wrap justify-center gap-2">
-                  <ModeBadge mode={state.mode} />
-                  {me?.team && <TeamChip team={me.team} />}
-                </div>
+        {state.phase === "lobby" &&
+          (isHost || isSmartboard ? (
+            <GameLobby
+              pin={state.pin}
+              joinUrl={joinUrl}
+              displayUrl={displayUrl}
+              quizTitle={state.quizTitle}
+              mode={state.mode}
+              questionCount={state.totalQuestions}
+              maxPlayers={state.settings.maxPlayers}
+              lives={state.settings.lives}
+              antiCheat={state.settings.antiCheat}
+              players={state.players}
+              locked={state.locked}
+              role={isHost ? "host" : "solo"}
+              showJoinCard
+              showBotButton={false}
+              showStartButton={isHost}
+              onToggleLock={isHost ? () => void emitAck("room:lock", { code, locked: !state.locked }) : undefined}
+              onStart={isHost ? () => void emitAck("game:start", { code }) : undefined}
+              onKick={isHost ? (id) => void emitAck("player:kick", { code, participantId: id }) : undefined}
+              onOpenPlayerTab={isHost ? () => window.open(joinUrl, "_blank") : undefined}
+              tipText="Share the link or 4-digit PIN so students can join from any phone or computer. Click a name to remove it."
+              statusStrip={
+                isHost ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => emitAck("host:progression", { code, progressionMode: state.progressionMode === "auto" ? "manual" : "auto" })}
+                      className="rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold hover:bg-white/25"
+                    >
+                      Flow: {state.progressionMode === "auto" ? "Auto" : "Manual"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => emitAck("host:smartboard", { code, smartBoardMode: !state.smartBoardMode })}
+                      className="rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold hover:bg-white/25"
+                    >
+                      Board: {state.smartBoardMode !== false ? "ON" : "OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setControlsOpen(true)}
+                      className="rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold hover:bg-white/25"
+                    >
+                      {DISPLAY_LABEL[state.displayMode || "smartboard_only"]}
+                    </button>
+                  </>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+              <Logo light className="text-5xl sm:text-6xl" />
+              <h1 className="text-4xl font-black sm:text-5xl">You're in!</h1>
+              <p className="text-lg font-bold text-white/85">See your name on the screen?</p>
+              <div className="mt-2 flex animate-pop-in items-center gap-3 rounded-md bg-white px-6 py-3 text-k-ink shadow-xl">
+                <span className="text-3xl">{me?.avatar || playerCreds?.avatar || "🦊"}</span>
+                <span className="text-2xl font-black">{me?.name || playerCreds?.nickname || "Player"}</span>
               </div>
-            )}
-          </div>
-        )}
-
-        {/* SEPARATE FULL-SCREEN TOP 5 SCOREBOARD (matches Bot mode ScoreboardView) */}
-        {state.phase === "reveal" && (isHost || isSmartboard) && showScoreboard && (
-          <div className="flex flex-1 flex-col items-center justify-center gap-5 px-3 py-4 sm:px-6 sm:py-6">
-            <div className="animate-zoom-in rounded-md bg-white px-8 py-3 text-2xl font-black text-k-ink shadow-xl sm:text-4xl">
-              Scoreboard
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <ModeBadge mode={state.mode} />
+                {me?.team && <TeamChip team={me.team} />}
+              </div>
             </div>
-            {state.mode === "team" && (
-              <div className="grid w-full max-w-3xl grid-cols-2 gap-3">
-                {(["crimson", "cobalt"] as const).map((t) => {
-                  const sc = state.teamBonus[t] || 0;
-                  const other = state.teamBonus[t === "crimson" ? "cobalt" : "crimson"] || 0;
-                  const leading = sc > other;
-                  return (
-                    <div key={t} className={cn("rounded-md p-4 text-center shadow-lg", TEAM_META[t].bg, leading && "ring-4 ring-k-gold")}>
-                      <div className="text-sm font-extrabold uppercase tracking-wide opacity-90">
-                        {TEAM_META[t].name} {leading && "· leading"}
-                      </div>
-                      <div className="text-3xl font-black tabular-nums sm:text-4xl">{fmt(sc)}</div>
-                      <div className="text-xs font-bold opacity-80">Team streak {state.teamStreak[t] || 0}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <ScoreboardList players={state.players} mode={state.mode} maxLives={state.settings.lives} limit={5} />
-            {isHost && (
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                <Button variant="glass" size="sm" onClick={() => setShowScoreboard(false)}>
-                  Back to Graph
-                </Button>
-                <Button variant="green" size="md" onClick={() => { setShowScoreboard(false); void emitAck("game:next", { code }); }}>
-                  {state.qIndex + 1 >= state.totalQuestions ? "Show Final Podium" : "Next Question"} <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
-          </div>
+          ))}
+
+        {/* HOST / SMARTBOARD SCOREBOARD — EXACT SOLO GameScoreboard */}
+        {state.phase === "reveal" && (isHost || isSmartboard) && showScoreboard && (
+          <GameScoreboard
+            players={state.players}
+            mode={state.mode}
+            maxLives={state.settings.lives}
+            teamStreak={state.teamStreak}
+            teamBonus={state.teamBonus}
+            autoBanner={autoBanner}
+            footer={
+              isHost ? (
+                <button
+                  type="button"
+                  onClick={() => setResultsStage("graph")}
+                  className="text-xs font-extrabold text-white/70 underline-offset-2 hover:text-white hover:underline"
+                >
+                  Back to answer graph
+                </button>
+              ) : undefined
+            }
+          />
         )}
 
-        {/* ACTIVE / PAUSED / REVEAL (matches Bot mode LiveQuestion with Answer Distribution Bar Graph) */}
-        {(state.phase === "answering" || state.phase === "reveal") && q && !(state.phase === "reveal" && (isHost || isSmartboard) && showScoreboard) && (
-          <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 sm:gap-3 sm:px-5 sm:pb-4">
-            {/* HOST / SMARTBOARD STAGE — matches GameScreen.tsx exactly */}
-            {isHost || isSmartboard ? (
-              <>
-                <div className="rounded-md bg-white px-4 py-2.5 text-center text-lg font-black text-k-ink shadow-lg sm:py-3.5 sm:text-2xl lg:text-3xl">
-                  {state.paused && (
-                    <span className="mr-2 inline-block rounded-full bg-k-gold px-2.5 py-0.5 align-middle text-xs font-black text-k-ink">PAUSED</span>
-                  )}
-                  {q.text}
-                </div>
-
-                <div className="relative flex min-h-[140px] flex-1 items-center gap-2 sm:min-h-[180px] sm:gap-4">
-                  <div className="flex w-16 shrink-0 justify-center sm:w-28">
-                    {state.phase === "answering" && state.phaseEndsAt && <TimerCircle endsAt={state.phaseEndsAt} sound />}
-                  </div>
-
-                  <div className="flex h-full min-h-[140px] flex-1 flex-col items-center justify-center py-1 sm:min-h-[180px]">
-                    {state.phase === "reveal" && (q.type === "quiz" || q.type === "truefalse" || q.type === "poll") && q.options.length > 0 ? (
-                      <div className="h-[170px] w-full pt-7 sm:h-[210px] lg:h-[235px]">
-                        <ResultsChart
-                          type={q.type === "truefalse" ? "truefalse" : "quiz"}
-                          options={q.options}
-                          correct={q.type === "poll" ? null : q.correct}
-                          players={state.players}
-                          qIndex={state.qIndex}
-                          countsOverride={q.optionCounts}
-                        />
-                      </div>
-                    ) : state.phase === "reveal" && q.type === "word_cloud" && q.responseBreakdown?.length ? (
-                      <div className="flex flex-wrap justify-center gap-2.5 rounded-xl bg-white/95 p-5 shadow-xl">
-                        {q.responseBreakdown.map((r) => (
-                          <span key={r.label} className="rounded-full bg-k-lilac px-4 py-1.5 font-black text-k-purple shadow-sm" style={{ fontSize: Math.min(34, 15 + r.count * 4) }}>
-                            {r.label} <span className="text-xs opacity-60">×{r.count}</span>
-                          </span>
-                        ))}
-                      </div>
-                    ) : q.media ? (
-                      <MediaView media={q.media} className="max-h-[260px]" />
-                    ) : (
-                      <Logo light className="text-6xl opacity-30 sm:text-8xl" />
-                    )}
-                  </div>
-
-                  <div className="flex w-16 shrink-0 flex-col items-center sm:w-28">
-                    {state.phase === "answering" && (
-                      <>
-                        <span className="text-3xl font-black sm:text-5xl">{state.answered}</span>
-                        <span className="text-xs font-extrabold sm:text-sm">Answers</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {state.mode === "team" && <TeamBar players={state.players} streak={state.teamStreak} className="mx-auto max-w-3xl" />}
-
-                {state.phase === "reveal" && q.explanation && (
-                  <div className="mx-auto w-full max-w-4xl rounded-md bg-black/25 px-4 py-2 text-center text-sm font-bold text-white">
-                    💡 {q.explanation}
-                  </div>
-                )}
-
-                {q.type === "type_answer" && state.phase === "reveal" && q.acceptedAnswers && (
-                  <div className="mx-auto rounded-xl bg-white px-6 py-3 text-center text-k-ink shadow-xl">
-                    <span className="text-xs font-black uppercase text-k-green">Accepted: </span>
-                    <span className="text-lg font-black">{q.acceptedAnswers.join(" · ")}</span>
-                  </div>
-                )}
-
-                {q.type === "slider" && state.phase === "reveal" && q.sliderCorrect !== undefined && (
-                  <div className="mx-auto rounded-xl bg-white px-6 py-3 text-center text-k-ink shadow-xl">
-                    <span className="text-xs font-black uppercase text-k-purple">Target: </span>
-                    <span className="text-2xl font-black">{q.sliderCorrect}</span>
-                  </div>
-                )}
-
-                {q.type === "ordering" && state.phase === "reveal" && q.correctOrder && (
-                  <div className="mx-auto grid w-full max-w-3xl gap-1.5 sm:grid-cols-2">
-                    {q.correctOrder.map((t, i) => (
-                      <div key={i} className="rounded-md bg-white px-4 py-2 text-sm font-black text-k-ink shadow">
-                        {i + 1}. {t}
-                      </div>
+        {/* HOST / SMARTBOARD QUESTION & GRAPH — EXACT SOLO GameLiveQuestion */}
+        {(state.phase === "answering" || state.phase === "reveal") &&
+          q &&
+          (isHost || isSmartboard) &&
+          !(state.phase === "reveal" && showScoreboard) && (
+            <GameLiveQuestion
+              qText={q.text}
+              qType={q.type}
+              options={q.options}
+              correct={q.correct}
+              media={q.media}
+              optionCounts={q.optionCounts}
+              qIndex={state.qIndex}
+              reveal={state.phase === "reveal"}
+              paused={Boolean(state.paused)}
+              phaseEndsAt={state.phaseEndsAt}
+              players={state.players}
+              mode={state.mode}
+              maxLives={state.settings.lives}
+              teamStreak={state.teamStreak}
+              fastestId={state.fastestId}
+              answered={state.answered ?? 0}
+              autoBanner={autoBanner}
+              showAnswerTiles={q.type === "quiz" || q.type === "truefalse" || q.type === "poll"}
+              customCenter={
+                state.phase === "reveal" && q.type === "word_cloud" && q.responseBreakdown?.length ? (
+                  <div className="flex flex-wrap justify-center gap-2.5 rounded-xl bg-white/95 p-5 shadow-xl">
+                    {q.responseBreakdown.map((r) => (
+                      <span
+                        key={r.label}
+                        className="rounded-full bg-k-lilac px-4 py-1.5 font-black text-k-purple shadow-sm"
+                        style={{ fontSize: Math.min(34, 15 + r.count * 4) }}
+                      >
+                        {r.label} <span className="text-xs opacity-60">×{r.count}</span>
+                      </span>
                     ))}
                   </div>
-                )}
-
-                {(q.type === "quiz" || q.type === "truefalse" || q.type === "poll") && (
-                  <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
-                    {q.options.map((opt, idx) => {
-                      const isCorrect = state.phase === "reveal" && q.type !== "poll" && (q.correct || []).includes(idx);
-                      const isWrong = state.phase === "reveal" && q.type !== "poll" && !(q.correct || []).includes(idx);
-                      return (
-                        <AnswerTile
-                          key={idx}
-                          index={idx}
-                          type={q.type === "truefalse" ? "truefalse" : "quiz"}
-                          text={opt}
-                          state={isCorrect ? "correct" : isWrong ? "wrong" : "idle"}
-                          className={cn("min-h-[60px] sm:min-h-[76px]", q.options.length <= 2 && "min-h-[88px] sm:min-h-[120px]")}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            ) : (
-              /* STUDENT / PLAYER PHONE VIEW */
-              <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2 sm:gap-4">
-                <div className={cn("rounded-lg p-3 shadow-lg sm:p-5", feedbackBg ? "bg-transparent text-center text-white shadow-none" : "bg-white text-k-ink")}>
-                  <div className="flex items-center gap-3">
-                    {state.phase === "answering" && state.phaseEndsAt && (
-                      <TimerCircle endsAt={state.phaseEndsAt} className="h-12 w-12 shrink-0 text-xl sm:h-16 sm:w-16 sm:text-2xl" />
-                    )}
-                    <div className="min-w-0 flex-1 text-center">
-                      {state.paused && (
-                        <div className="mb-1 inline-block rounded-full bg-k-gold px-3 py-0.5 text-xs font-black text-k-ink">PAUSED BY HOST</div>
-                      )}
-                      <h1 className={cn("font-black leading-snug", bigFont ? "text-xl sm:text-4xl" : "text-base sm:text-3xl")}>
-                        {feedbackBg
-                          ? me?.lastCorrect ? "Correct! 🎉" : "Not quite!"
-                          : hideQuestionOnPlayer
-                            ? "Look at the Smartboard & tap your answer!"
-                            : q.text}
-                      </h1>
-                      {feedbackBg && (
-                        <div className="mt-1 text-sm font-extrabold opacity-90">
-                          Total score: {fmt(me?.score || 0)} pts {me?.rank ? `· Rank ${ordinal(me.rank)}` : ""}
-                        </div>
-                      )}
+                ) : undefined
+              }
+              extraAboveTiles={
+                <>
+                  {state.phase === "reveal" && q.explanation && (
+                    <div className="mx-auto w-full max-w-4xl rounded-md bg-black/25 px-4 py-2 text-center text-sm font-bold text-white">
+                      💡 {q.explanation}
                     </div>
-                    {!feedbackBg && (
-                      <div className="shrink-0 text-center">
-                        <div className="text-lg font-black sm:text-2xl">{state.answered}</div>
-                        <div className="text-[10px] font-extrabold uppercase opacity-60">of {state.players.length}</div>
+                  )}
+                  {q.type === "type_answer" && state.phase === "reveal" && q.acceptedAnswers && (
+                    <div className="mx-auto rounded-xl bg-white px-6 py-3 text-center text-k-ink shadow-xl">
+                      <span className="text-xs font-black uppercase text-k-green">Accepted: </span>
+                      <span className="text-lg font-black">{q.acceptedAnswers.join(" · ")}</span>
+                    </div>
+                  )}
+                  {q.type === "slider" && state.phase === "reveal" && q.sliderCorrect !== undefined && (
+                    <div className="mx-auto rounded-xl bg-white px-6 py-3 text-center text-k-ink shadow-xl">
+                      <span className="text-xs font-black uppercase text-k-purple">Target: </span>
+                      <span className="text-2xl font-black">{q.sliderCorrect}</span>
+                    </div>
+                  )}
+                  {q.type === "ordering" && state.phase === "reveal" && q.correctOrder && (
+                    <div className="mx-auto grid w-full max-w-3xl gap-1.5 sm:grid-cols-2">
+                      {q.correctOrder.map((t, i) => (
+                        <div key={i} className="rounded-md bg-white px-4 py-2 text-sm font-black text-k-ink shadow">
+                          {i + 1}. {t}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              }
+            />
+          )}
+
+        {/* STUDENT / PLAYER PHONE VIEW */}
+        {(state.phase === "answering" || state.phase === "reveal") && q && !isHost && !isSmartboard && (
+          <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 sm:gap-3 sm:px-5 sm:pb-4">
+            <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2 sm:gap-4">
+              <div className={cn("rounded-lg p-3 shadow-lg sm:p-5", feedbackBg ? "bg-transparent text-center text-white shadow-none" : "bg-white text-k-ink")}>
+                <div className="flex items-center gap-3">
+                  {state.phase === "answering" && state.phaseEndsAt && (
+                    <TimerCircle endsAt={state.phaseEndsAt} className="h-12 w-12 shrink-0 text-xl sm:h-16 sm:w-16 sm:text-2xl" />
+                  )}
+                  <div className="min-w-0 flex-1 text-center">
+                    {state.paused && (
+                      <div className="mb-1 inline-block rounded-full bg-k-gold px-3 py-0.5 text-xs font-black text-k-ink">PAUSED BY HOST</div>
+                    )}
+                    <h1 className={cn("font-black leading-snug", bigFont ? "text-xl sm:text-4xl" : "text-base sm:text-3xl")}>
+                      {feedbackBg
+                        ? me?.lastCorrect ? "Correct! 🎉" : "Not quite!"
+                        : hideQuestionOnPlayer
+                          ? "Look at the Smartboard & tap your answer!"
+                          : q.text}
+                    </h1>
+                    {feedbackBg && (
+                      <div className="mt-1 text-sm font-extrabold opacity-90">
+                        Total score: {fmt(me?.score || 0)} pts {me?.rank ? `· Rank ${ordinal(me.rank)}` : ""}
                       </div>
                     )}
                   </div>
-
-                  {!hideQuestionOnPlayer && !feedbackBg && q.media && (
-                    <div className="mt-2 flex justify-center sm:mt-3">
-                      <MediaView media={q.media} className="max-h-28 sm:max-h-56" />
-                    </div>
-                  )}
-
-                  {state.phase === "reveal" && q.explanation && (
-                    <div className={cn("mt-3 rounded-lg p-3 text-left", feedbackBg ? "bg-black/25 text-white" : "bg-k-lilac text-k-ink")}>
-                      <div className="text-[11px] font-black uppercase tracking-wider opacity-75">Explanation</div>
-                      <p className="text-sm font-bold">{q.explanation}</p>
+                  {!feedbackBg && (
+                    <div className="shrink-0 text-center">
+                      <div className="text-lg font-black sm:text-2xl">{state.answered}</div>
+                      <div className="text-[10px] font-extrabold uppercase opacity-60">of {state.players.length}</div>
                     </div>
                   )}
                 </div>
 
-                {q.type === "type_answer" || q.type === "word_cloud" ? (
-                  state.phase === "reveal" && q.type === "type_answer" && q.acceptedAnswers ? (
-                    <div className="rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
-                      <div className="text-xs font-black uppercase text-k-green">Accepted Answers</div>
-                      <div className="mt-1 text-2xl font-black">{q.acceptedAnswers.join(" · ")}</div>
-                    </div>
-                  ) : (
-                    <form
-                      className="mx-auto flex w-full max-w-xl flex-col gap-2 rounded-xl bg-white p-4 text-k-ink shadow-xl sm:flex-row"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!textAns.trim()) return;
-                        void submitAnswer({ answerText: textAns.trim() });
-                      }}
-                    >
-                      <input
-                        value={textAns}
-                        onChange={(e) => setTextAns(e.target.value)}
-                        disabled={lockedIn || state.phase !== "answering"}
-                        placeholder={q.type === "word_cloud" ? "Type a word or short phrase…" : "Type your answer…"}
-                        className="h-12 flex-1 rounded-md border-2 border-black/15 px-3 font-bold focus:border-k-purple focus:outline-none"
-                      />
-                      <Button type="submit" variant="purple" disabled={lockedIn || state.phase !== "answering"}>
-                        {lockedIn ? "Submitted ✓" : "Submit"}
-                      </Button>
-                    </form>
-                  )
-                ) : q.type === "slider" ? (
-                  <div className="mx-auto w-full max-w-xl space-y-3 rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
-                    <div className="text-4xl font-black text-k-purple">
-                      {state.phase === "reveal" && q.sliderCorrect !== undefined ? `Target: ${q.sliderCorrect}` : sliderVal}
-                    </div>
-                    <input
-                      type="range"
-                      min={q.sliderMin ?? 0}
-                      max={q.sliderMax ?? 100}
-                      value={sliderVal}
-                      onChange={(e) => setSliderVal(Number(e.target.value))}
-                      disabled={lockedIn || state.phase !== "answering"}
-                      className="w-full accent-k-purple"
-                    />
-                    <div className="flex justify-between text-xs font-bold opacity-60">
-                      <span>{q.sliderMin ?? 0}</span><span>{q.sliderMax ?? 100}</span>
-                    </div>
-                    {state.phase === "answering" && (
-                      <Button variant="purple" disabled={lockedIn} onClick={() => void submitAnswer({ answerNumber: sliderVal })}>
-                        {lockedIn ? "Locked in ✓" : "Lock in guess"}
-                      </Button>
-                    )}
+                {!hideQuestionOnPlayer && !feedbackBg && q.media && (
+                  <div className="mt-2 flex justify-center sm:mt-3">
+                    <MediaView media={q.media} className="max-h-28 sm:max-h-56" />
                   </div>
-                ) : q.type === "ordering" ? (
-                  <div className="mx-auto w-full max-w-xl space-y-2 rounded-xl bg-white p-4 text-k-ink shadow-xl">
-                    {state.phase === "reveal" && q.correctOrder ? (
-                      <>
-                        <div className="text-xs font-black uppercase text-k-green">Correct Order</div>
-                        {q.correctOrder.map((t, i) => <div key={i} className="rounded-md bg-k-gray px-3 py-2 font-bold">{i + 1}. {t}</div>)}
-                      </>
-                    ) : (
-                      <>
-                        {orderList.map((orig, pos) => (
-                          <div key={`${orig}-${pos}`} className="flex items-center justify-between gap-2 rounded-md bg-k-gray p-3 font-bold">
-                            <span>{pos + 1}. {q.options[orig] || `Item ${orig + 1}`}</span>
-                            {!lockedIn && (
-                              <div className="flex gap-1">
-                                <button type="button" disabled={pos === 0} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos - 1], c[pos]] = [c[pos], c[pos - 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↑</button>
-                                <button type="button" disabled={pos === orderList.length - 1} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos + 1], c[pos]] = [c[pos], c[pos + 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↓</button>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                        {state.phase === "answering" && (
-                          <Button variant="purple" className="w-full" disabled={lockedIn} onClick={() => void submitAnswer({ answerOrder: orderList })}>
-                            {lockedIn ? "Submitted ✓" : "Submit Order"}
-                          </Button>
-                        )}
-                      </>
-                    )}
+                )}
+
+                {autoCountdownText && (
+                  <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-black/25 px-3.5 py-1 text-xs font-extrabold text-white">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-k-gold" />
+                    {autoCountdownText}
+                  </div>
+                )}
+
+                {state.phase === "reveal" && q.explanation && (
+                  <div className={cn("mt-3 rounded-lg p-3 text-left", feedbackBg ? "bg-black/25 text-white" : "bg-k-lilac text-k-ink")}>
+                    <div className="text-[11px] font-black uppercase tracking-wider opacity-75">Explanation</div>
+                    <p className="text-sm font-bold">{q.explanation}</p>
+                  </div>
+                )}
+              </div>
+
+              {q.type === "type_answer" || q.type === "word_cloud" ? (
+                state.phase === "reveal" && q.type === "type_answer" && q.acceptedAnswers ? (
+                  <div className="rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
+                    <div className="text-xs font-black uppercase text-k-green">Accepted Answers</div>
+                    <div className="mt-1 text-2xl font-black">{q.acceptedAnswers.join(" · ")}</div>
                   </div>
                 ) : (
-                  <div className="grid min-h-[150px] flex-1 grid-cols-2 gap-2 sm:gap-3">
-                    {q.options.map((opt, idx) => {
-                      const isCorrect = state.phase === "reveal" && q.type !== "poll" && (q.correct || []).includes(idx);
-                      const isWrong = state.phase === "reveal" && q.type !== "poll" && !(q.correct || []).includes(idx);
-                      const tState = isCorrect ? "correct" : isWrong ? "dimmed" : picked?.q === state.qIndex && picked.choice === idx ? "selected" : "idle";
-                      const label = hideOptionsOnPlayer ? `Option ${["A", "B", "C", "D"][idx] || idx + 1}` : opt;
-                      return (
-                        <AnswerTile
-                          key={idx}
-                          index={idx}
-                          type={q.type === "truefalse" ? "truefalse" : "quiz"}
-                          text={label}
-                          state={tState}
-                          kbd={idx + 1}
-                          textClass={bigFont ? "text-lg sm:text-3xl" : undefined}
-                          onClick={state.phase === "answering" && !lockedIn ? () => void submitAnswer({ answerIndex: idx }, idx) : undefined}
-                          className="h-full min-h-[72px] sm:min-h-[96px]"
-                        />
-                      );
-                    })}
+                  <form
+                    className="mx-auto flex w-full max-w-xl flex-col gap-2 rounded-xl bg-white p-4 text-k-ink shadow-xl sm:flex-row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!textAns.trim()) return;
+                      void submitAnswer({ answerText: textAns.trim() });
+                    }}
+                  >
+                    <input
+                      value={textAns}
+                      onChange={(e) => setTextAns(e.target.value)}
+                      disabled={lockedIn || state.phase !== "answering"}
+                      placeholder={q.type === "word_cloud" ? "Type a word or short phrase…" : "Type your answer…"}
+                      className="h-12 flex-1 rounded-md border-2 border-black/15 px-3 font-bold focus:border-k-purple focus:outline-none"
+                    />
+                    <Button type="submit" variant="purple" disabled={lockedIn || state.phase !== "answering"}>
+                      {lockedIn ? "Submitted ✓" : "Submit"}
+                    </Button>
+                  </form>
+                )
+              ) : q.type === "slider" ? (
+                <div className="mx-auto w-full max-w-xl space-y-3 rounded-xl bg-white p-5 text-center text-k-ink shadow-xl">
+                  <div className="text-4xl font-black text-k-purple">
+                    {state.phase === "reveal" && q.sliderCorrect !== undefined ? `Target: ${q.sliderCorrect}` : sliderVal}
                   </div>
-                )}
-              </div>
-            )}
+                  <input
+                    type="range"
+                    min={q.sliderMin ?? 0}
+                    max={q.sliderMax ?? 100}
+                    value={sliderVal}
+                    onChange={(e) => setSliderVal(Number(e.target.value))}
+                    disabled={lockedIn || state.phase !== "answering"}
+                    className="w-full accent-k-purple"
+                  />
+                  <div className="flex justify-between text-xs font-bold opacity-60">
+                    <span>{q.sliderMin ?? 0}</span><span>{q.sliderMax ?? 100}</span>
+                  </div>
+                  {state.phase === "answering" && (
+                    <Button variant="purple" disabled={lockedIn} onClick={() => void submitAnswer({ answerNumber: sliderVal })}>
+                      {lockedIn ? "Locked in ✓" : "Lock in guess"}
+                    </Button>
+                  )}
+                </div>
+              ) : q.type === "ordering" ? (
+                <div className="mx-auto w-full max-w-xl space-y-2 rounded-xl bg-white p-4 text-k-ink shadow-xl">
+                  {state.phase === "reveal" && q.correctOrder ? (
+                    <>
+                      <div className="text-xs font-black uppercase text-k-green">Correct Order</div>
+                      {q.correctOrder.map((t, i) => <div key={i} className="rounded-md bg-k-gray px-3 py-2 font-bold">{i + 1}. {t}</div>)}
+                    </>
+                  ) : (
+                    <>
+                      {orderList.map((orig, pos) => (
+                        <div key={`${orig}-${pos}`} className="flex items-center justify-between gap-2 rounded-md bg-k-gray p-3 font-bold">
+                          <span>{pos + 1}. {q.options[orig] || `Item ${orig + 1}`}</span>
+                          {!lockedIn && (
+                            <div className="flex gap-1">
+                              <button type="button" disabled={pos === 0} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos - 1], c[pos]] = [c[pos], c[pos - 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↑</button>
+                              <button type="button" disabled={pos === orderList.length - 1} onClick={() => setOrderList((l) => { const c = [...l]; [c[pos + 1], c[pos]] = [c[pos], c[pos + 1]]; return c; })} className="h-8 w-8 rounded border bg-white font-black">↓</button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {state.phase === "answering" && (
+                        <Button variant="purple" className="w-full" disabled={lockedIn} onClick={() => void submitAnswer({ answerOrder: orderList })}>
+                          {lockedIn ? "Submitted ✓" : "Submit Order"}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="grid min-h-[150px] flex-1 grid-cols-2 gap-2 sm:gap-3">
+                  {q.options.map((opt, idx) => {
+                    const isCorrect = state.phase === "reveal" && q.type !== "poll" && (q.correct || []).includes(idx);
+                    const isWrong = state.phase === "reveal" && q.type !== "poll" && !(q.correct || []).includes(idx);
+                    const tState = isCorrect ? "correct" : isWrong ? "dimmed" : picked?.q === state.qIndex && picked.choice === idx ? "selected" : "idle";
+                    const label = hideOptionsOnPlayer ? `Option ${["A", "B", "C", "D"][idx] || idx + 1}` : opt;
+                    return (
+                      <AnswerTile
+                        key={idx}
+                        index={idx}
+                        type={q.type === "truefalse" ? "truefalse" : "quiz"}
+                        text={label}
+                        state={tState}
+                        kbd={idx + 1}
+                        textClass={bigFont ? "text-lg sm:text-3xl" : undefined}
+                        onClick={state.phase === "answering" && !lockedIn ? () => void submitAnswer({ answerIndex: idx }, idx) : undefined}
+                        className="h-full min-h-[72px] sm:min-h-[96px]"
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {/* FINAL SEQUENTIAL PODIUM */}
-        {state.phase === "podium" && (
-          <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 pb-8 text-center">
-            <Logo light className="text-4xl sm:text-5xl" />
-            <h1 className="mt-2 text-3xl font-black sm:text-4xl">Final Podium</h1>
-
-            <div className="mt-8 grid w-full max-w-xl grid-cols-3 items-end gap-3">
-              {[
-                { p: state.players[1], place: 2, h: "h-36", bg: "bg-k-silver text-k-ink", show: (state.podiumStage ?? 0) >= 2 },
-                { p: state.players[0], place: 1, h: "h-48", bg: "bg-k-gold text-k-ink", show: (state.podiumStage ?? 0) >= 3 },
-                { p: state.players[2], place: 3, h: "h-28", bg: "bg-k-bronze text-white", show: (state.podiumStage ?? 0) >= 1 },
-              ].map(({ p, place, h, bg, show }) => (
-                <div key={place} className="flex flex-col items-center">
-                  {p && show ? (
-                    <div className="mb-2 animate-pop-in">
-                      <Avatar emoji={p.avatar} className="mx-auto h-14 w-14 text-3xl" />
-                      <div className="mt-1 max-w-[120px] truncate text-sm font-black sm:text-base">{p.name}</div>
-                      <div className="text-xs font-extrabold opacity-85">{fmt(p.score)} pts</div>
-                    </div>
-                  ) : (
-                    <div className="mb-2 h-20 text-3xl opacity-30">?</div>
-                  )}
-                  <div className={cn("flex w-full items-center justify-center rounded-t-xl text-3xl font-black shadow-2xl", h, bg)}>
-                    {place}
+        {/* FINAL PODIUM — EXACT SOLO GamePodium & Podium */}
+        {state.phase === "podium" &&
+          (isHost || isSmartboard ? (
+            <GamePodium
+              quizTitle={state.quizTitle}
+              mode={state.mode}
+              players={state.players}
+              played={state.totalQuestions}
+              maxLives={state.settings.lives}
+              controlledStage={state.podiumStage ?? 0}
+              playAgainLabel="Host another"
+              onPlayAgain={() => navigate("/host")}
+              onExit={() => navigate("/")}
+              extraActions={
+                isHost ? (
+                  <>
+                    {(state.podiumStage ?? 0) < 3 && (
+                      <Button variant="green" onClick={() => emitAck("host:podium_next", { code })}>
+                        Reveal {(state.podiumStage ?? 0) === 0 ? "3rd" : (state.podiumStage ?? 0) === 1 ? "2nd" : "Champion"}
+                      </Button>
+                    )}
+                    <Button variant="glass" onClick={() => emitAck("host:podium_auto", { code, auto: !state.podiumAuto })}>
+                      Auto reveal: {state.podiumAuto ? "ON" : "OFF"}
+                    </Button>
+                    <Button
+                      id="download-report-btn"
+                      variant="glass"
+                      onClick={() => {
+                        downloadTeacherReportCsv(code, state.teacherReport, state.players);
+                        toast("Teacher report CSV downloaded!", "success");
+                      }}
+                    >
+                      <Download className="h-4 w-4" /> CSV Report
+                    </Button>
+                  </>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center px-3 pt-2 sm:px-6">
+              <div className="text-center">
+                <div className="text-sm font-extrabold uppercase tracking-widest text-white/60">Podium</div>
+                <h2 className="text-2xl font-black sm:text-4xl">{state.quizTitle}</h2>
+              </div>
+              <div className="mt-4 h-[46vh] min-h-[300px] w-full max-w-3xl">
+                <Podium players={state.players} mode={state.mode} highlightId={me?.id} controlledStage={state.podiumStage ?? 0} />
+              </div>
+              {me && (
+                <div className="mt-4 w-full max-w-xl animate-fade-up rounded-md bg-white p-4 text-center text-k-ink shadow-xl">
+                  <div className="text-lg font-black sm:text-xl">
+                    {me.rank === 1 ? "🏆 You won!" : me.rank <= 3 ? `🎉 You made the podium in ${ordinal(me.rank)}!` : `You finished ${ordinal(me.rank)} of ${state.players.length}`}
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-k-ink/70">
+                    {fmt(me.score)} pts · {me.correctCount}/{state.totalQuestions} correct
                   </div>
                 </div>
-              ))}
-            </div>
-
-            {isHost && (
-              <div className="mt-8 flex flex-wrap justify-center gap-2">
-                {(state.podiumStage ?? 0) < 3 && (
-                  <Button variant="white" className="text-k-ink" onClick={() => emitAck("host:podium_next", { code })}>
-                    Reveal Next ({(state.podiumStage ?? 0) === 0 ? "3rd" : (state.podiumStage ?? 0) === 1 ? "2nd" : "Champion"})
-                  </Button>
-                )}
-                <Button variant="glass" onClick={() => emitAck("host:podium_auto", { code, auto: !state.podiumAuto })}>
-                  Auto reveal: {state.podiumAuto ? "ON" : "OFF"}
-                </Button>
-                <Button
-                  id="download-report-btn"
-                  variant="green"
-                  onClick={() => {
-                    downloadTeacherReportCsv(code, state.teacherReport, state.players);
-                    toast("Teacher report CSV downloaded!", "success");
-                  }}
-                >
-                  <Download className="h-4 w-4" /> Download Report CSV
-                </Button>
-                <Button variant="glass" onClick={() => navigate("/host")}>
-                  Host another
+              )}
+              <div className="flex flex-wrap justify-center gap-2 py-5">
+                <Button variant="white" className="text-k-ink" onClick={() => navigate("/")}>
+                  <Home className="h-4 w-4" /> Home
                 </Button>
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          ))}
       </div>
 
       {/* ANTI-CHEAT ALERTS MODAL */}
