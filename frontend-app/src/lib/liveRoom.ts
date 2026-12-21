@@ -54,6 +54,8 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
   const status = String(snap.status || "lobby");
   let phase: Phase = "lobby";
   if (status === "lobby") phase = "lobby";
+  else if (status === "intro") phase = "intro";
+  else if (status === "question") phase = "question";
   else if (status === "active" || status === "paused") phase = "answering";
   else if (status === "results") phase = "reveal";
   else if (status === "completed") phase = "podium";
@@ -139,6 +141,22 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
   const ac = (snap.antiCheat || {}) as Record<string, unknown>;
   const deadline = typeof cq?.deadlineAt === "number" ? cq.deadlineAt : null;
   const teams = (snap.teams || {}) as Record<string, Record<string, unknown>>;
+  const phaseStartedAt =
+    phase === "intro" && typeof snap.introStartedAt === "number"
+      ? snap.introStartedAt
+      : phase === "question" && typeof snap.previewStartedAt === "number"
+        ? snap.previewStartedAt
+        : typeof snap.currentQuestionStartedAt === "number"
+          ? snap.currentQuestionStartedAt
+          : deadline
+            ? deadline - Number(cq?.durationMs || 20000)
+            : Date.now();
+  const phaseEndsAt =
+    phase === "intro" && typeof snap.introEndsAt === "number"
+      ? snap.introEndsAt
+      : phase === "question" && typeof snap.previewEndsAt === "number"
+        ? snap.previewEndsAt
+        : deadline;
 
   return {
     pin: String(snap.code || ""),
@@ -147,8 +165,8 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
     phase,
     qIndex: Number(snap.questionIndex || 0),
     totalQuestions: Number(snap.totalQuestions || 1),
-    phaseStartedAt: deadline ? deadline - Number(cq?.durationMs || 20000) : Date.now(),
-    phaseEndsAt: deadline,
+    phaseStartedAt,
+    phaseEndsAt,
     question,
     players,
     settings: {
@@ -166,7 +184,7 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
     locked: Boolean(ac.roomLocked),
     teamStreak: { crimson: Number(teams.crimson?.streak || 0), cobalt: Number(teams.cobalt?.streak || 0) },
     teamBonus: { crimson: Number(teams.crimson?.score || 0), cobalt: Number(teams.cobalt?.score || 0) },
-    fastestId: null,
+    fastestId: typeof snap.fastestId === "string" ? snap.fastestId : null,
     answered: Number(snap.answeredCount || 0),
     smartBoardMode: snap.smartBoardMode !== false,
     displayMode: (snap.displayMode || "smartboard_only") as DisplayMode,

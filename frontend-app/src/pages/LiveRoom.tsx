@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { Button, Logo, MediaView, Modal, ShapesBackground, Spinner, toast, useNow } from "@/components/ui";
+import { Avatar, Button, Logo, MediaView, Modal, ShapesBackground, Spinner, toast, useNow } from "@/components/ui";
 import { SoundToggle } from "@/components/Layout";
 import {
   downloadTeacherReportCsv,
@@ -35,8 +35,9 @@ import { navigate } from "@/lib/router";
 import { music, sfx } from "@/lib/sound";
 import { fmt, ordinal } from "@/lib/meta";
 import type { CheatAlert, DisplayMode, PublicGameState } from "@/lib/types";
-import { GameLiveQuestion, GameLobby, GamePodium, GameScoreboard } from "@/game/GameScreen";
-import { AnswerTile, ModeBadge, Podium, TeamChip, TimerCircle } from "@/game/parts";
+import { GameIntro, GameLiveQuestion, GameLobby, GamePodium, GameQuestionPreview, GameScoreboard } from "@/game/GameScreen";
+import { AnswerTile, FeedbackCard, ModeBadge, PhaseProgress, Podium, rankMessage, TeamChip } from "@/game/parts";
+import { Flame } from "lucide-react";
 
 interface Props {
   code: string;
@@ -69,6 +70,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
   const [sliderVal, setSliderVal] = useState(50);
   const [orderList, setOrderList] = useState<number[]>([]);
   const [showScoreboard, setShowScoreboard] = useState(false);
+  const [showPlayerFeedback, setShowPlayerFeedback] = useState(false);
   const lastRevealKey = useRef("");
   const lastQKey = useRef("");
   const lastPodiumStage = useRef(-1);
@@ -209,9 +211,14 @@ export default function LiveRoom({ code, roleParam }: Props) {
     } else if (state.resultsStage === "graph" || state.resultsStage === "scoreboard") {
       setShowScoreboard(state.resultsStage === "scoreboard");
     }
+    if (state.phase === "question" && lastQKey.current !== qKey) {
+      lastQKey.current = qKey;
+      sfx.whoosh();
+    }
     if (state.phase === "answering" && lastQKey.current !== qKey) {
       lastQKey.current = qKey;
       setShowScoreboard(false);
+      setShowPlayerFeedback(false);
       setPicked(null);
       setTextAns("");
       const mn = state.question?.sliderMin ?? 0;
@@ -223,6 +230,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
     if (state.phase === "reveal" && lastRevealKey.current !== qKey) {
       lastRevealKey.current = qKey;
       if (me) {
+        setShowPlayerFeedback(true);
         if (me.lastCorrect) {
           sfx.correct();
           confetti({ particleCount: 55, spread: 70, origin: { y: 0.65 } });
@@ -237,6 +245,13 @@ export default function LiveRoom({ code, roleParam }: Props) {
       lastPodiumStage.current = state.podiumStage ?? 0;
     }
   }, [state, me]);
+
+  // Auto-dismiss student feedback card after 2.6s without cancelling on unrelated state ticks
+  useEffect(() => {
+    if (!showPlayerFeedback) return;
+    const t = window.setTimeout(() => setShowPlayerFeedback(false), 2600);
+    return () => window.clearTimeout(t);
+  }, [showPlayerFeedback]);
 
   // Keep raw personal question options in sync
   useEffect(() => {
@@ -254,7 +269,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
       if (e.key === "Enter" || e.key === " ") {
         if (state.phase === "lobby" && state.players.length > 0) {
           e.preventDefault();
-          void emitAck("game:start", { code });
+          void emitAck("game:start", { code, withIntro: true });
         } else if (state.phase === "reveal") {
           e.preventDefault();
           if (!showScoreboard) setResultsStage("scoreboard");
@@ -390,6 +405,11 @@ export default function LiveRoom({ code, roleParam }: Props) {
     </div>
   ) : null;
 
+  const leader = useMemo(() => {
+    if (!state?.players?.length) return undefined;
+    return [...state.players].sort((a, b) => b.score - a.score || (a.rank || 999) - (b.rank || 999))[0];
+  }, [state?.players]);
+
   const handleNext = () => {
     if (!showScoreboard) {
       setResultsStage("scoreboard");
@@ -406,7 +426,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
       {/* TOP BAR — matches Solo Practice GameScreen */}
       <div className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-5">
         <Logo light className="text-2xl sm:text-3xl" />
-        {state.phase !== "lobby" && state.phase !== "podium" && (
+        {state.phase !== "lobby" && state.phase !== "intro" && state.phase !== "podium" && (
           <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold sm:text-sm">
             {state.qIndex + 1} of {state.totalQuestions}
           </span>
@@ -419,16 +439,18 @@ export default function LiveRoom({ code, roleParam }: Props) {
         )}
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          {isHost && state.phase === "answering" && (
+          {isHost && (state.phase === "intro" || state.phase === "question" || state.phase === "answering") && (
             <>
-              <Button
-                variant="glass"
-                size="sm"
-                onClick={() => emitAck(state.paused ? "game:resume" : "game:pause", { code })}
-                title={state.paused ? "Resume timer" : "Pause timer"}
-              >
-                {state.paused ? <><Play className="h-4 w-4" /> <span className="hidden sm:inline">Resume</span></> : <><Pause className="h-4 w-4" /> <span className="hidden sm:inline">Pause</span></>}
-              </Button>
+              {state.phase === "answering" && (
+                <Button
+                  variant="glass"
+                  size="sm"
+                  onClick={() => emitAck(state.paused ? "game:resume" : "game:pause", { code })}
+                  title={state.paused ? "Resume timer" : "Pause timer"}
+                >
+                  {state.paused ? <><Play className="h-4 w-4" /> <span className="hidden sm:inline">Resume</span></> : <><Pause className="h-4 w-4" /> <span className="hidden sm:inline">Pause</span></>}
+                </Button>
+              )}
               <Button variant="glass" size="sm" onClick={() => emitAck("host:reveal", { code })}>
                 <SkipForward className="h-4 w-4" /> Skip
               </Button>
@@ -559,6 +581,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
               joinUrl={joinUrl}
               displayUrl={displayUrl}
               quizTitle={state.quizTitle}
+              subtitle="Live Arena"
               mode={state.mode}
               questionCount={state.totalQuestions}
               maxPlayers={state.settings.maxPlayers}
@@ -571,7 +594,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
               showBotButton={false}
               showStartButton={isHost}
               onToggleLock={isHost ? () => void emitAck("room:lock", { code, locked: !state.locked }) : undefined}
-              onStart={isHost ? () => void emitAck("game:start", { code }) : undefined}
+              onStart={isHost ? () => void emitAck("game:start", { code, withIntro: true }) : undefined}
               onKick={isHost ? (id) => void emitAck("player:kick", { code, participantId: id }) : undefined}
               onOpenPlayerTab={isHost ? () => window.open(joinUrl, "_blank") : undefined}
               tipText="Share the link or 4-digit PIN so students can join from any phone or computer. Click a name to remove it."
@@ -619,6 +642,31 @@ export default function LiveRoom({ code, roleParam }: Props) {
             </div>
           ))}
 
+        {/* GAME INTRO / RULES — EXACT SOLO GameIntro */}
+        {state.phase === "intro" && (
+          <GameIntro
+            quizTitle={state.quizTitle}
+            mode={state.mode}
+            players={state.players}
+            me={me}
+            phaseStartedAt={state.phaseStartedAt}
+            phaseEndsAt={state.phaseEndsAt}
+          />
+        )}
+
+        {/* QUESTION PREVIEW — EXACT SOLO GameQuestionPreview */}
+        {state.phase === "question" && q && (
+          <GameQuestionPreview
+            qIndex={state.qIndex}
+            totalQuestions={state.totalQuestions}
+            qType={q.type}
+            qText={hideQuestionOnPlayer ? `Get ready for Question ${state.qIndex + 1}!` : q.text}
+            points={q.points}
+            phaseStartedAt={state.phaseStartedAt}
+            phaseEndsAt={state.phaseEndsAt}
+          />
+        )}
+
         {/* HOST / SMARTBOARD SCOREBOARD — EXACT SOLO GameScoreboard */}
         {state.phase === "reveal" && (isHost || isSmartboard) && showScoreboard && (
           <GameScoreboard
@@ -627,6 +675,7 @@ export default function LiveRoom({ code, roleParam }: Props) {
             maxLives={state.settings.lives}
             teamStreak={state.teamStreak}
             teamBonus={state.teamBonus}
+            highlightLeader
             autoBanner={autoBanner}
             footer={
               isHost ? (
@@ -655,9 +704,14 @@ export default function LiveRoom({ code, roleParam }: Props) {
               media={q.media}
               optionCounts={q.optionCounts}
               qIndex={state.qIndex}
+              totalQuestions={state.totalQuestions}
               reveal={state.phase === "reveal"}
               paused={Boolean(state.paused)}
+              phaseStartedAt={state.phaseStartedAt}
               phaseEndsAt={state.phaseEndsAt}
+              timerStyle="bar"
+              hideWatermark
+              showTimesUpOverlay={state.phase === "reveal" && state.resultsStage !== "scoreboard" && (state.answered ?? 0) === 0}
               players={state.players}
               mode={state.mode}
               maxLives={state.settings.lives}
@@ -718,11 +772,14 @@ export default function LiveRoom({ code, roleParam }: Props) {
         {(state.phase === "answering" || state.phase === "reveal") && q && !isHost && !isSmartboard && (
           <div className="relative flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 sm:gap-3 sm:px-5 sm:pb-4">
             <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2 sm:gap-4">
+              <div className="flex items-center justify-center">
+                <span className="rounded-full bg-white/15 px-4 py-1 text-xs font-extrabold sm:text-sm">
+                  Question {state.qIndex + 1} of {state.totalQuestions}
+                  {q.type === "truefalse" ? " · True or false" : ""}
+                </span>
+              </div>
               <div className={cn("rounded-lg p-3 shadow-lg sm:p-5", feedbackBg ? "bg-transparent text-center text-white shadow-none" : "bg-white text-k-ink")}>
                 <div className="flex items-center gap-3">
-                  {state.phase === "answering" && state.phaseEndsAt && (
-                    <TimerCircle endsAt={state.phaseEndsAt} className="h-12 w-12 shrink-0 text-xl sm:h-16 sm:w-16 sm:text-2xl" />
-                  )}
                   <div className="min-w-0 flex-1 text-center">
                     {state.paused && (
                       <div className="mb-1 inline-block rounded-full bg-k-gold px-3 py-0.5 text-xs font-black text-k-ink">PAUSED BY HOST</div>
@@ -768,6 +825,25 @@ export default function LiveRoom({ code, roleParam }: Props) {
                   </div>
                 )}
               </div>
+
+              {state.phase === "answering" && state.phaseEndsAt && (
+                <PhaseProgress start={state.phaseStartedAt} end={state.phaseEndsAt} className="h-3 shrink-0" />
+              )}
+
+              {showPlayerFeedback && me && (
+                <div
+                  className="fixed inset-0 z-30 flex items-center justify-center bg-k-purple-deep/60 p-4 backdrop-blur-[2px]"
+                  onClick={() => setShowPlayerFeedback(false)}
+                >
+                  <FeedbackCard
+                    player={me}
+                    answered={Boolean(me.answers?.[state.qIndex])}
+                    mode={state.mode}
+                    maxLives={state.settings.lives}
+                    message={rankMessage(state.players, state.mode, me.id)}
+                  />
+                </div>
+              )}
 
               {q.type === "type_answer" || q.type === "word_cloud" ? (
                 state.phase === "reveal" && q.type === "type_answer" && q.acceptedAnswers ? (
@@ -939,6 +1015,43 @@ export default function LiveRoom({ code, roleParam }: Props) {
             </div>
           ))}
       </div>
+
+      {/* BOTTOM INFO BAR — matches Solo Practice SoloBar */}
+      {state.phase !== "lobby" && state.phase !== "podium" && (
+        <div className="relative z-20 flex min-h-14 shrink-0 flex-wrap items-center gap-2 bg-white px-3 py-2 text-k-ink sm:min-h-16 sm:gap-3 sm:px-5">
+          {me ? (
+            <>
+              <Avatar emoji={me.avatar} className="h-9 w-9 bg-k-lilac text-xl shadow-none" />
+              <span className="max-w-[140px] truncate font-extrabold sm:max-w-[220px]">{me.name}</span>
+              {me.team && <TeamChip team={me.team} />}
+              {me.streak >= 2 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-k-orange px-2.5 py-0.5 text-xs font-black text-white">
+                  <Flame className="h-3.5 w-3.5" /> {me.streak}x
+                </span>
+              )}
+              <span className="ml-auto rounded bg-k-ink px-4 py-1.5 text-lg font-black tabular-nums text-white">{fmt(me.score)}</span>
+            </>
+          ) : leader ? (
+            <>
+              <Avatar emoji={leader.avatar} className="h-9 w-9 bg-k-lilac text-xl shadow-none" />
+              <span className="max-w-[180px] truncate font-extrabold sm:max-w-[260px]">
+                {leader.name} <span className="text-xs font-bold text-k-ink/50">· leading</span>
+              </span>
+              {leader.streak >= 2 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-k-orange px-2.5 py-0.5 text-xs font-black text-white">
+                  <Flame className="h-3.5 w-3.5" /> {leader.streak}x
+                </span>
+              )}
+              <span className="ml-auto rounded bg-k-ink px-4 py-1.5 text-lg font-black tabular-nums text-white">{fmt(leader.score)}</span>
+            </>
+          ) : (
+            <>
+              <span className="font-extrabold">{state.quizTitle}</span>
+              <span className="ml-auto rounded bg-k-ink px-4 py-1.5 text-sm font-black text-white">PIN {state.pin}</span>
+            </>
+          )}
+        </div>
+      )}
 
       {/* ANTI-CHEAT ALERTS MODAL */}
       <Modal open={alertsOpen} onClose={() => setAlertsOpen(false)} title={`Anti-Cheat Alerts (${activeAlerts.length})`}>
