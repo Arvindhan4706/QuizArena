@@ -173,6 +173,11 @@ export class RoomManager {
 
     const qType = question.type || 'mcq';
     const stat = room.questionStats?.[question.id] || null;
+    const optionCounts = revealed && (qType === 'mcq' || qType === 'poll')
+      ? (question.options || []).map((_, idx) =>
+          Object.values(room.answers || {}).filter((a) => a && a.answerIndex === idx).length
+        )
+      : null;
     const responseBreakdown = revealed && stat?.responses
       ? Object.entries(stat.responses)
           .sort((a, b) => b[1] - a[1])
@@ -212,6 +217,7 @@ export class RoomManager {
         correctIndex: getCorrectIndices(question)[0],
         correctIndices: getCorrectIndices(question),
         explanation: question.explanation || '',
+        ...(optionCounts ? { optionCounts } : {}),
         ...(qType === 'type_answer' ? { acceptedAnswers: question.acceptedAnswers || [] } : {}),
         ...(qType === 'slider' ? { sliderCorrect: Number.isFinite(question.sliderCorrect) ? question.sliderCorrect : 50 } : {}),
         ...(qType === 'ordering' ? { correctOrder: (question.options || []).map((t) => t) } : {}),

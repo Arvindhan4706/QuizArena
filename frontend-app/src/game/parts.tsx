@@ -162,6 +162,7 @@ export function ResultsChart({
   correct,
   players,
   qIndex,
+  countsOverride,
   className,
 }: {
   type: QuestionType;
@@ -169,6 +170,7 @@ export function ResultsChart({
   correct: number[] | null;
   players: Player[];
   qIndex: number;
+  countsOverride?: number[];
   className?: string;
 }) {
   const [grown, setGrown] = useState(false);
@@ -176,7 +178,11 @@ export function ResultsChart({
     const id = requestAnimationFrame(() => setGrown(true));
     return () => cancelAnimationFrame(id);
   }, []);
-  const counts = options.map((_, i) => players.filter((p) => p.answers[qIndex]?.choice === i).length);
+  const counts = options.map((_, i) =>
+    Array.isArray(countsOverride) && typeof countsOverride[i] === "number"
+      ? countsOverride[i]
+      : players.filter((p) => p.answers[qIndex]?.choice === i).length
+  );
   const max = Math.max(1, ...counts);
   return (
     <div className={cn("flex h-full w-full items-stretch justify-center gap-2 sm:gap-5", className)}>

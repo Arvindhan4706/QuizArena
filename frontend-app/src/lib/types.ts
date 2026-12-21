@@ -158,6 +158,7 @@ export interface PublicQuestion {
   sliderCorrect?: number;
   sliderTolerance?: number;
   correctOrder?: string[];
+  optionCounts?: number[];
   responseBreakdown?: ResponseBreakdownItem[] | null;
   explanation?: string;
   timeLimit: number;

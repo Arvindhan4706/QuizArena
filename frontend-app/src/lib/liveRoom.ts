@@ -1,5 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 import { getSessionBearer } from "./api";
+import { normalizeAvatarEmoji } from "./meta";
 import type { CheatAlert, DisplayMode, ModeId, Phase, Player, ProgressionMode, PublicGameState, PublicQuestion, QuestionType, TeacherReport, TeamId } from "./types";
 
 let socketRef: Socket | null = null;
@@ -87,6 +88,7 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
         sliderCorrect: typeof cq.sliderCorrect === "number" ? cq.sliderCorrect : undefined,
         sliderTolerance: typeof cq.sliderTolerance === "number" ? cq.sliderTolerance : undefined,
         correctOrder: Array.isArray(cq.correctOrder) ? (cq.correctOrder as string[]) : undefined,
+        optionCounts: Array.isArray(cq.optionCounts) ? (cq.optionCounts as number[]) : undefined,
         responseBreakdown: Array.isArray(cq.responseBreakdown) ? (cq.responseBreakdown as { label: string; count: number }[]) : null,
         explanation: typeof cq.explanation === "string" ? cq.explanation : undefined,
         timeLimit: Math.max(5, Math.round(Number(cq.durationMs || 20000) / 1000)),
@@ -104,7 +106,7 @@ export function mapServerSnapshot(snap: Record<string, unknown>, personal?: Reco
     return {
       id: String(p.id),
       name: String(p.nickname || p.name || "Player"),
-      avatar: String(p.avatar || "🦊"),
+      avatar: normalizeAvatarEmoji(String(p.avatar || "")),
       isBot: Boolean(p.isBot),
       team: p.teamId === "crimson" || p.teamId === "cobalt" ? (p.teamId as TeamId) : undefined,
       score: Number(p.score || 0),
