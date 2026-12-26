@@ -1,4 +1,5 @@
 import { localStore } from './db.mjs';
+import { getStarterQuizById } from './starterQuizzes.mjs';
 
 export function extractToken(sessionToken, cookieHeader) {
   if (sessionToken && typeof sessionToken === 'string' && sessionToken.trim()) {
@@ -28,7 +29,8 @@ export function resolveSessionUser(sessionToken, cookieHeader) {
 
 export function getAuthoritativeQuiz(quizId) {
   if (!quizId) return null;
-  return localStore.getQuizById(String(quizId).trim());
+  const id = String(quizId).trim();
+  return localStore.getQuizById(id) || getStarterQuizById(id);
 }
 
 export function verifyHostQuizOwnership(quizId, user) {
@@ -39,9 +41,12 @@ export function verifyHostQuizOwnership(quizId, user) {
   if (!quiz) {
     return { ok: false, error: 'Quiz not found. Please create or select an existing quiz.' };
   }
-  const emailMatch = Boolean(user.email && quiz.creatorEmail && user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
-  if (quiz.creatorId && quiz.creatorId !== user.id && !emailMatch && user.role !== 'admin') {
-    return { ok: false, error: 'Forbidden: You can only host quizzes you created.' };
+  // Canonical read-only starter decks can be hosted by any authenticated user.
+  if (!quiz.isSeed) {
+    const emailMatch = Boolean(user.email && quiz.creatorEmail && user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
+    if (quiz.creatorId && quiz.creatorId !== user.id && !emailMatch && user.role !== 'admin') {
+      return { ok: false, error: 'Forbidden: You can only host quizzes you created.' };
+    }
   }
   if (!quiz.questions || quiz.questions.length === 0) {
     return { ok: false, error: 'This quiz has no questions yet. Add at least one question before hosting.' };

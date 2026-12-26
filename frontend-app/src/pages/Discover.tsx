@@ -4,7 +4,7 @@ import { cn } from "@/utils/cn";
 import { Button } from "@/components/ui";
 import { PageBanner, SiteLayout } from "@/components/Layout";
 import { QuizCard, QuizDetailsModal } from "@/components/QuizCard";
-import { getAllQuizzes, getAuthUser, refreshQuizzes, useStoreVersion } from "@/lib/store";
+import { getAllQuizzes, getAuthUser, refreshPublicQuizzes, refreshQuizzes, useStoreVersion } from "@/lib/store";
 import type { Quiz } from "@/lib/types";
 
 type Sort = "popular" | "newest" | "az" | "short";
@@ -13,6 +13,7 @@ export default function Discover({ params }: { params: URLSearchParams }) {
   useStoreVersion();
   const user = getAuthUser();
   useEffect(() => {
+    refreshPublicQuizzes().catch(() => {});
     if (user) refreshQuizzes().catch(() => {});
   }, [user?.id]);
   const all = getAllQuizzes();
@@ -38,7 +39,7 @@ export default function Discover({ params }: { params: URLSearchParams }) {
     });
   }, [all, term, subject, sort]);
 
-  const mine = all.filter((q) => !q.isSeed);
+  const mine = all.filter((q) => !q.isSeed && user && (q.creatorId === user.id || (!q.creatorId && user.role === "admin")));
   const mineIds = new Set(mine.slice(0, 4).map((q) => q.id));
   const filtering = !!term.trim() || subject !== "All";
   const allList = filtering ? results : results.filter((q) => !mineIds.has(q.id));

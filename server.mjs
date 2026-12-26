@@ -141,6 +141,41 @@ const httpServer = createServer(async (req, res) => {
       return serveFile(res, path.join(FRONTEND_DIR, 'favicon.svg'), 200, 'public, max-age=86400');
     }
 
+    if (pathname === '/sitemap.xml') {
+      const configuredBase = process.env.PUBLIC_URL || process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '';
+      const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'https';
+      const host = req.headers.host || `127.0.0.1:${port}`;
+      const base = (configuredBase || `${proto}://${host}`).replace(/\/+$/, '');
+      const routes = [
+        ['/', '1.0'],
+        ['/join', '0.9'],
+        ['/host', '0.9'],
+        ['/discover', '0.9'],
+        ['/modes', '0.8'],
+        ['/practice', '0.8'],
+        ['/create', '0.8'],
+        ['/library', '0.7'],
+        ['/about', '0.5'],
+        ['/faq', '0.5'],
+        ['/privacy', '0.3'],
+        ['/terms', '0.3'],
+      ];
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ...routes.map(([loc, prio]) => `  <url><loc>${base}${loc}</loc><priority>${prio}</priority></url>`),
+        '</urlset>',
+        '',
+      ].join('\n');
+      res.writeHead(200, {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+        'Content-Length': Buffer.byteLength(xml),
+      });
+      res.end(xml);
+      return;
+    }
+
     if (CLEAN_HTML_ROUTES[pathname]) {
       return serveFile(res, path.join(FRONTEND_DIR, CLEAN_HTML_ROUTES[pathname]), 200);
     }

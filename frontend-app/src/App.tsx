@@ -75,7 +75,7 @@ export default function App() {
         page = <Modes />;
         break;
       case "/create":
-        page = <Studio params={params} />;
+        page = <Studio key={hash} params={params} />;
         break;
       case "/library":
         page = <Library />;

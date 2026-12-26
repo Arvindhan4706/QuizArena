@@ -16,7 +16,7 @@ import {
   gradeQuestionAnswer,
   isCorrectAnswer,
 } from './schemas.mjs';
-import { resolveSessionUser, verifyHostQuizOwnership } from './quizStore.mjs';
+import { resolveSessionUser, verifyHostQuizOwnership, getAuthoritativeQuiz } from './quizStore.mjs';
 import { resolveRequestAuth } from './supabaseAuth.mjs';
 import { localStore } from './db.mjs';
 import {
@@ -199,6 +199,37 @@ export function setupSocketEngine(io) {
             authoritativeQuiz = raw.quiz;
           } else {
             return fail(ack, 'Authentication required: You must be registered and logged in to host a game room.');
+          }
+        } else if (parsed.data.quizId) {
+          // Explicit DB / starter quizId lookup with ownership check
+          const verification = verifyHostQuizOwnership(parsed.data.quizId, user);
+          if (!verification.ok) {
+            return fail(ack, verification.error);
+          }
+          authoritativeQuiz = verification.quiz;
+        } else if (parsed.data.quiz && Array.isArray(parsed.data.quiz.questions) && parsed.data.quiz.questions.length > 0) {
+          // Inline starter quiz sent by Host.tsx (or canonical starter id)
+          const existingOrStarter = getAuthoritativeQuiz(parsed.data.quiz.id);
+          if (existingOrStarter) {
+            const verification = verifyHostQuizOwnership(parsed.data.quiz.id, user);
+            if (!verification.ok) {
+              return fail(ack, verification.error);
+            }
+            authoritativeQuiz = verification.quiz;
+          } else {
+            authoritativeQuiz = {
+              id: parsed.data.quiz.id,
+              title: parsed.data.quiz.title || 'Starter Quiz',
+              isSeed: true,
+              questions: parsed.data.quiz.questions.map((qq, idx) => ({
+                ...qq,
+                id: qq.id || `q-${idx + 1}`,
+                type: qq.type || 'mcq',
+                timeLimit: Math.max(5, Math.min(120, Number(qq.timeLimit) || 20)),
+                explanation: qq.explanation || '',
+                hints: Array.isArray(qq.hints) ? qq.hints : [],
+              })),
+            };
           }
         } else {
           const verification = verifyHostQuizOwnership(quizId, user);
