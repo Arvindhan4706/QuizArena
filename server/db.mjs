@@ -1369,17 +1369,21 @@ class LocalStore {
     if (scope === 'all') {
       return [...this.data.userProfiles]
         .filter((p) => {
-          if (regLower === 'global') return true;
+          // Hide brand-new / zero-activity test accounts from the public leaderboard
+          if ((p.xp || 0) <= 0 && (p.totalPoints || 0) <= 0 && (p.gamesPlayed || 0) <= 0) return false;
           const u = this.findUserById(p.userId);
-          return (u?.region || 'global').toLowerCase() === regLower;
+          if (!u) return false;
+          if (regLower === 'global') return true;
+          return (u.region || 'global').toLowerCase() === regLower;
         })
-        .sort((a, b) => b.xp - a.xp)
+        .sort((a, b) => (b.xp || 0) - (a.xp || 0) || (b.totalPoints || 0) - (a.totalPoints || 0))
         .slice(0, limit)
         .map((p, i) => {
           const u = this.findUserById(p.userId);
           return {
             rank: i + 1, userId: p.userId, name: u?.nickname || u?.name || 'Player', avatar: u?.avatar || 'kaelen',
-            region: u?.region || 'global', xp: p.xp, totalPoints: p.totalPoints || 0, level: p.level, gamesWon: p.gamesWon, streak: p.currentStreak,
+            region: u?.region || 'global', xp: p.xp || 0, totalPoints: p.totalPoints || 0, level: p.level || 1,
+            gamesPlayed: p.gamesPlayed || 0, gamesWon: p.gamesWon || 0, streak: p.currentStreak || 0,
             isGuest: Boolean(u?.isGuest), accountLinked: Boolean(u?.accountLinked),
           };
         });

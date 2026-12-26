@@ -123,3 +123,59 @@ export default function Auth({ mode, nextPath }: { mode: "login" | "register"; n
     </div>
   );
 }
+
+export function VerifyEmailPage({ token }: { token: string | null }) {
+  const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
+  const [message, setMessage] = useState("Verifying your email address…");
+
+  useEffect(() => {
+    let alive = true;
+    const t = (token || "").trim();
+    if (t.length < 16) {
+      setStatus("error");
+      setMessage("Verification link is invalid or missing a token.");
+      return;
+    }
+    apiFetch<{ ok: boolean; message?: string; error?: string }>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token: t }),
+    })
+      .then((res) => {
+        if (!alive) return;
+        if (res.ok && res.data.ok) {
+          setStatus("ok");
+          setMessage(res.data.message || "Email address verified successfully.");
+        } else {
+          setStatus("error");
+          setMessage(res.data.error || "Verification link is invalid or expired.");
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setStatus("error");
+        setMessage("Could not verify your email right now. Please try again.");
+      });
+    return () => { alive = false; };
+  }, [token]);
+
+  return (
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-k-purple px-4 py-12 text-white">
+      <ShapesBackground intense />
+      <div className="relative z-10 w-full max-w-md rounded-xl bg-white p-6 text-center text-k-ink shadow-2xl">
+        <a href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }} className="inline-block">
+          <Logo className="text-4xl" />
+        </a>
+        <h1 className="mt-4 text-2xl font-black">
+          {status === "loading" ? "Verifying email…" : status === "ok" ? "Email verified!" : "Verification failed"}
+        </h1>
+        <p className="mt-2 text-sm font-semibold text-k-ink/70">{message}</p>
+        <div className="mt-5 flex justify-center gap-2">
+          <Button variant="purple" onClick={() => navigate(status === "ok" ? "/library" : "/login")}>
+            {status === "ok" ? "Go to My Games" : "Sign in"}
+          </Button>
+          <Button variant="lilac" onClick={() => navigate("/")}>Home</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

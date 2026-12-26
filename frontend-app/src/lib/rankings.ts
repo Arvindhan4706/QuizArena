@@ -18,15 +18,32 @@ export async function refreshRankings(): Promise<RankRow[]> {
   if (fetching) return cachedRows;
   fetching = true;
   try {
-    const res = await apiFetch<{ ok: boolean; leaderboard?: Array<{ name?: string; nickname?: string; avatar?: string; totalScore?: number; points?: number; gamesPlayed?: number; games?: number; isMe?: boolean }> }>("/api/leaderboard");
+    const res = await apiFetch<{
+      ok: boolean;
+      leaderboard?: Array<{
+        name?: string;
+        nickname?: string;
+        avatar?: string;
+        totalPoints?: number;
+        totalScore?: number;
+        points?: number;
+        xp?: number;
+        gamesPlayed?: number;
+        games?: number;
+        gamesWon?: number;
+        isMe?: boolean;
+      }>;
+    }>("/api/leaderboard");
     if (res.ok && Array.isArray(res.data.leaderboard)) {
-      cachedRows = res.data.leaderboard.map((r) => ({
-        name: String(r.name || r.nickname || "Player"),
-        avatar: normalizeAvatarEmoji(r.avatar),
-        points: Number(r.totalScore ?? r.points ?? 0),
-        games: Number(r.gamesPlayed ?? r.games ?? 0),
-        me: Boolean(r.isMe),
-      }));
+      cachedRows = res.data.leaderboard
+        .map((r) => ({
+          name: String(r.name || r.nickname || "Player"),
+          avatar: normalizeAvatarEmoji(r.avatar),
+          points: Number(r.totalPoints ?? r.xp ?? r.totalScore ?? r.points ?? 0),
+          games: Number(r.gamesPlayed ?? r.games ?? r.gamesWon ?? 0),
+          me: Boolean(r.isMe),
+        }))
+        .filter((r) => r.points > 0 || r.games > 0);
       listeners.forEach((cb) => cb());
     }
   } catch {

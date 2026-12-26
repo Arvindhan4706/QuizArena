@@ -6,6 +6,8 @@ export interface AuthUser {
   avatar?: string;
   role?: string;
   isGuest?: boolean;
+  emailVerified?: boolean;
+  onboardingCompleted?: boolean;
   stats?: {
     gamesPlayed?: number;
     wins?: number;
