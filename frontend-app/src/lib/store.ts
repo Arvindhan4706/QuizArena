@@ -309,6 +309,13 @@ export async function saveQuiz(quiz: Quiz): Promise<{ ok: boolean; quiz?: Quiz; 
     publicQuizzes = publicQuizzes.filter((q) => q.id !== saved.id);
   }
   setDraft(null);
+  if (!currentUser.onboardingCompleted) {
+    currentUser = { ...currentUser, onboardingCompleted: true };
+    apiFetch("/api/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ onboardingCompleted: true }),
+    }).catch(() => {});
+  }
   emit();
   return { ok: true, quiz: saved };
 }
@@ -443,10 +450,14 @@ export function saveProfile(p: Partial<Profile>) {
   const next = { ...getProfile(), ...p };
   writeSession("andzee:guest_profile", next);
   if (currentUser) {
-    currentUser = { ...currentUser, name: next.nickname, avatar: next.avatar };
+    const patchBody: Record<string, unknown> = { name: next.nickname, nickname: next.nickname, avatar: next.avatar };
+    if (!currentUser.onboardingCompleted) {
+      patchBody.onboardingCompleted = true;
+    }
+    currentUser = { ...currentUser, name: next.nickname, avatar: next.avatar, onboardingCompleted: true };
     apiFetch("/api/auth/profile", {
       method: "PATCH",
-      body: JSON.stringify({ name: next.nickname, nickname: next.nickname, avatar: next.avatar }),
+      body: JSON.stringify(patchBody),
     }).catch(() => {});
   }
   emit();

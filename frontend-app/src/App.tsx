@@ -12,7 +12,7 @@ import Studio from "@/pages/Studio";
 import Library from "@/pages/Library";
 import Profile from "@/pages/Profile";
 import LiveRoom from "@/pages/LiveRoom";
-import Auth from "@/pages/Auth";
+import Auth, { VerifyEmailPage } from "@/pages/Auth";
 import Challenge from "@/pages/Challenge";
 import { AboutPage, FaqPage, PrivacyPage, TermsPage } from "@/pages/InfoPages";
 
@@ -28,6 +28,7 @@ const TITLES: Record<string, string> = {
   "/profile": "Profile & Rankings — Andzee!",
   "/login": "Sign In — Andzee!",
   "/register": "Create Account — Andzee!",
+  "/verify-email": "Verify Email — Andzee!",
   "/faq": "Help & FAQ — Andzee!",
   "/about": "About & Contact — Andzee!",
   "/privacy": "Privacy Policy — Andzee!",
@@ -91,6 +92,9 @@ export default function App() {
         break;
       case "/register":
         page = <Auth mode="register" nextPath={params.get("next")} />;
+        break;
+      case "/verify-email":
+        page = <VerifyEmailPage token={params.get("token")} />;
         break;
       case "/faq":
         page = <FaqPage />;
