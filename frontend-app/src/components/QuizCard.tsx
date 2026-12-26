@@ -4,7 +4,7 @@ import { cn } from "@/utils/cn";
 import { Button, CoverArt, Modal, Shape, toast } from "./ui";
 import type { Quiz } from "@/lib/types";
 import { answerStyle, isImageUrl } from "@/lib/meta";
-import { downloadFile, duplicateQuiz, quizToCsv } from "@/lib/store";
+import { downloadFile, duplicateQuiz, getAuthUser, quizToCsv } from "@/lib/store";
 import { navigate } from "@/lib/router";
 
 export function compactNumber(n: number): string {
@@ -29,6 +29,8 @@ export function DifficultyPill({ d }: { d: string }) {
 }
 
 export function QuizCard({ quiz, onClick, className }: { quiz: Quiz; onClick: () => void; className?: string }) {
+  const user = getAuthUser();
+  const isOwner = Boolean(!quiz.isSeed && user && (quiz.creatorId === user.id || user.role === "admin"));
   return (
     <button
       type="button"
@@ -41,8 +43,11 @@ export function QuizCard({ quiz, onClick, className }: { quiz: Quiz; onClick: ()
       <div className="relative">
         <CoverArt cover={quiz.cover} className="aspect-[16/9] w-full" emojiClass="text-6xl transition-transform duration-300 group-hover:scale-110" />
         <span className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-0.5 text-xs font-bold text-white">{quiz.questions.length} Qs</span>
-        {!quiz.isSeed && (
+        {isOwner && (
           <span className="absolute left-2 top-2 rounded bg-white px-2 py-0.5 text-[11px] font-extrabold text-k-purple shadow">Yours</span>
+        )}
+        {!quiz.isSeed && !isOwner && (
+          <span className="absolute left-2 top-2 rounded bg-k-blue px-2 py-0.5 text-[11px] font-extrabold text-white shadow">Community</span>
         )}
       </div>
       <div className="flex flex-1 flex-col p-3.5">
@@ -67,13 +72,16 @@ export function QuizCard({ quiz, onClick, className }: { quiz: Quiz; onClick: ()
 export function QuizDetailsModal({ quiz, onClose }: { quiz: Quiz | null; onClose: () => void }) {
   const [showAnswers, setShowAnswers] = useState(false);
   if (!quiz) return null;
+  const user = getAuthUser();
+  const isOwner = Boolean(!quiz.isSeed && user && (quiz.creatorId === user.id || user.role === "admin"));
+  const canHostDirectly = Boolean(quiz.isSeed || isOwner);
 
-  const duplicate = async () => {
+  const duplicate = async (goHost = false) => {
     const copy = await duplicateQuiz(quiz.id);
     if (copy) {
-      toast("Copied to My Games, opening the Studio…", "success");
+      toast(goHost ? "Copied to My Games — ready to host!" : "Copied to My Games, opening the Studio…", "success");
       onClose();
-      navigate(`/create?id=${copy.id}`);
+      navigate(goHost ? `/host?quiz=${copy.id}` : `/create?id=${copy.id}`);
     } else {
       toast("Sign in first to duplicate quizzes to your library.", "error");
       onClose();
@@ -104,19 +112,25 @@ export function QuizDetailsModal({ quiz, onClose }: { quiz: Quiz | null; onClose
             <span>by {quiz.author}</span>
           </div>
           <div className="mt-5 grid grid-cols-2 gap-2">
-            <Button variant="purple" href={`/host?quiz=${quiz.id}`}>
-              <Radio className="h-4 w-4" /> Host live
-            </Button>
+            {canHostDirectly ? (
+              <Button variant="purple" href={`/host?quiz=${quiz.id}`}>
+                <Radio className="h-4 w-4" /> Host live
+              </Button>
+            ) : (
+              <Button variant="purple" onClick={() => void duplicate(true)}>
+                <Radio className="h-4 w-4" /> Host copy
+              </Button>
+            )}
             <Button variant="green" href={`/practice?quiz=${quiz.id}`}>
               <Play className="h-4 w-4" /> Solo practice
             </Button>
-            {quiz.isSeed ? (
-              <Button variant="lilac" onClick={duplicate}>
-                <Copy className="h-4 w-4" /> Duplicate
-              </Button>
-            ) : (
+            {isOwner ? (
               <Button variant="lilac" href={`/create?id=${quiz.id}`}>
                 <Pencil className="h-4 w-4" /> Edit
+              </Button>
+            ) : (
+              <Button variant="lilac" onClick={() => void duplicate(false)}>
+                <Copy className="h-4 w-4" /> Duplicate
               </Button>
             )}
             <Button

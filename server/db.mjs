@@ -577,6 +577,36 @@ class LocalStore {
     }));
   }
 
+  getPublicQuizzes(filter = {}) {
+    let list = this.data.quizzes.filter((q) => !q.isArchived && q.isPublished !== false);
+    if (filter.subject && filter.subject !== 'All games' && filter.subject !== 'All') {
+      list = list.filter((q) => q.subject?.toLowerCase() === filter.subject.toLowerCase());
+    }
+    if (filter.category) {
+      list = list.filter((q) => q.categoryId?.toLowerCase() === filter.category.toLowerCase());
+    }
+    if (filter.search) {
+      const s = filter.search.toLowerCase();
+      list = list.filter(
+        (q) =>
+          q.title?.toLowerCase().includes(s) ||
+          q.description?.toLowerCase().includes(s) ||
+          q.subject?.toLowerCase().includes(s) ||
+          q.creatorName?.toLowerCase().includes(s)
+      );
+    }
+    list.sort((a, b) => (b.plays || 0) - (a.plays || 0) || new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+    return list.map((quiz) => {
+      const { creatorEmail: _email, shareToken: _tok, ...safeQuiz } = quiz;
+      return {
+        ...safeQuiz,
+        questions: this.data.questions
+          .filter((q) => q.quizId === quiz.id)
+          .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0)),
+      };
+    });
+  }
+
   getQuizById(id) {
     const quiz = this.data.quizzes.find((q) => q.id === id);
     if (!quiz) return null;
@@ -680,7 +710,9 @@ class LocalStore {
     const existing = this.getQuizById(quizId);
     if (!existing) return { ok: false, error: 'Quiz not found' };
     const user = this.findUserById(actorId);
-    if (existing.creatorId !== actorId && user?.role !== 'admin') {
+    const emailMatch = Boolean(user?.email && existing.creatorEmail && user.email.toLowerCase() === existing.creatorEmail.toLowerCase());
+    const isPublic = existing.isPublished !== false && !existing.isArchived;
+    if (existing.creatorId !== actorId && !emailMatch && user?.role !== 'admin' && !isPublic) {
       return { ok: false, error: 'Unauthorized to duplicate this quiz' };
     }
     const newId = `quiz-${Date.now()}`;
@@ -693,6 +725,7 @@ class LocalStore {
       subject: existing.subject,
       difficulty: existing.difficulty,
       creatorId: actorId,
+      creatorEmail: user?.email || null,
       creatorName: user?.name || existing.creatorName,
       questions: (existing.questions || []).map((q, idx) => ({ ...q, id: `${newId}-q${idx + 1}` })),
       isPublished: true,
@@ -767,13 +800,88 @@ class LocalStore {
     const quiz = this.data.quizzes.find((q) => q.id === quizId);
     if (!quiz) return { ok: false, error: 'Quiz not found' };
     const user = this.findUserById(actorId);
-    if (quiz.creatorId !== actorId && user?.role !== 'admin') {
+    const emailMatch = Boolean(user?.email && quiz.creatorEmail && user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
+    if (quiz.creatorId !== actorId && !emailMatch && user?.role !== 'admin') {
       return { ok: false, error: 'Unauthorized to archive this quiz' };
     }
     quiz.isArchived = !quiz.isArchived;
     quiz.updatedAt = new Date().toISOString();
     this.save();
-    return { ok: true, isArchived: quiz.isArchived };
+    const full = this.getQuizById(quizId);
+    void pgUpsertQuiz(full);
+    return { ok: true, isArchived: quiz.isArchived, quiz: full };
+  }
+
+  patchQuiz(quizId, actorId, updates = {}) {
+    const quiz = this.data.quizzes.find((q) => q.id === quizId);
+    if (!quiz) return { ok: false, status: 404, error: 'Quiz not found' };
+    const user = this.findUserById(actorId);
+    const emailMatch = Boolean(user?.email && quiz.creatorEmail && user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
+    if (quiz.creatorId !== actorId && !emailMatch && user?.role !== 'admin') {
+      return { ok: false, status: 403, error: 'Unauthorized to modify this quiz' };
+    }
+
+    const now = new Date().toISOString();
+    if (updates.title !== undefined) quiz.title = updates.title;
+    if (updates.description !== undefined) quiz.description = updates.description;
+    if (updates.subject !== undefined) {
+      quiz.subject = updates.subject;
+      quiz.categoryId = (updates.subject || 'general').toLowerCase();
+    }
+    if (updates.difficulty !== undefined) quiz.difficulty = updates.difficulty;
+    if (updates.coverUrl !== undefined) quiz.coverUrl = String(updates.coverUrl || '');
+    if (typeof updates.isPublished === 'boolean') quiz.isPublished = updates.isPublished;
+    if (typeof updates.isArchived === 'boolean') quiz.isArchived = updates.isArchived;
+    quiz.updatedAt = now;
+
+    if (Array.isArray(updates.questions)) {
+      this.data.questions = this.data.questions.filter((q) => q.quizId !== quizId);
+      updates.questions.forEach((q, index) => {
+        this.data.questions.push({
+          id: q.id || `${quizId}-q${index + 1}`,
+          quizId,
+          type: q.type || 'mcq',
+          prompt: q.prompt,
+          options: Array.isArray(q.options) ? q.options : [],
+          correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : 0,
+          correctIndices: Array.isArray(q.correctIndices) && q.correctIndices.length > 0 ? q.correctIndices : [Number.isInteger(q.correctIndex) ? q.correctIndex : 0],
+          acceptedAnswers: Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : [],
+          ...(Number.isFinite(q.sliderMin) ? { sliderMin: q.sliderMin } : {}),
+          ...(Number.isFinite(q.sliderMax) ? { sliderMax: q.sliderMax } : {}),
+          ...(Number.isFinite(q.sliderCorrect) ? { sliderCorrect: q.sliderCorrect } : {}),
+          ...(Number.isFinite(q.sliderTolerance) ? { sliderTolerance: q.sliderTolerance } : {}),
+          explanation: q.explanation || '',
+          hints: q.hints || [],
+          timeLimit: q.timeLimit || 20,
+          mediaType: q.mediaType || 'none',
+          mediaUrl: q.mediaUrl || '',
+          orderIndex: index,
+        });
+      });
+    }
+
+    if (updates.title !== undefined || updates.description !== undefined || Array.isArray(updates.questions)) {
+      const fullAfter = this.getQuizById(quizId);
+      const versions = this.data.quizVersions.filter((v) => v.quizId === quizId);
+      this.data.quizVersions.unshift({
+        id: randomUUID(),
+        quizId,
+        versionNumber: versions.length + 1,
+        snapshot: {
+          title: fullAfter.title,
+          description: fullAfter.description,
+          subject: fullAfter.subject,
+          difficulty: fullAfter.difficulty,
+          questions: fullAfter.questions,
+        },
+        publishedAt: now,
+      });
+    }
+
+    this.save();
+    const updated = this.getQuizById(quizId);
+    void pgUpsertQuiz(updated);
+    return { ok: true, quiz: updated, isArchived: Boolean(updated.isArchived) };
   }
 
   getQuizVersions(quizId, actorId) {

@@ -14,6 +14,7 @@ function emit() {
 let currentUser: AuthUser | null = null;
 let authLoaded = false;
 let cloudQuizzes: Quiz[] = [];
+let publicQuizzes: Quiz[] = [];
 let historyCache: HistoryEntry[] = [];
 let soundOn = true;
 let draftQuiz: Quiz | null = null;
@@ -112,6 +113,7 @@ function mapServerQuiz(raw: Record<string, unknown>, idx = 0): Quiz {
     createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
     isSeed: false,
+    isPublished: raw.isPublished !== false,
     creatorId: raw.creatorId ? String(raw.creatorId) : null,
   };
 }
@@ -124,7 +126,7 @@ function toServerPayload(quiz: Quiz) {
     ...(quiz.coverUrl || quiz.cover?.imageUrl ? { coverUrl: quiz.coverUrl || quiz.cover?.imageUrl } : {}),
     subject: quiz.subject || "General",
     difficulty: quiz.difficulty || "Medium",
-    isPublished: true,
+    isPublished: quiz.isPublished !== false,
     questions: quiz.questions.map((q, idx) => {
       const serverType = q.type === "quiz" || q.type === "truefalse" ? "mcq" : q.type;
       const cleanOpts = (q.type === "truefalse" ? ["True", "False"] : q.options)
@@ -170,7 +172,10 @@ export function initStore(): Promise<void> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
     const u = await refreshAuth();
-    if (u) await refreshQuizzes();
+    await Promise.all([
+      u ? refreshQuizzes() : Promise.resolve([]),
+      refreshPublicQuizzes(),
+    ]);
   })();
   return initPromise;
 }
@@ -200,6 +205,19 @@ export async function refreshQuizzes(): Promise<Quiz[]> {
   }
   emit();
   return cloudQuizzes;
+}
+
+export async function refreshPublicQuizzes(): Promise<Quiz[]> {
+  try {
+    const res = await apiFetch<{ ok: boolean; quizzes?: Record<string, unknown>[] }>("/api/quizzes/public?limit=50");
+    if (res.ok && Array.isArray(res.data.quizzes)) {
+      publicQuizzes = res.data.quizzes.map((r, i) => mapServerQuiz(r, i));
+    }
+  } catch {
+    /* keep existing */
+  }
+  emit();
+  return publicQuizzes;
 }
 
 export function getAuthUser(): AuthUser | null {
@@ -241,7 +259,7 @@ export function getUserQuizzes(): Quiz[] {
 export function getAllQuizzes(): Quiz[] {
   const seen = new Set<string>();
   const out: Quiz[] = [];
-  for (const q of [...getUserQuizzes(), ...SEED_QUIZZES]) {
+  for (const q of [...getUserQuizzes(), ...publicQuizzes, ...SEED_QUIZZES]) {
     if (seen.has(q.id)) continue;
     seen.add(q.id);
     out.push(q);
@@ -272,15 +290,24 @@ export async function saveQuiz(quiz: Quiz): Promise<{ ok: boolean; quiz?: Quiz; 
     return { ok: false, error: "Please sign in to save your quiz to the cloud." };
   }
   const payload = toServerPayload(quiz);
-  const res = await apiFetch<{ ok: boolean; quiz?: Record<string, unknown>; error?: string }>("/api/quizzes", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  const isExistingServerQuiz = Boolean(quiz.id && !quiz.id.startsWith("qz_") && !quiz.id.startsWith("seed-"));
+  const res = await apiFetch<{ ok: boolean; quiz?: Record<string, unknown>; error?: string }>(
+    isExistingServerQuiz ? `/api/quizzes/${encodeURIComponent(quiz.id)}` : "/api/quizzes",
+    {
+      method: isExistingServerQuiz ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    }
+  );
   if (!res.ok || !res.data.quiz) {
     return { ok: false, error: res.data.error || "Could not save quiz." };
   }
   const saved = mapServerQuiz(res.data.quiz);
   cloudQuizzes = [saved, ...cloudQuizzes.filter((q) => q.id !== saved.id)];
+  if (saved.isPublished !== false) {
+    publicQuizzes = [saved, ...publicQuizzes.filter((q) => q.id !== saved.id)];
+  } else {
+    publicQuizzes = publicQuizzes.filter((q) => q.id !== saved.id);
+  }
   setDraft(null);
   emit();
   return { ok: true, quiz: saved };
@@ -290,6 +317,7 @@ export async function deleteQuiz(id: string): Promise<boolean> {
   const res = await apiFetch(`/api/quizzes/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (res.ok) {
     cloudQuizzes = cloudQuizzes.filter((q) => q.id !== id);
+    publicQuizzes = publicQuizzes.filter((q) => q.id !== id);
     emit();
     return true;
   }
@@ -306,6 +334,7 @@ export async function duplicateQuiz(id: string): Promise<Quiz | undefined> {
     author: getProfile().nickname,
     plays: 0,
     isSeed: false,
+    isPublished: true,
     questions: src.questions.map((q) => ({ ...structuredClone(q), id: uid("q_") })),
   };
   const saved = await saveQuiz(copy);
@@ -352,6 +381,7 @@ export function newQuiz(): Quiz {
     createdAt: now,
     updatedAt: now,
     isSeed: false,
+    isPublished: true,
   };
 }
 

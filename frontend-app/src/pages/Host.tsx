@@ -5,7 +5,7 @@ import { PageBanner, SiteLayout } from "@/components/Layout";
 import { ModePicker, QuizPicker, SettingsPanel, SetupCard } from "@/components/GameSetup";
 import { getSessionBearer } from "@/lib/api";
 import { emitAck, getLiveSocket, saveHostCreds } from "@/lib/liveRoom";
-import { getAllQuizzes, getAuthUser, refreshQuizzes, useStoreVersion } from "@/lib/store";
+import { duplicateQuiz, getAllQuizzes, getAuthUser, refreshPublicQuizzes, refreshQuizzes, useStoreVersion } from "@/lib/store";
 import { DEFAULT_SETTINGS, MODE_LIST, MODE_META } from "@/lib/meta";
 import { navigate } from "@/lib/router";
 import { sfx } from "@/lib/sound";
@@ -29,6 +29,10 @@ export default function Host({ params }: { params: URLSearchParams }) {
 
   useEffect(() => {
     getLiveSocket();
+    refreshPublicQuizzes().then((pub) => {
+      const p = params.get("quiz") || params.get("quizId");
+      if (p && pub.some((q) => q.id === p)) setQuizId(p);
+    }).catch(() => {});
     if (!user) return;
     refreshQuizzes().then((list) => {
       const p = params.get("quiz") || params.get("quizId");
@@ -40,6 +44,9 @@ export default function Host({ params }: { params: URLSearchParams }) {
 
   const quiz = quizzes.find((q) => q.id === quizId);
   const playable = quiz ? quiz.questions.length : 0;
+  const isForeignCommunityQuiz = Boolean(
+    quiz && !quiz.isSeed && quiz.creatorId && user && quiz.creatorId !== user.id && user.role !== "admin"
+  );
 
   const launch = async () => {
     if (!quiz || playable === 0) return;
@@ -50,25 +57,20 @@ export default function Host({ params }: { params: URLSearchParams }) {
     }
     setLaunching(true);
     try {
+      let hostQuizId = quiz.id;
+      let hostQuizTitle = quiz.title;
+      if (isForeignCommunityQuiz) {
+        const copied = await duplicateQuiz(quiz.id);
+        if (!copied) {
+          toast("Could not copy this community quiz to host.", "error");
+          setLaunching(false);
+          return;
+        }
+        hostQuizId = copied.id;
+        hostQuizTitle = copied.title;
+      }
       const res = await emitAck<{ ok?: boolean; error?: string; code?: string; hostToken?: string; quizTitle?: string }>("room:create", {
-        quizId: quiz.isSeed ? undefined : quiz.id,
-        quiz: quiz.isSeed
-          ? {
-              id: quiz.id,
-              title: quiz.title,
-              questions: quiz.questions.map((qq, idx) => ({
-                id: qq.id || `q-${idx + 1}`,
-                type: qq.type === "quiz" || qq.type === "truefalse" ? "mcq" : qq.type,
-                prompt: qq.text,
-                options: qq.options,
-                correctIndex: qq.correct[0] ?? 0,
-                correctIndices: qq.correct.length ? qq.correct : [0],
-                explanation: qq.explanation || "",
-                hints: qq.clues || [],
-                timeLimit: qq.timeLimit || 20,
-              })),
-            }
-          : undefined,
+        quizId: hostQuizId,
         mode,
         maxPlayers: Math.max(2, settings.maxPlayers),
         sessionToken: getSessionBearer() || undefined,
@@ -84,7 +86,7 @@ export default function Host({ params }: { params: URLSearchParams }) {
         setLaunching(false);
         return;
       }
-      saveHostCreds({ code: res.code, hostToken: res.hostToken, quizTitle: res.quizTitle || quiz.title });
+      saveHostCreds({ code: res.code, hostToken: res.hostToken, quizTitle: res.quizTitle || hostQuizTitle });
       sfx.go();
       navigate(`/room/${res.code}?role=host`);
     } catch {
@@ -138,7 +140,7 @@ export default function Host({ params }: { params: URLSearchParams }) {
               </span>
             </div>
             <Button id="launch-room-btn" variant="green" size="lg" className="mt-4 w-full" onClick={() => void launch()} disabled={!quiz || playable === 0 || launching}>
-              <Rocket className="h-5 w-5" /> {launching ? "Allocating Live Room…" : "Launch live room PIN"}
+              <Rocket className="h-5 w-5" /> {launching ? "Allocating Live Room…" : isForeignCommunityQuiz ? "Copy & launch live room" : "Launch live room PIN"}
             </Button>
             <p className="mt-3 flex items-start gap-2 text-xs font-semibold text-white/65">
               <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Real-time server room — students join from any phone, tablet, or laptop with the 4-digit PIN.

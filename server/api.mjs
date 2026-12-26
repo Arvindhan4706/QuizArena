@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { localStore } from './db.mjs';
+import { getStarterQuizById, STARTER_QUIZZES } from './starterQuizzes.mjs';
 import { QUESTION_TYPES, gradeQuestionAnswer } from './schemas.mjs';
 import { sanitizeNickname } from './antiCheat.mjs';
 import {
@@ -286,6 +287,10 @@ const quizSaveSchema = z.object({
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   questions: z.array(quizQuestionSchema).min(1, 'Add at least one question to save'),
   isPublished: z.boolean().optional().default(true),
+});
+
+const quizPatchSchema = quizSaveSchema.partial().extend({
+  isArchived: z.boolean().optional(),
 });
 
 const reportSchema = z.object({
@@ -981,11 +986,46 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     // --- QUIZZES ---
+    if (pathname === '/api/quizzes/public' && method === 'GET') {
+      const limit = Math.min(50, Math.max(1, Number(urlObj.searchParams.get('limit') || 20)));
+      const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
+      const subject = urlObj.searchParams.get('subject') || undefined;
+      const category = urlObj.searchParams.get('category') || undefined;
+      const search = urlObj.searchParams.get('search') || undefined;
+      const includeStarters = urlObj.searchParams.get('includeStarters') === '1';
+
+      let all = localStore.getPublicQuizzes({ subject, category, search });
+      if (includeStarters) {
+        const sTerm = search ? search.toLowerCase() : '';
+        const filteredStarters = STARTER_QUIZZES.filter((q) => {
+          if (subject && subject !== 'All' && subject !== 'All games' && q.subject.toLowerCase() !== subject.toLowerCase()) return false;
+          if (category && q.categoryId.toLowerCase() !== category.toLowerCase()) return false;
+          if (sTerm && !`${q.title} ${q.description} ${q.subject} ${q.creatorName}`.toLowerCase().includes(sTerm)) return false;
+          return true;
+        });
+        const seen = new Set(all.map((q) => q.id));
+        all = [...all, ...filteredStarters.filter((q) => !seen.has(q.id))];
+      }
+      const total = all.length;
+      const paged = all.slice((page - 1) * limit, page * limit);
+      return sendJson(res, 200, { ok: true, quizzes: paged, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    }
+
     if (pathname === '/api/quizzes') {
       if (method === 'GET') {
-        const ctx = (await resolveAuthenticatedUser(req, res));
         const limit = Math.min(50, Math.max(1, Number(urlObj.searchParams.get('limit') || 20)));
         const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
+        if (urlObj.searchParams.get('scope') === 'public') {
+          const all = localStore.getPublicQuizzes({
+            subject: urlObj.searchParams.get('subject') || undefined,
+            category: urlObj.searchParams.get('category') || undefined,
+            search: urlObj.searchParams.get('search') || undefined,
+          });
+          const total = all.length;
+          const paged = all.slice((page - 1) * limit, page * limit);
+          return sendJson(res, 200, { ok: true, quizzes: paged, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+        }
+        const ctx = (await resolveAuthenticatedUser(req, res));
         if (!ctx) return sendJson(res, 200, { ok: true, quizzes: [], pagination: { page: 1, limit, total: 0, totalPages: 0 } });
         const creatorId = ctx.user.role === 'admin' && urlObj.searchParams.get('all') === '1' ? undefined : ctx.user.id;
         const creatorEmail = creatorId ? (ctx.user.email || undefined) : undefined;
@@ -1292,13 +1332,20 @@ export async function handleApiRequest(req, res, urlObj) {
       const quizId = decodeURIComponent(quizByIdMatch[1]);
       const ctx = (await resolveAuthenticatedUser(req, res));
       if (method === 'GET') {
+        const starter = getStarterQuizById(quizId);
+        if (starter) return sendJson(res, 200, { ok: true, quiz: starter });
+
         const quiz = localStore.getQuizById(quizId);
         if (!quiz) return sendJson(res, 404, { ok: false, error: 'Quiz not found' });
         const emailMatch = Boolean(ctx?.user?.email && quiz.creatorEmail && ctx.user.email.toLowerCase() === quiz.creatorEmail.toLowerCase());
-        if (!ctx || (quiz.creatorId !== ctx.user.id && !emailMatch && ctx.user.role !== 'admin')) {
+        const isOwner = Boolean(ctx && (quiz.creatorId === ctx.user.id || emailMatch || ctx.user.role === 'admin'));
+        const isPublic = quiz.isPublished !== false && !quiz.isArchived;
+        if (!isOwner && !isPublic) {
           return sendJson(res, 403, { ok: false, error: 'Unauthorized: You can only access quizzes you created.' });
         }
-        return sendJson(res, 200, { ok: true, quiz });
+        if (isOwner) return sendJson(res, 200, { ok: true, quiz });
+        const { creatorEmail: _email, shareToken: _tok, ...safeQuiz } = quiz;
+        return sendJson(res, 200, { ok: true, quiz: safeQuiz });
       }
       if (!ctx) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       if (method === 'POST') {
@@ -1306,8 +1353,21 @@ export async function handleApiRequest(req, res, urlObj) {
         return dup.ok ? sendJson(res, 200, dup) : sendJson(res, 403, dup);
       }
       if (method === 'PATCH') {
-        const arch = localStore.archiveQuiz(quizId, ctx.user.id);
-        return arch.ok ? sendJson(res, 200, arch) : sendJson(res, 403, arch);
+        const rawBody = await readJson(req);
+        if (!rawBody || Object.keys(rawBody).length === 0) {
+          const arch = localStore.archiveQuiz(quizId, ctx.user.id);
+          return arch.ok ? sendJson(res, 200, arch) : sendJson(res, arch.error === 'Quiz not found' ? 404 : 403, arch);
+        }
+        const parsed = quizPatchSchema.safeParse(rawBody);
+        if (!parsed.success) {
+          return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid quiz update payload.' });
+        }
+        const patchRes = localStore.patchQuiz(quizId, ctx.user.id, parsed.data);
+        if (!patchRes.ok) {
+          return sendJson(res, patchRes.status || 403, { ok: false, error: patchRes.error });
+        }
+        await pgUpsertQuiz(patchRes.quiz);
+        return sendJson(res, 200, { ok: true, quiz: patchRes.quiz, isArchived: patchRes.isArchived });
       }
       if (method === 'DELETE') {
         const del = localStore.deleteQuiz(quizId, ctx.user.id);
@@ -1316,13 +1376,21 @@ export async function handleApiRequest(req, res, urlObj) {
       if (method === 'PUT') {
         const existing = localStore.getQuizById(quizId);
         if (!existing) return sendJson(res, 404, { ok: false, error: 'Quiz not found' });
-        if (existing.creatorId !== ctx.user.id && ctx.user.role !== 'admin') {
+        const emailMatch = Boolean(ctx.user.email && existing.creatorEmail && ctx.user.email.toLowerCase() === existing.creatorEmail.toLowerCase());
+        if (existing.creatorId !== ctx.user.id && !emailMatch && ctx.user.role !== 'admin') {
           return sendJson(res, 403, { ok: false, error: 'Unauthorized' });
         }
         const body = await readJson(req);
         const parsed = quizSaveSchema.safeParse(body);
         if (!parsed.success) return sendJson(res, 400, { ok: false, error: parsed.error.issues[0]?.message || 'Invalid quiz' });
-        const saved = localStore.saveQuiz({ ...parsed.data, id: quizId, creatorId: existing.creatorId, creatorName: existing.creatorName });
+        const saved = localStore.saveQuiz({
+          ...parsed.data,
+          id: quizId,
+          creatorId: existing.creatorId,
+          creatorEmail: existing.creatorEmail || ctx.user.email || null,
+          creatorName: existing.creatorName || ctx.user.name || 'Arena Host',
+        });
+        await pgUpsertQuiz(saved);
         return sendJson(res, 200, { ok: true, quiz: saved });
       }
     }

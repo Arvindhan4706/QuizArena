@@ -3,7 +3,7 @@ import { ArrowRight, CheckCircle2, Compass, GraduationCap, PenSquare, Radio, Sma
 import { cn } from "@/utils/cn";
 import { Avatar, Button, Logo, Shape, ShapesBackground } from "@/components/ui";
 import { QuizCard, QuizDetailsModal } from "@/components/QuizCard";
-import { getAllQuizzes, useStoreVersion } from "@/lib/store";
+import { getAllQuizzes, refreshPublicQuizzes, useStoreVersion } from "@/lib/store";
 import { MODE_LIST, MODE_META, fmt } from "@/lib/meta";
 import { refreshRankings, weeklyRankings } from "@/lib/rankings";
 import { navigate } from "@/lib/router";
@@ -16,6 +16,7 @@ export default function Home() {
   const [, setRankTick] = useState(0);
   useEffect(() => {
     refreshRankings().then(() => setRankTick((v) => v + 1)).catch(() => {});
+    refreshPublicQuizzes().catch(() => {});
   }, []);
   const quizzes = getAllQuizzes();
   const featured = [...quizzes].sort((a, b) => b.plays - a.plays).slice(0, 4);

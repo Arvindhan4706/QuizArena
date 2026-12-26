@@ -47,6 +47,7 @@ export interface Quiz {
   createdAt: number;
   updatedAt: number;
   isSeed?: boolean;
+  isPublished?: boolean;
   creatorId?: string | null;
 }
 

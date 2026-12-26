@@ -48,8 +48,31 @@ function padForEdit(q: Question): Question {
 
 function loadInitial(editId: string | null): { quiz: Quiz; note?: string; isEdit: boolean } {
   if (editId) {
+    const user = getAuthUser();
     const found = getQuiz(editId);
-    if (found && !found.isSeed) return { quiz: { ...found, questions: found.questions.map(padForEdit) }, isEdit: true };
+    if (found && !found.isSeed) {
+      const isOwner = Boolean(!found.creatorId || (user && (found.creatorId === user.id || user.role === "admin")));
+      if (isOwner) {
+        return { quiz: { ...found, questions: found.questions.map(padForEdit) }, isEdit: true };
+      }
+      const now = Date.now();
+      return {
+        quiz: {
+          ...structuredClone(found),
+          id: uid("qz_"),
+          isSeed: false,
+          isPublished: true,
+          author: getProfile().nickname,
+          creatorId: user?.id || null,
+          plays: 0,
+          createdAt: now,
+          updatedAt: now,
+          questions: found.questions.map((q) => padForEdit({ ...q, id: uid("q_") })),
+        },
+        note: "Editing your own copy of a community quiz",
+        isEdit: false,
+      };
+    }
     if (found?.isSeed) {
       const now = Date.now();
       return {
@@ -57,6 +80,7 @@ function loadInitial(editId: string | null): { quiz: Quiz; note?: string; isEdit
           ...structuredClone(found),
           id: uid("qz_"),
           isSeed: false,
+          isPublished: true,
           author: getProfile().nickname,
           plays: 0,
           createdAt: now,
@@ -66,6 +90,11 @@ function loadInitial(editId: string | null): { quiz: Quiz; note?: string; isEdit
         note: "Editing your own copy of a starter quiz",
         isEdit: false,
       };
+    }
+    // Preserve server quiz ID while async fetch completes so edits never silently create a duplicate
+    if (!editId.startsWith("seed-")) {
+      const placeholder = newQuiz();
+      return { quiz: { ...placeholder, id: editId }, isEdit: true };
     }
   }
   const draft = getDraft();
@@ -100,12 +129,34 @@ export default function Studio({ params }: { params: URLSearchParams }) {
       if (!alive || !getAuthUser()) return;
       await refreshQuizzes().catch(() => {});
       if (alive && editParam) {
+        const currentUser = getAuthUser();
         const found = await fetchQuizById(editParam).catch(() => undefined);
         if (alive && found && !found.isSeed) {
-          setQuiz({ ...found, questions: found.questions.map(padForEdit) });
-          setActive(0);
-          setIsEdit(true);
-          setSettingsOpen(false);
+          const isOwner = Boolean(!found.creatorId || (currentUser && (found.creatorId === currentUser.id || currentUser.role === "admin")));
+          if (isOwner) {
+            setQuiz({ ...found, questions: found.questions.map(padForEdit) });
+            setActive(0);
+            setIsEdit(true);
+            setSettingsOpen(false);
+          } else {
+            const now = Date.now();
+            setQuiz({
+              ...structuredClone(found),
+              id: uid("qz_"),
+              isSeed: false,
+              isPublished: true,
+              author: getProfile().nickname,
+              creatorId: currentUser?.id || null,
+              plays: 0,
+              createdAt: now,
+              updatedAt: now,
+              questions: found.questions.map((q) => padForEdit({ ...q, id: uid("q_") })),
+            });
+            setActive(0);
+            setIsEdit(false);
+            setSettingsOpen(false);
+            toast("Editing your own copy of a community quiz");
+          }
         }
       }
     })();
@@ -222,6 +273,7 @@ export default function Studio({ params }: { params: URLSearchParams }) {
     setDraft(null);
     setDirty(false);
     setIsEdit(true);
+    setQuiz({ ...res.quiz, questions: res.quiz.questions.map(padForEdit) });
     setSaved(res.quiz);
     sfx.correct();
     toast("Quiz saved!", "success");
@@ -825,6 +877,23 @@ function SettingsModal({ open, quiz, onClose, onChange }: { open: boolean; quiz:
               </select>
             </div>
           </div>
+          <label className="flex cursor-pointer items-center justify-between rounded-md border-2 border-black/10 bg-k-gray/60 px-3 py-2.5">
+            <span>
+              <span className="block text-sm font-extrabold">Public on Discover</span>
+              <span className="block text-xs font-semibold text-k-ink/60">
+                {quiz.isPublished !== false ? "Anyone can browse, preview, and practice this quiz." : "Private — only you can view and edit this quiz."}
+              </span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={quiz.isPublished !== false}
+              onClick={() => onChange({ isPublished: quiz.isPublished === false })}
+              className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", quiz.isPublished !== false ? "bg-k-green" : "bg-black/20")}
+            >
+              <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", quiz.isPublished !== false ? "left-[22px]" : "left-0.5")} />
+            </button>
+          </label>
         </div>
         <div>
           <label className="text-sm font-extrabold">Cover</label>
